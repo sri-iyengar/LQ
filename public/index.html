@@ -90,6 +90,25 @@
             </div>
           </div>
           <div class="dashboard-col">
+            <section class="card garden" aria-labelledby="gardenTitle">
+              <div class="row between">
+                <div>
+                  <div class="eyebrow">My garden</div>
+                  <h2 id="gardenTitle"></h2>
+                </div>
+                <span id="gardenDays"></span>
+              </div>
+              <div id="gardenScene" aria-hidden="true"></div>
+              <div class="row between garden-caption">
+                <strong id="gardenMilestone"></strong>
+                <span id="gardenLevel"></span>
+              </div>
+              <div class="track"><div class="fill" id="gardenFill"></div></div>
+              <p id="gardenHint" class="muted"></p>
+              <div class="row between garden-footer">
+                <span id="gardenFinish"></span><span id="gardenRemaining"></span>
+              </div>
+            </section>
             <div class="card day-utility">
               <div class="row between">
                 <div class="name">Stable checkpoint</div>
@@ -383,6 +402,7 @@
     <script src="js/day-cycle.js"></script>
     <script src="js/past-logs.js"></script>
     <script src="js/past-dialog.js"></script>
+    <script src="js/garden.js"></script>
     <script src="js/snapshot.js"></script>
     <script src="js/score-log.js"></script>
     <script src="js/ui.js"></script>

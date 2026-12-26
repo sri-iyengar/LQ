@@ -1,5 +1,7 @@
 "use strict";
 // Activity defaults, progression stages and care scoring.
+const JOURNEY_END = "2027-12-31";
+const SPROUT_LEVEL = 1;
 const WALKING_GOALS = [4000, 5000, 6000];
 const WALKING_STREAK_DAYS = 10;
 const definitions = [

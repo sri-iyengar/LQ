@@ -38,6 +38,12 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 
 Start with the script tags at the bottom of `public/index.html`. These are classic scripts sharing one game state. Keep their order when adding files. The standalone builder reads the same tags.
 
+### My garden
+
+The garden on Today counts from your saved start date through 31 December 2027, inclusive. Each day with an activity or care entry lights one star. The moon moves each game day. Roots grow with XP and days logged. Reaching Level 1 unlocks the sprout permanently, and higher levels add leaves. The garden uses existing save data and awards no extra points.
+
+The countdown stops at the finish date. You can still open your history, export progress and log entries afterward.
+
 ### Score log
 
 Open **Today → Score log** to review daily XP and attribute changes. Expand a day for the individual entries. Use the date picker for an older day. The log reads saved sessions, XP adjustments and attribute changes without rescoring history. See [the scoring reference](SCORING.md) for the calculations.
