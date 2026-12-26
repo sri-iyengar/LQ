@@ -1,5 +1,7 @@
 "use strict";
 // Activity defaults, progression stages and care scoring.
+const JOURNEY_END = "2027-12-31";
+const SPROUT_LEVEL = 1;
 const WALKING_GOALS = [4000, 5000, 6000];
 const WALKING_STREAK_DAYS = 10;
 const definitions = [
@@ -95,4 +97,3 @@ const WEAR_RULES = [
   { label: "20+ hours", charisma: 0.1, xp: 2 * WEAR_XP_STEP },
 ];
 const WEAR_XP_LABEL = "Invisalign · logged wear";
-const DAILY_CARE_CHA_CAP = 0.1;

@@ -54,8 +54,9 @@ function render() {
   $("dayCount").textContent = act.filter((a) => did(a, date)).length + "/" + act.length;
   const e = entSettlement();
   $("gameDay").textContent = "Game day · " + date;
-  $("weekInfo").textContent =
-    "Day " + (Math.max(0, diff(date, state.journey.start)) + 1) + " of 365";
+  const journey = journeyProgress();
+  $("weekInfo").textContent = journey.label;
+  renderGarden(journey);
   const c = state.collapse,
     loss = Math.max(0, c.peak - xpTotal()),
     limit = collapseLimit(date);
@@ -134,12 +135,7 @@ function render() {
         .reduce((sum, l) => sum + l.minutes, 0);
     return (
       '<button class="day ' +
-      (state.logs.some((l) => l.date === d) ||
-      Object.entries(careRecord(d)).some(([k, v]) =>
-        k === "wear" || k === "mirror" ? v >= 0 : !!v,
-      )
-        ? "hit "
-        : "") +
+      (journey.logged.has(d) ? "hit " : "") +
       (d === date ? "now" : "") +
       '" data-pastdate="' +
       d +
