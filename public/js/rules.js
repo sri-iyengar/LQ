@@ -5,6 +5,7 @@ const SPROUT_LEVEL = 1;
 const WALKING_GOALS = [4000, 5000, 6000];
 const WALKING_STREAK_DAYS = 10;
 const MISS_PAIR_WINDOW = 7;
+const WILLPOWER = { days: 10, overall: 0.5, perQuest: 1 };
 const definitions = [
   ["Walking", "🚶", "none", 0, 10, 1],
   ["Exercise", "🏋", "weekly", 4, 10, 1],
@@ -85,7 +86,7 @@ const attrDefaults = {
   create: ["CRE", 20, 40, "fixed"],
   readlearn: ["INT", 15, 30, "fixed"],
   cleanorganize: ["CRE", 15, 30, "fixed"],
-  journaling: ["WIS", 5, 15, "journal"],
+  journaling: ["WIS", 5, 0, "journal"],
   officework: ["INT", 60, 0, "fixed"],
 };
 const PLAN = {

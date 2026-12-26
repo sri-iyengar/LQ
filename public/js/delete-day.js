@@ -91,7 +91,6 @@ function previewDayDeletion(date) {
     if (date >= state.attrStart && q.attrs.size) {
       state.retainedQualifications ??= {};
       const kept = new Set([...(state.retainedQualifications[date] || []), ...q.attrs]);
-      if (q.will) kept.add("WIL");
       if (q.end && !state.adjustments.some((e) => e.date === date && e.xp < 0)) kept.add("END");
       state.retainedQualifications[date] = [...kept];
     }

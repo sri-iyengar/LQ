@@ -136,8 +136,7 @@ function render() {
             return `<div class="task"><label class="grow row">
               <input type="checkbox" data-journal="${esc(a.id)}" ${award ? "checked" : ""} ${award && (past || !award.journal) ? "disabled" : ""}>
               <span><span class="name">${esc(a.icon)} ${esc(a.name)}</span>
-              <span class="muted journal-info">${info} · ${minutes ? duration(minutes) : "Time optional"}</span>
-              ${a.stretch ? '<span class="muted tiny journal-info">' + (exceeded(a, date) ? "WIL threshold reached" : a.stretch + " min for WIL progress") + "</span>" : ""}
+              <span class="muted journal-info">${info} · ${esc(a.attr)} progress${minutes ? " · " + duration(minutes) : ""}</span>
               ${past ? "" : '<span class="muted tiny journal-info">' + esc(ruleStatus(a)) + "</span>"}</span>
             </label><button data-log="${esc(a.id)}">+ Time</button></div>`;
           }
@@ -423,7 +422,9 @@ function renderSkills() {
         esc(status) +
         '</span><span class="muted">' +
         (a.schedule === "journal" ? "1 base XP per day" : a.carry + "/" + a.step + " min to XP") +
-        "</span></div></div>"
+        '</span></div><div class="muted">' +
+        esc(continuityLabel(a)) +
+        "</div></div>"
       );
     })
     .join("");
@@ -557,7 +558,7 @@ function renderAttributes() {
       (ACTIVE.includes(k)
         ? (state.qualDays[k] % 10) + "/10 qualifying days"
         : k === "WIL"
-          ? "Passive + comfort-zone steps"
+          ? "Any quest · " + continuityLabel()
           : "Passive") +
       "</span></div>",
   ).join("");

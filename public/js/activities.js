@@ -9,27 +9,22 @@ const stepTotal = (id, d) =>
 function requirements(a, d) {
   const age = a.activation === null ? 0 : Math.max(0, diff(d, a.activation));
   let min = a.minimum,
-    stretch = a.stretch,
     sessions = 1;
   if (a.schedule === "walking") {
     min = walkingProgress(a, d).goal;
-    stretch = 8000;
   }
   if (a.schedule === "exercise") {
     const hist = state.exercise.history.filter((x) => x.date <= d);
     min = STAGES[hist.at(-1)?.stage || 0].min;
-    stretch = 2 * min;
   }
   if (a.schedule === "study") {
     min = age < 30 ? 30 : age < 60 ? 45 : age < 90 ? 60 : age < 120 ? 90 : 120;
-    stretch = Math.ceil(min * 1.5);
   }
   if (a.schedule === "meditation") {
     min = age < 30 ? 10 : age < 60 ? 15 : age < 90 ? 20 : age < 120 ? 15 : 20;
     sessions = age < 90 ? 1 : 2;
-    stretch = sessions === 1 ? 2 * min : sessions * min + 10;
   }
-  return { min, stretch, sessions };
+  return { min, sessions };
 }
 // Keep completions separate from optional time. A paid legacy session already
 // occupies this date's award, even if it earned more than one XP.
@@ -77,8 +72,6 @@ function setJournal(id, date, checked, finish = finishLog) {
 function logJournalTime(a, date, minutes, note, started, finish = finishLog) {
   const paid = journalAward(a, date);
   if (!paid && !setJournal(a.id, date, true, () => true)) return false;
-  // Completion handles WIS. A later session can independently cross the WIL threshold.
-  const before = date !== gameDay() && pastQual(date);
   state.logs.push({
     id: uid(),
     activity: a.id,
@@ -89,7 +82,6 @@ function logJournalTime(a, date, minutes, note, started, finish = finishLog) {
     xp: 0,
     note: note.slice(0, 300),
   });
-  if (before) creditPastQualification(date, before);
   return finish(
     date,
     duration(minutes) + " logged · " + (paid ? "Already credited" : signedXP(journalXP(date))),
@@ -114,14 +106,6 @@ function did(a, d) {
       r.sessions
     );
   return timeFor(a.id, d) >= r.min;
-}
-function exceeded(a, d) {
-  const r = requirements(a, d);
-  return (
-    r.stretch > 0 &&
-    did(a, d) &&
-    (a.schedule === "walking" ? stepTotal(a.id, d) : timeFor(a.id, d)) >= r.stretch
-  );
 }
 function minLabel(a, d) {
   const r = requirements(a, d);
@@ -149,7 +133,7 @@ function attributeProjection(d) {
   for (const k of new Set(q.map((a) => a.attr)))
     if ((state.qualDays[k] + 1) % 10 === 0) scores[k]++;
   if (q.length >= 2 && (state.journey.endDays + 1) % 10 === 0) scores.END++;
-  if (q.some((a) => exceeded(a, d)) && (state.journey.willDays + 1) % 10 === 0) scores.WIL++;
+  for (const award of continuityAwards(d, q)) scores.WIL += award.points;
   const points = carePoints(d);
   for (const attr of ["CHA", "WIL"])
     scores[attr] = roundXP(scores[attr] + careAttribute(points, attr));
@@ -166,10 +150,7 @@ function settleAttributes(d, penalized) {
     state.journey.endDays++;
     if (state.journey.endDays % 10 === 0) addAttr(d, "END", 1, "10 consistency days");
   }
-  if (q.some((a) => exceeded(a, d))) {
-    state.journey.willDays++;
-    if (state.journey.willDays % 10 === 0) addAttr(d, "WIL", 1, "10 days beyond commitment");
-  }
+  creditContinuity(d, q);
 }
 
 // Only earlier dates can raise today's goal. A gap resets the count, never the stage.

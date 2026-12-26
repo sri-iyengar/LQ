@@ -33,6 +33,7 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 | game.js, activities.js | Levels, recovery, activity logging, targets and attributes |
 | care.js, day-cycle.js | Preview care points and settle each finished day |
 | past-dialog.js, past-logs.js | Collect late entries and credit the difference |
+| continuity.js | Calculate overall and per-quest Willpower streaks and late corrections |
 | time-budget.js | Merge timer intervals and edit sessions |
 | penalties.js | Pair XP and attribute deductions in the penalty history |
 | ui.js, care-view.js, dialogs.js | Render screens and edit entries |

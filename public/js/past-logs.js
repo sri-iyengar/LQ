@@ -19,7 +19,7 @@ function pastQual(d) {
   return {
     attrs: new Set(q.map((a) => a.attr)),
     end: q.length >= 2,
-    will: q.some((a) => exceeded(a, d)),
+    quests: q,
   };
 }
 function creditPastQualification(d, before) {
@@ -37,11 +37,10 @@ function creditPastQualification(d, before) {
     state.journey.endDays++;
     if (state.journey.endDays % 10 === 0) addAttr(d, "END", 1, "10 consistency days · late entry");
   }
-  if (after.will && !before.will && !credited.includes("WIL")) {
-    state.journey.willDays++;
-    if (state.journey.willDays % 10 === 0)
-      addAttr(d, "WIL", 1, "10 days beyond commitment · late entry");
-  }
+  creditContinuity(
+    d,
+    after.quests.filter((a) => !before.quests.includes(a)),
+  );
 }
 function finishLog(d, message) {
   syncHighest();

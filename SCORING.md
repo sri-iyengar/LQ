@@ -7,7 +7,7 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Source | Calculation |
 | --- | --- |
 | Timed activities | Add saved minutes to the session. Each complete step earns the activity rate. Carry leftover minutes forward. |
-| Journaling | One completion per game day earns 1 XP (0.5 in recovery) and qualifies for Wisdom. At 15 logged minutes the day also counts toward passive Willpower. The default inactivity interval remains four consecutive missed days. |
+| Journaling | One completion per game day earns 1 XP (0.5 in recovery) and qualifies for Wisdom. Optional minutes count toward time accounting only. The default inactivity interval remains four consecutive missed days. |
 | Walking | 1 XP at the current goal, then 0.5 XP per additional full 1,000 steps. Missing the daily target costs 1 XP and 0.25 STR. |
 | Two-day consistency targets | Each pair of missed minimums within seven game dates costs 1 XP and 0.25 END. Each activity tracks its own pair. |
 | Other inactivity intervals | Each completed interval of consecutive misses costs 1 XP and 0.25 END. |
@@ -35,14 +35,23 @@ When opening an older save, each group's unused balance converts once at the old
 
 ## Walking progression
 
-Start at 4,000 steps. Hit that goal on 10 consecutive game days to unlock 5,000 the following day. A fresh streak of 10 days at 5,000 unlocks 6,000, the permanent maximum. Missing a day resets only the current streak. Extra steps cannot skip a stage. A late entry can fill a gap, but closed days keep their recorded XP and penalties. The stretch target stays at 8,000.
+Start at 4,000 steps. Hit that goal on 10 consecutive game days to unlock 5,000 the following day. A fresh streak of 10 days at 5,000 unlocks 6,000, the permanent maximum. Missing a day resets only the current streak. Extra steps cannot skip a stage. A late entry can fill a gap, but closed days keep their recorded XP and penalties.
 
 ## Attributes
 
-- Each ten qualifying days for an active attribute earn one point. A regular day with at least two qualifying activities and no qualifying consistency penalty counts toward END. Exceeding a commitment counts toward WIL. Each earns one point per ten qualifying days.
+- Each ten qualifying days for an active attribute earn one point. A regular day with at least two qualifying activities and no qualifying consistency penalty counts toward END. Every ten such days earn one END point.
 - Each repeat counts separately. Brushing (+0.05) and a face wash (+0.10) together add +0.15 CHA.
 - Wear contributes −0.25, −0.10, +0.05 or +0.10 CHA in ascending bracket order. Self-perception contributes −0.10, +0.05 or +0.10 CHA.
 - See [care.js](public/js/care.js) for care items and missed intervals. [Late entries](public/js/past-logs.js) credit the difference without replaying a closed day.
+
+## Willpower from continuity
+
+- Each block of 10 consecutive game days with at least one qualifying quest earns +0.5 WIL. Different quests can qualify on different days. A second quest on the same day does not advance the overall streak twice.
+- Each individual quest also earns +1 WIL per 10 consecutive qualifying days. Completing Journaling and Study every day for 10 days earns +2.5 WIL in total.
+- A missed day breaks only the affected streaks. Previously earned WIL stays. The separate +0.05 WIL per comfort-zone step still applies. Care, Life and entertainment do not count as qualifying quests.
+- Progress starts on the open game date when the update loads. Earned WIL is preserved. Unfinished progress from the old rule counts toward the first overall block only.
+- Late entries from the switch date onward can reconnect streaks. The [continuity calculation](public/js/continuity.js) credits only newly completed blocks. Deleting a past day retains settled qualification credit under the existing deletion rule. It cannot pay twice when re-entered.
+- See [rules.js](public/js/rules.js) for the block length and rates. The Skills screen shows overall progress on the WIL tile and individual progress beside each skill.
 
 ## Time accounting and penalty history
 

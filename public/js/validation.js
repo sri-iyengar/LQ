@@ -289,6 +289,29 @@ function validate(s) {
     const j = s.journey,
       e = s.exercise,
       c = s.collapse;
+    if (j?.continuity !== undefined) {
+      const history = j.continuity;
+      const ids = new Set(s.activities.map((a) => a.id));
+      if (
+        !history ||
+        !dt(history.start) ||
+        history.start > s.gameDay ||
+        !history.days ||
+        typeof history.days !== "object" ||
+        Array.isArray(history.days) ||
+        !Object.entries(history.days).every(
+          ([date, quests]) =>
+            dt(date) &&
+            date >= history.start &&
+            date < s.gameDay &&
+            Array.isArray(quests) &&
+            quests.length > 0 &&
+            new Set(quests).size === quests.length &&
+            quests.every((id) => ids.has(id)),
+        )
+      )
+        return false;
+    }
     if (
       !j ||
       !dt(j.start) ||

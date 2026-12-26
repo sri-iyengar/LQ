@@ -140,11 +140,9 @@ function logDialog(id) {
   const mins = () => durationMinutes("minutes");
   const hint = () => {
     if (a.schedule === "journal") {
-      $("xpHint").textContent =
-        (journalAward(a, date)
-          ? "Already credited. Extra time earns no additional XP."
-          : "Logging time also checks off Journaling for " + signedXP(journalXP(date)) + ".") +
-        (a.stretch ? " " + a.stretch + " total minutes count toward Willpower." : "");
+      $("xpHint").textContent = journalAward(a, date)
+        ? "Already credited. Extra minutes count toward your time budget only."
+        : "Logging time also checks off Journaling for " + signedXP(journalXP(date)) + ".";
       return;
     }
     const m = mins() || 0;
@@ -213,11 +211,9 @@ function activityDialog(id) {
       ATTRS.slice(0, 5)
         .map(([k, label]) => '<option value="' + k + '">' + label + "</option>")
         .join("") +
-      '</select></div><div class="field"><label for="actSchedule">Minimum progression</label><select id="actSchedule"><option value="fixed">Fixed daily minimum</option><option value="walking">Walking step progression</option><option value="exercise">Exercise progression</option><option value="study">Study progression</option><option value="meditation">Meditation progression</option></select></div><div class="grid2"><div class="field"><label for="actMinimum">Fixed-schedule minimum (minutes)</label><input id="actMinimum" type="number" min="1" max="1440" required value="' +
+      '</select></div><div class="field"><label for="actSchedule">Minimum progression</label><select id="actSchedule"><option value="fixed">Fixed daily minimum</option><option value="walking">Walking step progression</option><option value="exercise">Exercise progression</option><option value="study">Study progression</option><option value="meditation">Meditation progression</option></select></div><div class="field"><label for="actMinimum">Fixed-schedule minimum (minutes)</label><input id="actMinimum" type="number" min="1" max="1440" required value="' +
       Math.min(1440, a?.minimum ?? 10) +
-      '"></div><div class="field"><label for="actStretch">Fixed-schedule Willpower (min; 0 off)</label><input id="actStretch" type="number" min="0" max="1440" required value="' +
-      Math.min(1440, a?.stretch ?? 20) +
-      '"></div></div><div class="field"><label for="actActivation">Progression activation (blank = first log)</label><input type="date" id="actActivation" value="' +
+      '"></div><div class="field"><label for="actActivation">Progression activation (blank = first log)</label><input type="date" id="actActivation" value="' +
       esc(a?.activation || "") +
       '"></div><div class="field"><label for="actStarts">Penalties start (blank = first log)</label><input type="date" id="actStarts" value="' +
       esc(a?.starts || "") +
@@ -237,7 +233,6 @@ function activityDialog(id) {
     $("actSchedule").innerHTML = '<option value="journal">Daily checkbox · 1 base XP</option>';
     $("actSchedule").disabled = true;
     $("actMinimum").closest(".field").hidden = true;
-    $("actStretch").previousElementSibling.textContent = "Journaling Willpower (min, 0 off)";
     $("actRate").closest(".field").hidden = true;
   }
   $("actSchedule").value = a?.schedule || "fixed";
@@ -270,7 +265,7 @@ function activityDialog(id) {
       schedule = $("actSchedule").value,
       attr = $("actAttr").value,
       minimum = Number($("actMinimum").value),
-      stretch = Number($("actStretch").value);
+      stretch = a?.stretch ?? 0;
     if (
       a?.schedule === "walking" &&
       schedule !== "walking" &&
