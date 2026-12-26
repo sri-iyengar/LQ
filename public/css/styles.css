@@ -913,14 +913,63 @@ summary {
   flex: 1;
 }
 
-.past-summary {
-  max-height: 220px;
-  overflow: auto;
-  margin: 10px 0;
+dialog:has(#pastForm) {
+  width: min(94vw, 760px);
 }
-
-.past-action {
-  margin: 10px 0;
+#pastForm fieldset {
+  min-width: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 22px 0 0;
+  padding: 12px 0;
+}
+#pastForm legend {
+  color: var(--gold);
+  padding-right: 12px;
+  font-weight: 600;
+}
+.past-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 198px), 1fr));
+  gap: 12px;
+}
+.past-grid > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.past-grid input,
+.past-grid select {
+  margin-top: 5px;
+}
+.past-grid summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+}
+.past-check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text);
+}
+.past-check input {
+  flex-shrink: 0;
+  margin: 0;
+}
+.past-footer {
+  position: sticky;
+  bottom: -20px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.past-footer button {
+  width: 100%;
+}
+#pastError:not(:empty) {
+  color: var(--red);
+  margin-bottom: 10px;
 }
 
 .desktop-brand {
