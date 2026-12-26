@@ -87,6 +87,10 @@ function run(sources) {
   assert.equal(t("journeyDates().label"), "Journey ended");
   t('state=fresh("2026-01-01");render(); const walker = active().find(a=>a.schedule==="walking")');
   assert.equal(t('$("careQuest").textContent'), "Not logged today");
+  assert(t('$("careChecks").innerHTML.includes("+0.05 CHA per session")'));
+  assert(t('$("careChecks").innerHTML.includes("+0.10 CHA")'));
+  assert(!t('$("careChecks").innerHTML.includes("credits")'));
+  assert(t('$("careChecks").innerHTML.includes("0.00/0.50 CHA toward next XP")'));
   t('setCare("wear", 3)');
   assert.equal(t('$("careQuest").textContent'), "1 entry today");
   assert(t('$("careQuestScore").textContent.includes("+0.5 XP")'));

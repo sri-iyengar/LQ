@@ -11,7 +11,7 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Consistency | Each completed inactivity interval costs 1 XP and 0.25 END. |
 | Exercise | After seven days, missing the rolling stage target costs 1 XP and 0.25 END, at most once every three days. |
 | Entertainment | Each full hour beyond the allowance and bank costs 1 XP, or 2 XP with the four-hour allowance. |
-| Care groups | Each group earns 1 XP per 0.50 positive credits. Unused credit carries over. Self-perception and Invisalign do not feed these groups. |
+| Care groups | Each group earns 1 base XP per 0.50 eligible positive CHA before the daily cap. Progress toward the next XP carries over. Self-perception and Invisalign do not feed these groups. |
 | Invisalign | Under 8 hours and 8 to under 15 each cost 0.25 XP. 15 to under 20 earns 0.25 XP. 20+ earns 0.50 XP. A cleared or absent entry scores zero. |
 | Collapse | A third or later collapse within the rolling window can remove XP above the stable checkpoint. The recorded rollback appears once. |
 
