@@ -97,4 +97,3 @@ const WEAR_RULES = [
   { label: "20+ hours", charisma: 0.1, xp: 2 * WEAR_XP_STEP },
 ];
 const WEAR_XP_LABEL = "Invisalign · logged wear";
-const DAILY_CARE_CHA_CAP = 0.1;

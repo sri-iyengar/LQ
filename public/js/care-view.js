@@ -47,7 +47,7 @@ function renderCare() {
     signedXP(pendingXP) + " · " + (pending > 0 ? "+" : "") + fmt(pending) + " CHA pending";
   $("careXPNote").textContent =
     signedXP(pendingXP) +
-    " pending at day close. Charisma gains cap at +0.10 CHA per day. Each section earns 1 base XP per 0.50 eligible CHA before the cap.";
+    " pending at day close. Each action adds its full CHA value. Each section earns 1 base XP per 0.50 eligible CHA.";
   const walking = active().find((a) => a.schedule === "walking");
   $("walkingCare").hidden = !walking;
   $("walkingCare").innerHTML = walking

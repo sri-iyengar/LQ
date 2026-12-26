@@ -11,7 +11,7 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Consistency | Each completed inactivity interval costs 1 XP and 0.25 END. |
 | Exercise | After seven days, missing the rolling stage target costs 1 XP and 0.25 END, at most once every three days. |
 | Entertainment | Each full hour beyond the allowance and bank costs 1 XP, or 2 XP with the four-hour allowance. |
-| Care groups | Each group earns 1 base XP per 0.50 eligible positive CHA before the daily cap. Progress toward the next XP carries over. Self-perception and Invisalign do not feed these groups. |
+| Care groups | Each group earns 1 base XP per 0.50 eligible positive CHA. Progress toward the next XP carries over. Self-perception and Invisalign do not feed these groups. |
 | Invisalign | Under 8 hours and 8 to under 15 each cost 0.25 XP. 15 to under 20 earns 0.25 XP. 20+ earns 0.50 XP. A cleared or absent entry scores zero. |
 | Collapse | A third or later collapse within the rolling window can remove XP above the stable checkpoint. The recorded rollback appears once. |
 
@@ -24,6 +24,6 @@ Start at 4,000 steps. Hit that goal on 10 consecutive game days to unlock 5,000 
 ## Attributes
 
 - Each ten qualifying days for an active attribute earn one point. A regular day with at least two qualifying activities and no qualifying consistency penalty counts toward END. Exceeding a commitment counts toward WIL. Each earns one point per ten qualifying days.
-- Positive daily care shares a +0.10 CHA cap. Negative changes apply separately. The log uses the recorded combined award for positive care.
+- Every recorded care action contributes its full CHA value. Repeatable actions count each session up to their individual limits. Brushing (+0.05) and a face wash (+0.10) together add +0.15 CHA.
 - Wear contributes −0.25, −0.10, +0.05 or +0.10 CHA in ascending bracket order. Self-perception contributes −0.10, +0.05 or +0.10 CHA.
 - See [care.js](public/js/care.js) for care items and missed intervals. [Late entries](public/js/past-logs.js) credit the difference without replaying a closed day.

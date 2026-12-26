@@ -184,7 +184,16 @@ function addPastCare(d, key, value) {
   const after = carePoints(d),
     totals = careCreditTotals(after);
   const positive = Math.round((carePositive(after) - carePositive(before)) * 100) / 100;
-  if (positive > 0) addAttr(d, "CHA", positive, "Care · late daily practice");
+  if (positive > 0) {
+    const names = {
+      bath: "Bathing",
+      brush: "Brushing",
+      wear: "Invisalign",
+      mirror: "Self-perception",
+    };
+    const label = names[key] ?? state.careItems.find((item) => item.id === key)?.name ?? "Care";
+    addAttr(d, "CHA", positive, label + " · late entry");
+  }
   if (key === "wear" || key === "mirror") {
     const label = key === "wear" ? "Invisalign" : "Self-perception",
       negative = after.find((x) => x.label.startsWith(label) && x.p < 0);
