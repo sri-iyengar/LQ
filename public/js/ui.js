@@ -1,122 +1,571 @@
 "use strict";
-function applyDecay(){} // consistency is settled only during the morning reset
+// Render dashboard, skills, rewards, attributes and settings.
+function applyDecay() {} // consistency is settled only during the morning reset
 
-let tab="today",mode="current",historyLimit=8,toastTimer;
-function notify(msg){$("toast").textContent=msg;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,3500)}
-function minutesFor(id=null,days=null){const d=gameDay();return state.logs.reduce((sum,l)=>sum+((id===null?l.activity!==ENT:l.activity===id)&&(days===null||(diff(d,l.date)>=0&&diff(d,l.date)<days))?l.minutes:0),0)}
-const active=()=>state.activities.filter(a=>!a.archived);
-function setTab(t){tab=t;document.querySelectorAll(".page").forEach(p=>p.hidden=p.id!==t);document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));applyDecay();render();window.scrollTo(0,0)}
-function render(){const date=gameDay(),lv=getLevel(xpTotal()),act=active();$("dateLabel").textContent=new Date(date+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});$("headerEggs").textContent=fmt(eggs());$("level").textContent=lvl(lv.level);$("xpText").textContent=fmt(xpTotal()-lv.base)+" / "+fmt(lv.next-lv.base)+" XP";$("nextText").textContent="Next: "+lvl(lv.level+1);$("xpFill").style.width=Math.max(0,Math.min(100,100*(xpTotal()-lv.base)/(lv.next-lv.base)))+"%";$("dayMin").textContent=fmt(minutesFor(null,1))+"m";$("weekMin").textContent=fmt(minutesFor(null))+"m";$("dayCount").textContent=act.filter(a=>did(a,date)).length+"/"+act.length;
- const e=entSettlement();$("gameDay").textContent="Game day · "+date;$("weekInfo").textContent="Day "+(Math.max(0,diff(date,state.journey.start))+1)+" of 365"+(date<state.penaltyStart?" · penalties paused":"");const c=state.collapse,loss=Math.max(0,c.peak-xpTotal()),limit=collapseLimit(date);$("stableLevel").textContent=lvl(c.stable);$("collapseStatus").textContent=recovering(date)?"Recovery · half XP through "+c.until:(fmt(loss)+" / "+limit+" XP drawdown toward Collapse · "+c.days+"/14 checkpoint days");$("collapseFill").style.width=Math.min(100,loss/limit*100)+"%";$("newDay").disabled=day()<=date||!!state.timer;
- $("entToday").textContent=duration(e.used)+" / "+duration(e.available);$("entFill").style.width=Math.min(100,e.used/e.available*100)+"%";$("bankText").textContent="Saved bank: "+duration(state.bank);$("entPenalty").textContent=e.penalty?"Pending −"+e.penalty+" XP":"No pending penalty";$("bankHint").textContent="If you end the day now: "+duration(e.bank)+" banked"+(e.overflow?" · "+duration(e.overflow)+" overflow discarded":"")+(e.excess?" · "+duration(e.excess)+" over allowance":"");
- $("adjustments").innerHTML=state.adjustments.length?state.adjustments.slice(-8).reverse().map(x=>'<div class="history"><div><div class="name">'+esc(x.label)+'</div><div class="muted">'+esc(x.date)+'</div></div><span class="'+(x.xp<0?'status decay':'status')+'">'+(x.xp>0?'+':'')+fmt(x.xp)+' XP</span></div>').join(""):'<div class="empty">No XP adjustments yet.</div>';
- $("tasks").innerHTML=act.length?act.map(a=>{let m=a.schedule==="walking"?stepTotal(a.id,date):minutesFor(a.id,1);return '<div class="task"><div class="taskicon">'+esc(a.icon)+'</div><div class="grow"><div class="name">'+esc(a.name)+'</div><div class="muted '+(m?'done':'')+'">'+(m?(a.schedule==="walking"?fmt(m)+" steps":a.step===60?duration(m):fmt(m)+" min")+" today"+(did(a,date)?" · ✓":""):"Not logged today")+' · '+fmt(a.xp)+' XP</div><div class="muted tiny">'+esc(ruleStatus(a))+' · minimum '+esc(minLabel(a,date))+'</div></div><button data-log="'+esc(a.id)+'" aria-label="Log '+esc(a.name)+'">'+(a.schedule==="walking"?"Extra steps":"+ Log")+'</button></div>'}).join(""):'<div class="empty">Add an activity to begin.</div>';
- $("timerCard").hidden=!state.timer;if(state.timer){$("timerName").textContent=state.timer.activity===ENT?"Entertainment":(state.activities.find(a=>a.id===state.timer.activity)?.name||"Session");tick()}
- $("calendar").innerHTML=Array.from({length:28},(_,i)=>{const d=dayAdd(date,i-27),count=state.logs.filter(l=>l.date===d&&l.activity!==ENT).reduce((sum,l)=>sum+l.minutes,0);return '<button class="day '+(state.logs.some(l=>l.date===d)||Object.entries(careRecord(d)).some(([k,v])=>k==="wear"||k==="mirror"?v>=0:!!v)?'hit ':'')+(d===date?'now':'')+'" data-pastdate="'+d+'" '+(d===date?'disabled':'')+' title="'+d+': '+count+' min" aria-label="Open logs for '+d+'">'+Number(d.slice(-2))+'</button>'}).join("");
- const logs=state.logs.slice().reverse().sort((a,b)=>b.date.localeCompare(a.date));$("history").innerHTML=logs.length?logs.slice(0,historyLimit).map(l=>{const a=state.activities.find(a=>a.id===l.activity);return '<div class="history"><div class="grow"><div class="name">'+esc(l.activity===ENT?"Entertainment":a?.name||"Activity")+'</div><div class="muted">'+esc(l.date)+(l.note?' · '+esc(l.note):'')+'</div></div><div style="text-align:right"><div>'+(l.steps!==undefined?fmt(l.steps)+' steps':l.minutes+' min')+'</div><div class="muted">'+(l.activity===ENT?'Allowance':('+'+fmt(l.xp)+' XP'))+'</div></div></div>'}).join(""):'<div class="empty">Your first session will appear here.</div>';$("moreHistory").hidden=logs.length<=historyLimit;
- renderAttributes();renderCare();renderSkills();renderRewards();renderSettings();renderSnapshot();
+let tab = "today",
+  mode = "current",
+  historyLimit = 8,
+  toastTimer;
+function notify(msg) {
+  $("toast").textContent = msg;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("toast").hidden = true), 3500);
 }
-function renderSkills(){const act=active(), entries=act.map(a=>({a,v:mode==="current"?Math.max(0,a.xp):a.schedule==="walking"?0:mode==="week"?minutesFor(a.id,7):mode==="month"?minutesFor(a.id,30):minutesFor(a.id)}));const rawMax=Math.max(1,...entries.map(e=>e.v));const step=rawMax<=5?1:rawMax<=25?5:rawMax<=100?20:Math.pow(10,Math.floor(Math.log10(rawMax)))/2;const max=Math.ceil(rawMax/step)*step,unit=mode==="current"?"XP":"min";let n=entries.length,R=87,cx=170,cy=143;const point=(i,r)=>[cx+R*r*Math.sin(i*2*Math.PI/n),cy-R*r*Math.cos(i*2*Math.PI/n)];const coords=(r)=>entries.map((_,i)=>point(i,r).join(",")).join(" ");let s='<title>Skill map: '+esc(unit)+'</title>';
- if(n>=3){for(let j=1;j<=4;j++)s+='<polygon points="'+coords(j/4)+'" fill="none" stroke="#52616d" stroke-opacity=".5"/>';entries.forEach((e,i)=>{const p=point(i,1);s+='<line x1="'+cx+'" y1="'+cy+'" x2="'+p[0]+'" y2="'+p[1]+'" stroke="#52616d" stroke-opacity=".5"/>'});s+='<polygon points="'+entries.map((e,i)=>point(i,e.v/max).join(",")).join(" ")+'" fill="#83d5bd" fill-opacity=".26" stroke="#83d5bd" stroke-width="2.5"/>';entries.forEach((e,i)=>{const p=point(i,e.v/max),l=point(i,1.30),label=e.a.name.length>13?e.a.name.slice(0,11)+"…":e.a.name;s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4" fill="#83d5bd"/><text x="'+l[0]+'" y="'+(l[1]-3)+'" text-anchor="middle">'+esc(label)+'</text><text x="'+l[0]+'" y="'+(l[1]+11)+'" text-anchor="middle" style="fill:#83d5bd;font-size:10px">'+fmt(e.v)+'</text>'})}
- else {entries.forEach((e,i)=>{let y=80+i*60;s+='<text x="20" y="'+y+'">'+esc(e.a.name)+' · '+fmt(e.v)+' '+unit+'</text><rect x="20" y="'+(y+10)+'" width="300" height="9" rx="4" fill="#10151b"/><rect x="20" y="'+(y+10)+'" width="'+(300*e.v/max)+'" height="9" rx="4" fill="#83d5bd"/>'});if(!n)s+='<text x="170" y="145" text-anchor="middle">No active skills</text>'}
- $("radar").innerHTML=s;$("radarCaption").textContent="Outer edge = "+fmt(max)+" "+unit+" · "+(mode==="current"?"Current skill XP after decay":mode==="week"?"Minutes in the last 7 days":mode==="month"?"Minutes in the last 30 days":"All recorded minutes")+" · Walking steps shown separately below";
- $("currentXp").textContent=fmt(xpTotal());$("lifetimeXp").textContent=fmt(state.activities.reduce((s,a)=>s+a.lifetimeXp,0));$("lostXp").textContent=fmt(state.activities.reduce((s,a)=>s+a.lost,0)+state.adjustments.filter(x=>x.label==="Entertainment exceeded allowance").reduce((s,x)=>s-x.xp,0));
- $("skillList").innerHTML=entries.map(({a,v})=>{const status=ruleStatus(a);return '<div class="skillrow"><div class="row between"><span class="name">'+esc(a.icon)+' '+esc(a.name)+'</span><span class="num">'+(mode!=="current"&&a.schedule==="walking"?fmt(state.logs.reduce((n,l)=>n+(l.activity===a.id&&(mode==="lifetime"||diff(gameDay(),l.date)>=0&&diff(gameDay(),l.date)<(mode==="week"?7:30))?(l.steps||0):0),0))+" steps":fmt(mode==="current"?a.xp:v)+" "+unit)+'</span></div><div class="track"><div class="fill" style="width:'+(100*v/max)+'%;background:#83d5bd"></div></div><div class="row between"><span class="status">'+esc(status)+'</span><span class="muted">'+a.carry+'/'+a.step+' min to XP</span></div></div>'}).join("");
-
+function minutesFor(id = null, days = null) {
+  const d = gameDay();
+  return state.logs.reduce(
+    (sum, l) =>
+      sum +
+      ((id === null ? l.activity !== ENT : l.activity === id) &&
+      (days === null || (diff(d, l.date) >= 0 && diff(d, l.date) < days))
+        ? l.minutes
+        : 0),
+    0,
+  );
 }
-function renderRewards(){let e=eggs(),next=state.rewards.map(r=>r.eggs).filter(n=>n>e).sort((a,b)=>a-b)[0];$("eggTotal").textContent=fmt(e);$("eggSummary").textContent=fmt(state.highest-START)+" earned · "+fmt(spent())+" redeemed · "+fmt(state.collapse.lostEggs)+" lost · highest level "+lvl(state.highest);$("eggProgress").style.width=(next?Math.min(100,e/next*100):100)+"%";$("eggNext").textContent=next?fmt(next-e)+" more eggs to the next locked reward":state.rewards.length?"All reward tiers unlocked":"Add a reward to set a goal";
- $("rewardList").innerHTML=state.rewards.length?state.rewards.slice().sort((a,b)=>a.eggs-b.eggs).map(r=>'<div class="reward"><i class="egg"></i><div class="grow"><div class="name">'+esc(r.name)+'</div><div class="muted">'+r.eggs+' eggs · limit '+money(r.price)+'</div><button class="quiet subtlebutton" data-editreward="'+esc(r.id)+'">Edit</button></div><button class="primary" data-redeem="'+esc(r.id)+'" '+(e<r.eggs?'disabled':'')+'>'+(e<r.eggs?(r.eggs-e)+' to go':'Redeem')+'</button></div>').join(""):'<div class="empty">No rewards yet.</div>';
- $("redemptions").innerHTML=state.redemptions.length?state.redemptions.slice().reverse().map(r=>'<div class="history"><div><div class="name">'+esc(r.name)+'</div><div class="muted">'+r.date+' · limit '+money(r.price)+'</div></div><span class="pill">−'+r.eggs+' eggs</span></div>').join(""):'<div class="empty">No rewards redeemed yet.</div>';
+function setTab(t) {
+  tab = t;
+  document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== t));
+  document
+    .querySelectorAll(".nav button")
+    .forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
+  applyDecay();
+  render();
+  window.scrollTo(0, 0);
 }
-function renderAttributes(){const scores=attributeProjection(gameDay());
- const max=Math.max(1,...ATTRS.map(([k])=>Math.max(0,scores[k]))),cx=170,cy=140,r=100,n=ATTRS.length,point=(i,f)=>[cx+r*f*Math.sin(i*2*Math.PI/n),cy-r*f*Math.cos(i*2*Math.PI/n)],poly=f=>ATTRS.map((_,i)=>point(i,f).join(",")).join(" ");
- let html='<title>Attribute points: practice and consistency</title>';for(let i=1;i<=4;i++)html+='<polygon points="'+poly(i/4)+'" fill="none" stroke="#52616d" stroke-opacity=".6"/>';
- ATTRS.forEach(([k],i)=>{const p=point(i,1),l=point(i,1.23);html+='<line x1="'+cx+'" y1="'+cy+'" x2="'+p[0]+'" y2="'+p[1]+'" stroke="#52616d"/><text x="'+l[0]+'" y="'+(l[1]-3)+'" text-anchor="middle" style="fill:#e4b66b;font-weight:700">'+k+'</text><text x="'+l[0]+'" y="'+(l[1]+10)+'" text-anchor="middle">'+fmt(scores[k])+'</text>'});
- html+='<polygon points="'+ATTRS.map(([k],i)=>point(i,Math.max(0,scores[k])/max).join(",")).join(" ")+'" fill="#e4b66b" fill-opacity=".25" stroke="#e4b66b" stroke-width="2.5"/>';
- $("attrRadar").innerHTML=html;$("attrCaption").textContent="Outer ring = "+fmt(max)+" points · live projection; negative scores shown as zero on chart";
- $("attrTiles").innerHTML=ATTRS.map(([k,name])=>'<div class="attrtile"><span class="muted">'+k+' · '+name+'</span><strong class="'+(scores[k]<0?"negative":"")+'">'+fmt(scores[k])+'</strong><span class="muted">'+(ACTIVE.includes(k)?state.qualDays[k]%10+'/10 qualifying days':'Passive')+'</span></div>').join("");
- $("milestones").innerHTML=state.milestones.length?state.milestones.map(m=>'<div class="mastery"><div class="row between"><div class="grow"><div class="name">'+esc(m.name)+'</div><div class="muted">'+m.attr+' · '+(m.completed?'Completed '+esc(m.completed):'Not yet demonstrated')+'</div></div><button data-milestone="'+esc(m.id)+'">Edit</button></div>'+(m.evidence?'<div class="muted" style="margin-top:6px">'+esc(m.evidence)+'</div>':'')+'</div>').join(""):'<div class="empty">Add a real-world milestone, such as passing an exam or completing a project. Record evidence when achieved. No automatic XP is awarded.</div>';
+function render() {
+  const date = gameDay(),
+    lv = getLevel(xpTotal()),
+    act = active();
+  $("dateLabel").textContent = new Date(date + "T12:00:00").toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  });
+  $("headerEggs").textContent = fmt(eggs());
+  $("level").textContent = lvl(lv.level);
+  $("xpText").textContent = fmt(xpTotal() - lv.base) + " / " + fmt(lv.next - lv.base) + " XP";
+  $("nextText").textContent = "Next: " + lvl(lv.level + 1);
+  $("xpFill").style.width =
+    Math.max(0, Math.min(100, (100 * (xpTotal() - lv.base)) / (lv.next - lv.base))) + "%";
+  $("dayMin").textContent = fmt(minutesFor(null, 1)) + "m";
+  $("weekMin").textContent = fmt(minutesFor(null)) + "m";
+  $("dayCount").textContent = act.filter((a) => did(a, date)).length + "/" + act.length;
+  const e = entSettlement();
+  $("gameDay").textContent = "Game day · " + date;
+  $("weekInfo").textContent =
+    "Day " +
+    (Math.max(0, diff(date, state.journey.start)) + 1) +
+    " of 365" +
+    (date < state.penaltyStart ? " · penalties paused" : "");
+  const c = state.collapse,
+    loss = Math.max(0, c.peak - xpTotal()),
+    limit = collapseLimit(date);
+  $("stableLevel").textContent = lvl(c.stable);
+  $("collapseStatus").textContent = recovering(date)
+    ? "Recovery · half XP through " + c.until
+    : fmt(loss) +
+      " / " +
+      limit +
+      " XP drawdown toward Collapse · " +
+      c.days +
+      "/14 checkpoint days";
+  $("collapseFill").style.width = Math.min(100, (loss / limit) * 100) + "%";
+  $("newDay").disabled = day() <= date || !!state.timer;
+  $("entToday").textContent = duration(e.used) + " / " + duration(e.available);
+  $("entFill").style.width = Math.min(100, (e.used / e.available) * 100) + "%";
+  $("bankText").textContent = "Saved bank: " + duration(state.bank);
+  $("entPenalty").textContent = e.penalty ? "Pending −" + e.penalty + " XP" : "No pending penalty";
+  $("bankHint").textContent =
+    "If you end the day now: " +
+    duration(e.bank) +
+    " banked" +
+    (e.overflow ? " · " + duration(e.overflow) + " overflow discarded" : "") +
+    (e.excess ? " · " + duration(e.excess) + " over allowance" : "");
+  $("adjustments").innerHTML = state.adjustments.length
+    ? state.adjustments
+        .slice(-8)
+        .reverse()
+        .map(
+          (x) =>
+            '<div class="history"><div><div class="name">' +
+            esc(x.label) +
+            '</div><div class="muted">' +
+            esc(x.date) +
+            '</div></div><span class="' +
+            (x.xp < 0 ? "status decay" : "status") +
+            '">' +
+            (x.xp > 0 ? "+" : "") +
+            fmt(x.xp) +
+            " XP</span></div>",
+        )
+        .join("")
+    : '<div class="empty">No XP adjustments yet.</div>';
+  $("tasks").innerHTML = act.length
+    ? act
+        .map((a) => {
+          let m = a.schedule === "walking" ? stepTotal(a.id, date) : minutesFor(a.id, 1);
+          return (
+            '<div class="task"><div class="taskicon">' +
+            esc(a.icon) +
+            '</div><div class="grow"><div class="name">' +
+            esc(a.name) +
+            '</div><div class="muted ' +
+            (m ? "done" : "") +
+            '">' +
+            (m
+              ? (a.schedule === "walking"
+                  ? fmt(m) + " steps"
+                  : a.step === 60
+                    ? duration(m)
+                    : fmt(m) + " min") +
+                " today" +
+                (did(a, date) ? " · ✓" : "")
+              : "Not logged today") +
+            " · " +
+            fmt(a.xp) +
+            ' XP</div><div class="muted tiny">' +
+            esc(ruleStatus(a)) +
+            " · minimum " +
+            esc(minLabel(a, date)) +
+            '</div></div><button data-log="' +
+            esc(a.id) +
+            '" aria-label="Log ' +
+            esc(a.name) +
+            '">' +
+            (a.schedule === "walking" ? "Extra steps" : "+ Log") +
+            "</button></div>"
+          );
+        })
+        .join("")
+    : '<div class="empty">Add an activity to begin.</div>';
+  $("timerCard").hidden = !state.timer;
+  if (state.timer) {
+    $("timerName").textContent =
+      state.timer.activity === ENT
+        ? "Entertainment"
+        : state.activities.find((a) => a.id === state.timer.activity)?.name || "Session";
+    tick();
+  }
+  $("calendar").innerHTML = Array.from({ length: 28 }, (_, i) => {
+    const d = dayAdd(date, i - 27),
+      count = state.logs
+        .filter((l) => l.date === d && l.activity !== ENT)
+        .reduce((sum, l) => sum + l.minutes, 0);
+    return (
+      '<button class="day ' +
+      (state.logs.some((l) => l.date === d) ||
+      Object.entries(careRecord(d)).some(([k, v]) =>
+        k === "wear" || k === "mirror" ? v >= 0 : !!v,
+      )
+        ? "hit "
+        : "") +
+      (d === date ? "now" : "") +
+      '" data-pastdate="' +
+      d +
+      '" ' +
+      (d === date ? "disabled" : "") +
+      ' title="' +
+      d +
+      ": " +
+      count +
+      ' min" aria-label="Open logs for ' +
+      d +
+      '">' +
+      Number(d.slice(-2)) +
+      "</button>"
+    );
+  }).join("");
+  const logs = state.logs
+    .slice()
+    .reverse()
+    .sort((a, b) => b.date.localeCompare(a.date));
+  $("history").innerHTML = logs.length
+    ? logs
+        .slice(0, historyLimit)
+        .map((l) => {
+          const a = state.activities.find((a) => a.id === l.activity);
+          return (
+            '<div class="history"><div class="grow"><div class="name">' +
+            esc(l.activity === ENT ? "Entertainment" : a?.name || "Activity") +
+            '</div><div class="muted">' +
+            esc(l.date) +
+            (l.note ? " · " + esc(l.note) : "") +
+            '</div></div><div style="text-align:right"><div>' +
+            (l.steps !== undefined ? fmt(l.steps) + " steps" : l.minutes + " min") +
+            '</div><div class="muted">' +
+            (l.activity === ENT ? "Allowance" : "+" + fmt(l.xp) + " XP") +
+            "</div></div></div>"
+          );
+        })
+        .join("")
+    : '<div class="empty">Your first session will appear here.</div>';
+  $("moreHistory").hidden = logs.length <= historyLimit;
+  renderAttributes();
+  renderCare();
+  renderSkills();
+  renderRewards();
+  renderSettings();
+  renderSnapshot();
 }
-function renderCare(){
- const d=gameDay(),c=careRecord(d),stage=skinStage(d),points=carePoints(d),pending=careCHA(points),preview=careXPPreview(d,points);
- $("careScore").textContent=fmt(attributeProjection(d).CHA);$("careDate").textContent=d;$("careHint").textContent=(state.attrScores.CHA<0?"Personal-care consistency needs attention. ":"")+"Confirmed: "+fmt(state.attrScores.CHA)+" CHA · today’s pending "+(pending>=0?"+":"")+fmt(pending)+" CHA";
-
- const xpLine=k=>fmt(preview[k].xp)+" XP earned · "+(preview[k].added?"+"+preview[k].added+" XP pending · ":"")+(preview[k].carry/100).toFixed(2)+"/0.50 credits toward next XP";
- $("careXPValue").textContent=fmt(Object.values(preview).reduce((n,x)=>n+x.xp,0))+" XP";$("careXPNote").textContent="+"+fmt(Object.values(preview).reduce((n,x)=>n+x.added,0))+" XP pending at day close · 0.50 care credits = 1 XP; +0.10 CHA/day max";
- const walking=active().find(a=>a.schedule==="walking");$("walkingCare").hidden=!walking;$("walkingCare").innerHTML=walking?'<label class="carecheck"><input type="checkbox" id="walkGoal" '+(did(walking,d)?'checked':'')+'><div class="grow"><div class="name">6K steps reached</div><div class="muted">Daily target · '+fmt(stepTotal(walking.id,d))+' recorded · extra bands in Today</div></div></label>':'';
- const check=(key,title,detail="",points=null)=>'<label class="carecheck"><input type="checkbox" data-care="'+esc(key)+'" '+(c[key]?'checked':'')+'><div class="grow"><div class="name">'+esc(title)+'</div>'+(detail?'<div class="muted">'+esc(detail)+'</div>':'')+'</div>'+(points===null?'':'<span class="carepoints">+'+points.toFixed(2)+' credits</span>')+'</label>';
- 
- const groupChecks=group=>{
- const items=state.careItems.filter(x=>x.group===group&&!x.archived);
- if(!twiceCare(group))return items.map(item=>check(careKey(item.id),item.name,"",item.points)).join("");
- return items.map(item=>{const count=careItemCount(d,item);return '<div class="dualcare"><div><div class="name">'+esc(item.name)+'</div><span class="carepoints">+'+item.points.toFixed(2)+' credits/session</span></div><button class="quiet" data-careminus="'+esc(item.id)+'" aria-label="Remove one '+esc(item.name)+'" '+(count===0?'disabled':'')+'>−</button><span class="counter">'+count+'/2</span><button data-careplus="'+esc(item.id)+'" aria-label="Add one '+esc(item.name)+'" '+(count===2?'disabled':'')+'>+</button></div>'}).join("");
- };
-
- const grouped=(key,name,target,gap)=>'<div class="caregroup"><div class="row between"><div class="grow"><div class="name">'+esc(name)+'</div><div class="muted">'+careGap(d,x=>careDone(x,key))+' inactive days · penalty every '+(gap+1)+' days</div><div class="muted">'+esc(xpLine(key))+'</div></div><button data-addcare="'+key+'" class="quiet subtlebutton">+ Checkbox</button></div>'+groupChecks(key)+'</div>';
- $("careChecks").innerHTML='<div class="name">Daily essentials</div><div class="muted">'+esc(xpLine("essentials"))+'</div>'+check("bath","Bathing",careGap(d,x=>careDone(x,"bath"))+" inactive days · penalty every 3 days",.10)+grouped("hair","Hair",3,2)+grouped("face","Face care",5,2)+'<div class="caregroup"><div class="dualcare"><div><div class="name">Brush teeth</div><div class="muted">Target: '+brushTarget(d)+' per day</div><span class="carepoints">+0.05 credits/session</span></div><button class="quiet" data-brushminus="1" aria-label="Remove one brushing" '+(brushCount(d)===0?"disabled":"")+'>−</button><span class="counter">'+brushCount(d)+'/3</span><button data-brushplus="1" aria-label="Add one brushing" '+(brushCount(d)===3?"disabled":"")+'>+</button></div></div>';
- $("skinTitle").textContent="Body skincare";$("skinStage").textContent=xpLine("skin");
- $("skinChecks").innerHTML=groupChecks("skin");$("extraCareChecks").innerHTML=groupChecks("extras");$("extraCareXP").textContent=xpLine("extras");
-
- $("alignerChoices").innerHTML=["Under 8 hours","8 to under 15 hours","15–20 hours","Over 20 hours"].map((x,i)=>'<button data-wear="'+i+'" class="'+(c.wear===i?"active":"")+'">'+x+'</button>').join("")+'<button data-wear="-1" class="quiet">Clear</button>';
- $("mirrorChoices").innerHTML=["Negative","Neutral","Great"].map((x,i)=>'<button data-mirror="'+i+'" class="'+(c.mirror===i?"active":"")+'">'+x+'</button>').join("")+'<button data-mirror="-1" class="quiet">Clear</button>';
- $("careHistory").innerHTML=state.attrChanges.slice(-12).reverse().map(x=>'<div class="history"><div class="grow"><span class="name">'+esc(x.label)+'</span><div class="muted">'+esc(x.date)+'</div></div><span class="'+(x.points<0?"negative":"status")+'">'+(x.points>0?"+":"")+fmt(x.points)+' '+x.attr+'</span></div>').join("")||'<div class="empty">Adjustments are finalized when you start the next game day.</div>';
+function renderSkills() {
+  const act = active(),
+    entries = act.map((a) => ({
+      a,
+      v:
+        mode === "current"
+          ? Math.max(0, a.xp)
+          : a.schedule === "walking"
+            ? 0
+            : mode === "week"
+              ? minutesFor(a.id, 7)
+              : mode === "month"
+                ? minutesFor(a.id, 30)
+                : minutesFor(a.id),
+    }));
+  const rawMax = Math.max(1, ...entries.map((e) => e.v));
+  const step =
+    rawMax <= 5
+      ? 1
+      : rawMax <= 25
+        ? 5
+        : rawMax <= 100
+          ? 20
+          : Math.pow(10, Math.floor(Math.log10(rawMax))) / 2;
+  const max = Math.ceil(rawMax / step) * step,
+    unit = mode === "current" ? "XP" : "min";
+  let n = entries.length,
+    R = 87,
+    cx = 170,
+    cy = 143;
+  const point = (i, r) => [
+    cx + R * r * Math.sin((i * 2 * Math.PI) / n),
+    cy - R * r * Math.cos((i * 2 * Math.PI) / n),
+  ];
+  const coords = (r) => entries.map((_, i) => point(i, r).join(",")).join(" ");
+  let s = "<title>Skill map: " + esc(unit) + "</title>";
+  if (n >= 3) {
+    for (let j = 1; j <= 4; j++)
+      s +=
+        '<polygon points="' +
+        coords(j / 4) +
+        '" fill="none" stroke="#52616d" stroke-opacity=".5"/>';
+    entries.forEach((e, i) => {
+      const p = point(i, 1);
+      s +=
+        '<line x1="' +
+        cx +
+        '" y1="' +
+        cy +
+        '" x2="' +
+        p[0] +
+        '" y2="' +
+        p[1] +
+        '" stroke="#52616d" stroke-opacity=".5"/>';
+    });
+    s +=
+      '<polygon points="' +
+      entries.map((e, i) => point(i, e.v / max).join(",")).join(" ") +
+      '" fill="#83d5bd" fill-opacity=".26" stroke="#83d5bd" stroke-width="2.5"/>';
+    entries.forEach((e, i) => {
+      const p = point(i, e.v / max),
+        l = point(i, 1.3),
+        label = e.a.name.length > 13 ? e.a.name.slice(0, 11) + "…" : e.a.name;
+      s +=
+        '<circle cx="' +
+        p[0] +
+        '" cy="' +
+        p[1] +
+        '" r="4" fill="#83d5bd"/><text x="' +
+        l[0] +
+        '" y="' +
+        (l[1] - 3) +
+        '" text-anchor="middle">' +
+        esc(label) +
+        '</text><text x="' +
+        l[0] +
+        '" y="' +
+        (l[1] + 11) +
+        '" text-anchor="middle" style="fill:#83d5bd;font-size:10px">' +
+        fmt(e.v) +
+        "</text>";
+    });
+  } else {
+    entries.forEach((e, i) => {
+      let y = 80 + i * 60;
+      s +=
+        '<text x="20" y="' +
+        y +
+        '">' +
+        esc(e.a.name) +
+        " · " +
+        fmt(e.v) +
+        " " +
+        unit +
+        '</text><rect x="20" y="' +
+        (y + 10) +
+        '" width="300" height="9" rx="4" fill="#10151b"/><rect x="20" y="' +
+        (y + 10) +
+        '" width="' +
+        (300 * e.v) / max +
+        '" height="9" rx="4" fill="#83d5bd"/>';
+    });
+    if (!n) s += '<text x="170" y="145" text-anchor="middle">No active skills</text>';
+  }
+  $("radar").innerHTML = s;
+  $("radarCaption").textContent =
+    "Outer edge = " +
+    fmt(max) +
+    " " +
+    unit +
+    " · " +
+    (mode === "current"
+      ? "Current skill XP after decay"
+      : mode === "week"
+        ? "Minutes in the last 7 days"
+        : mode === "month"
+          ? "Minutes in the last 30 days"
+          : "All recorded minutes") +
+    " · Walking steps shown separately below";
+  $("currentXp").textContent = fmt(xpTotal());
+  $("lifetimeXp").textContent = fmt(state.activities.reduce((s, a) => s + a.lifetimeXp, 0));
+  $("lostXp").textContent = fmt(
+    state.activities.reduce((s, a) => s + a.lost, 0) +
+      state.adjustments
+        .filter((x) => x.label === "Entertainment exceeded allowance")
+        .reduce((s, x) => s - x.xp, 0),
+  );
+  $("skillList").innerHTML = entries
+    .map(({ a, v }) => {
+      const status = ruleStatus(a);
+      return (
+        '<div class="skillrow"><div class="row between"><span class="name">' +
+        esc(a.icon) +
+        " " +
+        esc(a.name) +
+        '</span><span class="num">' +
+        (mode !== "current" && a.schedule === "walking"
+          ? fmt(
+              state.logs.reduce(
+                (n, l) =>
+                  n +
+                  (l.activity === a.id &&
+                  (mode === "lifetime" ||
+                    (diff(gameDay(), l.date) >= 0 &&
+                      diff(gameDay(), l.date) < (mode === "week" ? 7 : 30)))
+                    ? l.steps || 0
+                    : 0),
+                0,
+              ),
+            ) + " steps"
+          : fmt(mode === "current" ? a.xp : v) + " " + unit) +
+        '</span></div><div class="track"><div class="fill" style="width:' +
+        (100 * v) / max +
+        '%;background:#83d5bd"></div></div><div class="row between"><span class="status">' +
+        esc(status) +
+        '</span><span class="muted">' +
+        a.carry +
+        "/" +
+        a.step +
+        " min to XP</span></div></div>"
+      );
+    })
+    .join("");
+}
+function renderRewards() {
+  let e = eggs(),
+    next = state.rewards
+      .map((r) => r.eggs)
+      .filter((n) => n > e)
+      .sort((a, b) => a - b)[0];
+  $("eggTotal").textContent = fmt(e);
+  $("eggSummary").textContent =
+    fmt(state.highest - START) +
+    " earned · " +
+    fmt(spent()) +
+    " redeemed · " +
+    fmt(state.collapse.lostEggs) +
+    " lost · highest level " +
+    lvl(state.highest);
+  $("eggProgress").style.width = (next ? Math.min(100, (e / next) * 100) : 100) + "%";
+  $("eggNext").textContent = next
+    ? fmt(next - e) + " more eggs to the next locked reward"
+    : state.rewards.length
+      ? "All reward tiers unlocked"
+      : "Add a reward to set a goal";
+  $("rewardList").innerHTML = state.rewards.length
+    ? state.rewards
+        .slice()
+        .sort((a, b) => a.eggs - b.eggs)
+        .map(
+          (r) =>
+            '<div class="reward"><i class="egg"></i><div class="grow"><div class="name">' +
+            esc(r.name) +
+            '</div><div class="muted">' +
+            r.eggs +
+            " eggs · limit " +
+            money(r.price) +
+            '</div><button class="quiet subtlebutton" data-editreward="' +
+            esc(r.id) +
+            '">Edit</button></div><button class="primary" data-redeem="' +
+            esc(r.id) +
+            '" ' +
+            (e < r.eggs ? "disabled" : "") +
+            ">" +
+            (e < r.eggs ? r.eggs - e + " to go" : "Redeem") +
+            "</button></div>",
+        )
+        .join("")
+    : '<div class="empty">No rewards yet.</div>';
+  $("redemptions").innerHTML = state.redemptions.length
+    ? state.redemptions
+        .slice()
+        .reverse()
+        .map(
+          (r) =>
+            '<div class="history"><div><div class="name">' +
+            esc(r.name) +
+            '</div><div class="muted">' +
+            r.date +
+            " · limit " +
+            money(r.price) +
+            '</div></div><span class="pill">−' +
+            r.eggs +
+            " eggs</span></div>",
+        )
+        .join("")
+    : '<div class="empty">No rewards redeemed yet.</div>';
+}
+function renderAttributes() {
+  const scores = attributeProjection(gameDay());
+  const max = Math.max(1, ...ATTRS.map(([k]) => Math.max(0, scores[k]))),
+    cx = 170,
+    cy = 140,
+    r = 100,
+    n = ATTRS.length,
+    point = (i, f) => [
+      cx + r * f * Math.sin((i * 2 * Math.PI) / n),
+      cy - r * f * Math.cos((i * 2 * Math.PI) / n),
+    ],
+    poly = (f) => ATTRS.map((_, i) => point(i, f).join(",")).join(" ");
+  let html = "<title>Attribute points: practice and consistency</title>";
+  for (let i = 1; i <= 4; i++)
+    html +=
+      '<polygon points="' + poly(i / 4) + '" fill="none" stroke="#52616d" stroke-opacity=".6"/>';
+  ATTRS.forEach(([k], i) => {
+    const p = point(i, 1),
+      l = point(i, 1.23);
+    html +=
+      '<line x1="' +
+      cx +
+      '" y1="' +
+      cy +
+      '" x2="' +
+      p[0] +
+      '" y2="' +
+      p[1] +
+      '" stroke="#52616d"/><text x="' +
+      l[0] +
+      '" y="' +
+      (l[1] - 3) +
+      '" text-anchor="middle" style="fill:#e4b66b;font-weight:700">' +
+      k +
+      '</text><text x="' +
+      l[0] +
+      '" y="' +
+      (l[1] + 10) +
+      '" text-anchor="middle">' +
+      fmt(scores[k]) +
+      "</text>";
+  });
+  html +=
+    '<polygon points="' +
+    ATTRS.map(([k], i) => point(i, Math.max(0, scores[k]) / max).join(",")).join(" ") +
+    '" fill="#e4b66b" fill-opacity=".25" stroke="#e4b66b" stroke-width="2.5"/>';
+  $("attrRadar").innerHTML = html;
+  $("attrCaption").textContent =
+    "Outer ring = " +
+    fmt(max) +
+    " points · live projection; negative scores shown as zero on chart";
+  $("attrTiles").innerHTML = ATTRS.map(
+    ([k, name]) =>
+      '<div class="attrtile"><span class="muted">' +
+      k +
+      " · " +
+      name +
+      '</span><strong class="' +
+      (scores[k] < 0 ? "negative" : "") +
+      '">' +
+      fmt(scores[k]) +
+      '</strong><span class="muted">' +
+      (ACTIVE.includes(k) ? (state.qualDays[k] % 10) + "/10 qualifying days" : "Passive") +
+      "</span></div>",
+  ).join("");
+  $("milestones").innerHTML = state.milestones.length
+    ? state.milestones
+        .map(
+          (m) =>
+            '<div class="mastery"><div class="row between"><div class="grow"><div class="name">' +
+            esc(m.name) +
+            '</div><div class="muted">' +
+            m.attr +
+            " · " +
+            (m.completed ? "Completed " + esc(m.completed) : "Not yet demonstrated") +
+            '</div></div><button data-milestone="' +
+            esc(m.id) +
+            '">Edit</button></div>' +
+            (m.evidence
+              ? '<div class="muted" style="margin-top:6px">' + esc(m.evidence) + "</div>"
+              : "") +
+            "</div>",
+        )
+        .join("")
+    : '<div class="empty">Add a real-world milestone, such as passing an exam or completing a project. Record evidence when achieved. No automatic XP is awarded.</div>';
+}
+function ruleStatus(a) {
+  if (a.rule === "none") return "No consistency penalty";
+  if (a.activation === null || a.starts === null) return "Starts after activation";
+  if (gameDay() < a.starts || gameDay() < a.activation || gameDay() < state.penaltyStart)
+    return "Grace period";
+  if (a.schedule === "walking") return did(a, gameDay()) ? "Target reached" : "6K target pending";
+  if (a.schedule === "exercise") {
+    const e = state.exercise,
+      stage = STAGES[e.stage];
+    return (
+      stage.name +
+      " · " +
+      rollingExercise(a, gameDay()) +
+      "/" +
+      stage.target +
+      " rolling workouts" +
+      (stage.promote ? " · " + e.qualified + "/" + stage.promote + " to advance" : "")
+    );
+  }
+  const start = [a.starts, a.activation, state.penaltyStart, state.journey.start].sort().at(-1),
+    idle = idleRun(gameDay(), (d) => did(a, d), start);
+  return idle + " inactive · penalty every " + Math.max(1, a.target) + " days";
 }
 
-function changeCareCount(id,delta){
- const item=state.careItems.find(x=>x.id===id&&!x.archived);if(!item||!twiceCare(item.group))return;
- const d=gameDay(),current=careItemCount(d,item),next=Math.max(0,Math.min(2,current+delta));
- if(next===current)return;
- const pairs=[["skin_cream_partial","skin_cream_full"],["skin_scrub_partial","skin_scrub_full"]];
- const pair=pairs.find(x=>x.includes(id));
- if(pair&&delta>0){const other=state.careItems.find(x=>x.id===pair.find(k=>k!==id));if(other&&next+careItemCount(d,other)>2)return notify("Maximum two total sessions for this care action. Remove a partial or full entry first.")}
- const c=state.care[d]||(state.care[d]={});c[careKey(id)]=next>=1;c[careSecondKey(id)]=next>=2;save();render()
+function renderSettings() {
+  $("activitySettings").innerHTML = state.activities
+    .map(
+      (a) =>
+        '<div class="task"><div class="taskicon">' +
+        esc(a.icon) +
+        '</div><div class="grow"><div class="name">' +
+        esc(a.name) +
+        '</div><div class="muted">' +
+        (a.archived ? "Archived" : esc(ruleStatus(a))) +
+        '</div></div><button data-editactivity="' +
+        esc(a.id) +
+        '" class="quiet">Edit</button></div>',
+    )
+    .join("");
 }
-function setCare(k,v){const c=state.care[gameDay()]||(state.care[gameDay()]={});c[k]=v;
- if(v===true){const pairs=[["skin_cream_partial","skin_cream_full"],["skin_scrub_partial","skin_scrub_full"]];for(const [a,b] of pairs){for(const suffix of ["","_pm"]){if(k===careKey(a)+suffix)c[careKey(b)+suffix]=false;if(k===careKey(b)+suffix)c[careKey(a)+suffix]=false}}}
- save();render()
+function tick() {
+  if (!state.timer) return;
+  const s = Math.max(0, Math.floor((Date.now() - state.timer.started) / 1000));
+  $("timerTime").textContent =
+    String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
 }
-
-function milestoneDialog(id){
- const m=state.milestones.find(x=>x.id===id);openDialog('<h2>'+(m?'Edit milestone':'New milestone')+'</h2><form id="milestoneForm"><div class="field"><label for="mileName">Demonstrable achievement</label><input id="mileName" required maxlength="120" value="'+esc(m?.name||"")+'" placeholder="Pass an IGNOU exam"></div><div class="field"><label for="mileAttr">Attribute</label><select id="mileAttr">'+ATTRS.slice(0,5).map(([k,label])=>'<option value="'+k+'">'+label+'</option>').join("")+'</select></div><div class="field"><label for="mileEvidence">Evidence / result</label><input id="mileEvidence" maxlength="500" value="'+esc(m?.evidence||"")+'" placeholder="What proves you achieved it?"></div><div class="checkline"><input id="mileDone" type="checkbox" '+(m?.completed?'checked':'')+'><label for="mileDone">Milestone completed</label></div><button class="primary" type="submit">Save milestone</button></form>');
- $("mileAttr").value=m?.attr||"INT";$("milestoneForm").onsubmit=e=>{e.preventDefault();const name=$("mileName").value.trim();if(!name)return;if($("mileDone").checked&&!$("mileEvidence").value.trim())return notify("Add evidence before marking mastery complete");const data={name,attr:$("mileAttr").value,evidence:$("mileEvidence").value.trim(),completed:$("mileDone").checked?(m?.completed||gameDay()):null};if(m)Object.assign(m,data);else state.milestones.push({id:uid(),...data});save();closeDialog();render()}
-}
-
-function careItemDialog(group){
- if(!Object.hasOwn(careGroupNames,group))return;
- openDialog('<h2>Add '+esc(careGroupNames[group])+' checkbox</h2><form id="careItemForm"><div class="field"><label for="careItemName">Action name</label><input id="careItemName" maxlength="80" required placeholder="e.g. Hair mask"></div><p class="muted">Each custom action earns +0.05 care credits per recorded session. Face and body care can be counted up to twice each day; other actions have one daily checkbox. It contributes toward the section’s character XP (0.50 credits = 1 XP).</p><button class="primary" type="submit">Add checkbox</button></form>');
- $("careItemForm").onsubmit=e=>{e.preventDefault();const name=$("careItemName").value.trim();if(!name)return;if(state.careItems.some(x=>x.group===group&&norm(x.name)===norm(name)))return notify("This action already exists");if(state.careItems.length>=200)return notify("Maximum 200 care actions");state.careItems.push({id:"custom_"+uid(),group,name,points:.05,custom:true,archived:false});save();closeDialog();render();notify("Checkbox added")};
-}
-function skinDialog(){careItemDialog("skin")}
-
-
-function ruleStatus(a){
- if(a.rule==="none")return "No consistency penalty";if(a.activation===null||a.starts===null)return "Starts after activation";
- if(gameDay()<a.starts||gameDay()<a.activation||gameDay()<state.penaltyStart)return "Grace period";
- if(a.schedule==="walking")return did(a,gameDay())?"Target reached":"6K target pending";
- if(a.schedule==="exercise"){const e=state.exercise,stage=STAGES[e.stage];return stage.name+" · "+rollingExercise(a,gameDay())+"/"+stage.target+" rolling workouts"+(stage.promote?" · "+e.qualified+"/"+stage.promote+" to advance":"")}
- const start=[a.starts,a.activation,state.penaltyStart,state.journey.start].sort().at(-1),idle=idleRun(gameDay(),d=>did(a,d),start);return idle+" inactive · penalty every "+Math.max(1,a.target)+" days";
-}
-
-function renderSettings(){$("activitySettings").innerHTML=state.activities.map(a=>'<div class="task"><div class="taskicon">'+esc(a.icon)+'</div><div class="grow"><div class="name">'+esc(a.name)+'</div><div class="muted">'+(a.archived?'Archived':esc(ruleStatus(a)))+'</div></div><button data-editactivity="'+esc(a.id)+'" class="quiet">Edit</button></div>').join("")}
-function openDialog(html){$("dialogBody").innerHTML=html;if(!$("dialog").open)$("dialog").showModal()}
-function closeDialog(){$("dialog").close()}
-
-function logDialog(id){const ent=id===ENT,a=ent?{name:"Entertainment",icon:"🎮",step:10,rate:0,carry:0}:state.activities.find(a=>a.id===id);if(!a)return;
- if(a.schedule==="walking"){openDialog('<h2>🚶 Extra walking</h2><form id="stepsForm"><label for="stepTotal">Highest completed thousand steps</label><select id="stepTotal">'+[0,6000,7000,8000,9000,10000,...Array.from({length:90},(_,i)=>(i+11)*1000)].map(n=>'<option value="'+n+'">'+(n?fmt(n)+' steps':'Target not reached')+'</option>').join("")+'</select><p class="muted">6K checkbox in Care. 1 XP for 6K, +0.5 per extra 1K.</p><button class="primary" type="submit">Save step band</button></form>');$("stepTotal").value=String(Math.min(100000,Math.floor(stepTotal(a.id,gameDay())/1000)*1000));$("stepsForm").onsubmit=e=>{e.preventDefault();if(logSteps(a,Number($("stepTotal").value)))closeDialog()};return}
- const hours=a.step===60,choices=hours?[.5,1,2,4,6,8]:[5,10,15,20,30,60];openDialog('<h2>'+esc(a.icon)+' '+esc(a.name)+'</h2><form id="logForm"><div class="field"><label for="minutes">'+(hours?"Hours completed":"Minutes completed")+'</label><input type="number" id="minutes" min="'+(hours?.5:1)+'" max="'+(hours?24:1440)+'" step="'+(hours?.5:1)+'" value="'+(hours?1:10)+'" required inputmode="decimal"></div><div class="grid3">'+choices.map(m=>'<button type="button" data-min="'+m+'">'+m+(hours?' hr':' min')+'</button>').join("")+'</div><p id="xpHint" class="muted"></p><div class="field"><label for="note">Note (optional)</label><input id="note" maxlength="300" placeholder="'+(ent?'Gaming, webtoons, TV…':'What did you work on?')+'"></div><div class="form-actions"><button type="submit" class="primary">Log session</button><button type="button" id="startTimer" '+(state.timer?'disabled':'')+'>Start timer</button></div></form>');
- const mins=()=>Math.round(Number($("minutes").value)*(hours?60:1));const hint=()=>{const m=mins()||0;$("xpHint").textContent=ent?"Uses your shared entertainment allowance.":("Earn "+fmt(Math.floor((a.carry+Math.max(0,m))/a.step)*a.rate*xpFactor())+" XP · "+((a.carry+Math.max(0,m))%a.step)+" min carried forward")};$("minutes").addEventListener("input",hint);hint();$("logForm").onsubmit=e=>{e.preventDefault();if(logActivity(id,mins(),$("note").value))closeDialog()};$("startTimer").onclick=()=>{state.timer={activity:id,started:Date.now()};save();closeDialog();setTab("today");notify("Timer started")}
-}
-function activityDialog(id){
- const a=state.activities.find(a=>a.id===id);if(!a&&state.activities.length>=40)return notify("Maximum 40 activities");
- openDialog('<h2>'+(a?'Edit activity':'New activity')+'</h2><form id="activityForm"><div class="field"><label for="actName">Activity name</label><input id="actName" maxlength="60" required value="'+esc(a?.name||'')+'"></div><div class="field"><label for="actIcon">Icon or emoji</label><input id="actIcon" maxlength="12" value="'+esc(a?.icon||'✦')+'" required></div><div class="field"><label for="actRule">Consistency rule</label><select id="actRule"><option value="none">No penalty</option><option value="weekly">Adaptive exercise only</option><option value="gap">Inactive days per penalty</option></select></div><div class="field" id="targetField"><label for="actTarget">Target / allowed idle days</label><input id="actTarget" type="number" min="0" max="7" required value="'+(a?.target??1)+'"></div><div class="field"><label for="actAttr">Character attribute</label><select id="actAttr">'+ATTRS.slice(0,5).map(([k,label])=>'<option value="'+k+'">'+label+'</option>').join("")+'</select></div><div class="field"><label for="actSchedule">Minimum progression</label><select id="actSchedule"><option value="fixed">Fixed daily minimum</option><option value="walking">Walking step progression</option><option value="exercise">Exercise progression</option><option value="study">Study progression</option><option value="meditation">Meditation progression</option></select></div><div class="grid2"><div class="field"><label for="actMinimum">Fixed-schedule minimum (minutes)</label><input id="actMinimum" type="number" min="1" max="1440" required value="'+Math.min(1440,a?.minimum??10)+'"></div><div class="field"><label for="actStretch">Fixed-schedule Willpower (min; 0 off)</label><input id="actStretch" type="number" min="0" max="1440" required value="'+Math.min(1440,a?.stretch??20)+'"></div></div><div class="field"><label for="actActivation">Progression activation (blank = first log)</label><input type="date" id="actActivation" value="'+esc(a?.activation||"")+'"></div><div class="field"><label for="actStarts">Penalties start (blank = first log)</label><input type="date" id="actStarts" value="'+esc(a?.starts||"")+'"></div><div class="field"><label for="actRate">XP rate</label><select id="actRate"><option value="normal">1 XP / 10 minutes</option><option value="slow">0.5 XP / 10 minutes</option><option value="clean">1 XP / 15 minutes</option><option value="work">0.5 XP / hour</option></select></div><div class="form-actions"><button class="primary" type="submit">Save activity</button>'+(a?'<button type="button" id="archiveActivity">'+(a.archived?'Restore':'Archive')+'</button>':'')+'</div></form><p class="muted">Rules use continuous intervals; exercise uses a rolling window. Archiving pauses penalties without deleting progress.</p>');
- $("actRule").value=a?.rule||"none";$("actRate").value=a?.step===60?"work":a?.step===15?"clean":a?.rate===.5?"slow":"normal";$("actAttr").value=a?.attr||guessAttr($("actName").value);$("actSchedule").value=a?.schedule||"fixed";if(!a)$("actName").oninput=()=>{$("actAttr").value=guessAttr($("actName").value)};
- const change=()=>{const r=$("actRule").value;$("targetField").hidden=r==="none";$("actTarget").min=r==="none"?0:1;$("actTarget").max=r==="weekly"?7:365;if(r==="weekly"&&Number($("actTarget").value)<1)$("actTarget").value=1;if(r==="weekly"&&Number($("actTarget").value)>7)$("actTarget").value=7};$("actRule").onchange=change;change();
- $("activityForm").onsubmit=e=>{e.preventDefault();const name=$("actName").value.trim(),icon=$("actIcon").value.trim(),rule=$("actRule").value,target=rule==="none"?0:Number($("actTarget").value),type=$("actRate").value,step=type==="work"?60:type==="clean"?15:10,rate=["work","slow"].includes(type)?.5:1;if(!name||!icon)return;const starts=$("actStarts").value||null,activation=$("actActivation").value||null,schedule=$("actSchedule").value,attr=$("actAttr").value,minimum=Number($("actMinimum").value),stretch=Number($("actStretch").value);
- if(a?.schedule==="walking"&&schedule!=="walking"&&state.logs.some(l=>l.activity===a.id&&l.steps!==undefined))return notify("Create a separate minutes-based activity");
- if(rule==="weekly"&&schedule!=="exercise")return notify("Choose continuous inactivity for this activity");const extra={attr,minimum,stretch,schedule,activation};if(a){if(a.step!==step)a.carry=0;Object.assign(a,{name,icon,rule,target,step,rate,starts},extra)}else state.activities.push({...mkActivity(name,icon,rule,target,step,rate,starts),...extra});save();closeDialog();render();notify("Activity saved")};
- if(a)$("archiveActivity").onclick=()=>{if(state.timer?.activity===a.id)return notify("Finish or cancel the timer first");a.archived=!a.archived;if(!a.archived)a.starts=dayAdd(gameDay(),1);save();closeDialog();render()}
-}
-
-function rewardDialog(id){const r=state.rewards.find(r=>r.id===id);openDialog('<h2>'+(r?'Edit reward':'New reward')+'</h2><form id="rewardForm"><div class="field"><label for="rewardName">Reward name</label><input required id="rewardName" maxlength="100" value="'+esc(r?.name||'')+'"></div><div class="grid2"><div class="field"><label for="rewardEggs">Eggs required</label><input required type="number" id="rewardEggs" min="1" max="100000" value="'+(r?.eggs||5)+'"></div><div class="field"><label for="rewardPrice">Budget (₹)</label><input required type="number" id="rewardPrice" min="0" max="1000000000" value="'+(r?.price??250)+'"></div></div><div class="form-actions"><button class="primary">Save reward</button>'+(r?'<button type="button" class="danger" id="removeReward">Remove</button>':'')+'</div></form>');$("rewardForm").onsubmit=e=>{e.preventDefault();const name=$("rewardName").value.trim();if(!name)return;const data={name,eggs:Number($("rewardEggs").value),price:Number($("rewardPrice").value)};if(r)Object.assign(r,data);else if(state.rewards.length<100)state.rewards.push({id:uid(),...data});else return notify("Maximum 100 rewards");save();closeDialog();render();notify("Reward saved")};if(r)$("removeReward").onclick=()=>{state.rewards=state.rewards.filter(x=>x.id!==r.id);save();closeDialog();render()}}
-function redeem(id){const r=state.rewards.find(r=>r.id===id);if(!r||eggs()<r.eggs)return;openDialog('<h2>Redeem reward?</h2><p>'+esc(r.name)+' · '+r.eggs+' golden eggs</p><p class="muted">Your spending limit is '+money(r.price)+'. This records a redemption only.</p><div class="form-actions"><button id="confirmRedeem" class="primary">Redeem '+r.eggs+' eggs</button><button id="cancelRedeem">Cancel</button></div>');$("confirmRedeem").onclick=()=>{if(eggs()<r.eggs)return;state.redemptions.push({id:uid(),name:r.name,eggs:r.eggs,price:r.price,date:gameDay()});save();closeDialog();render();notify("Reward redeemed!")};$("cancelRedeem").onclick=closeDialog}
-function tick(){if(!state.timer)return;const s=Math.max(0,Math.floor((Date.now()-state.timer.started)/1000));$("timerTime").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}

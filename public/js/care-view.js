@@ -1,0 +1,216 @@
+"use strict";
+// Render and edit current-day care entries.
+function renderCare() {
+  const d = gameDay(),
+    c = careRecord(d),
+    stage = skinStage(d),
+    points = carePoints(d),
+    pending = careCHA(points),
+    preview = careXPPreview(d, points);
+  $("careScore").textContent = fmt(attributeProjection(d).CHA);
+  $("careDate").textContent = d;
+  $("careHint").textContent =
+    (state.attrScores.CHA < 0 ? "Personal-care consistency needs attention. " : "") +
+    "Confirmed: " +
+    fmt(state.attrScores.CHA) +
+    " CHA · today’s pending " +
+    (pending >= 0 ? "+" : "") +
+    fmt(pending) +
+    " CHA";
+
+  const xpLine = (k) =>
+    fmt(preview[k].xp) +
+    " XP earned · " +
+    (preview[k].added ? "+" + preview[k].added + " XP pending · " : "") +
+    (preview[k].carry / 100).toFixed(2) +
+    "/0.50 credits toward next XP";
+  $("careXPValue").textContent = fmt(Object.values(preview).reduce((n, x) => n + x.xp, 0)) + " XP";
+  $("careXPNote").textContent =
+    "+" +
+    fmt(Object.values(preview).reduce((n, x) => n + x.added, 0)) +
+    " XP pending at day close · 0.50 care credits = 1 XP; +0.10 CHA/day max";
+  const walking = active().find((a) => a.schedule === "walking");
+  $("walkingCare").hidden = !walking;
+  $("walkingCare").innerHTML = walking
+    ? '<label class="carecheck"><input type="checkbox" id="walkGoal" ' +
+      (did(walking, d) ? "checked" : "") +
+      '><div class="grow"><div class="name">6K steps reached</div><div class="muted">Daily target · ' +
+      fmt(stepTotal(walking.id, d)) +
+      " recorded · extra bands in Today</div></div></label>"
+    : "";
+  const check = (key, title, detail = "", points = null) =>
+    '<label class="carecheck"><input type="checkbox" data-care="' +
+    esc(key) +
+    '" ' +
+    (c[key] ? "checked" : "") +
+    '><div class="grow"><div class="name">' +
+    esc(title) +
+    "</div>" +
+    (detail ? '<div class="muted">' + esc(detail) + "</div>" : "") +
+    "</div>" +
+    (points === null ? "" : '<span class="carepoints">+' + points.toFixed(2) + " credits</span>") +
+    "</label>";
+
+  const groupChecks = (group) => {
+    const items = state.careItems.filter((x) => x.group === group && !x.archived);
+    if (!twiceCare(group))
+      return items.map((item) => check(careKey(item.id), item.name, "", item.points)).join("");
+    return items
+      .map((item) => {
+        const count = careItemCount(d, item);
+        return (
+          '<div class="dualcare"><div><div class="name">' +
+          esc(item.name) +
+          '</div><span class="carepoints">+' +
+          item.points.toFixed(2) +
+          ' credits/session</span></div><button class="quiet" data-careminus="' +
+          esc(item.id) +
+          '" aria-label="Remove one ' +
+          esc(item.name) +
+          '" ' +
+          (count === 0 ? "disabled" : "") +
+          '>−</button><span class="counter">' +
+          count +
+          '/2</span><button data-careplus="' +
+          esc(item.id) +
+          '" aria-label="Add one ' +
+          esc(item.name) +
+          '" ' +
+          (count === 2 ? "disabled" : "") +
+          ">+</button></div>"
+        );
+      })
+      .join("");
+  };
+
+  const grouped = (key, name, target, gap) =>
+    '<div class="caregroup"><div class="row between"><div class="grow"><div class="name">' +
+    esc(name) +
+    '</div><div class="muted">' +
+    careGap(d, (x) => careDone(x, key)) +
+    " inactive days · penalty every " +
+    (gap + 1) +
+    ' days</div><div class="muted">' +
+    esc(xpLine(key)) +
+    '</div></div><button data-addcare="' +
+    key +
+    '" class="quiet subtlebutton">+ Checkbox</button></div>' +
+    groupChecks(key) +
+    "</div>";
+  $("careChecks").innerHTML =
+    '<div class="name">Daily essentials</div><div class="muted">' +
+    esc(xpLine("essentials")) +
+    "</div>" +
+    check(
+      "bath",
+      "Bathing",
+      careGap(d, (x) => careDone(x, "bath")) + " inactive days · penalty every 3 days",
+      0.1,
+    ) +
+    grouped("hair", "Hair", 3, 2) +
+    grouped("face", "Face care", 5, 2) +
+    '<div class="caregroup"><div class="dualcare"><div><div class="name">Brush teeth</div><div class="muted">Target: ' +
+    brushTarget(d) +
+    ' per day</div><span class="carepoints">+0.05 credits/session</span></div><button class="quiet" data-brushminus="1" aria-label="Remove one brushing" ' +
+    (brushCount(d) === 0 ? "disabled" : "") +
+    '>−</button><span class="counter">' +
+    brushCount(d) +
+    '/3</span><button data-brushplus="1" aria-label="Add one brushing" ' +
+    (brushCount(d) === 3 ? "disabled" : "") +
+    ">+</button></div></div>";
+  $("skinTitle").textContent = "Body skincare";
+  $("skinStage").textContent = xpLine("skin");
+  $("skinChecks").innerHTML = groupChecks("skin");
+  $("extraCareChecks").innerHTML = groupChecks("extras");
+  $("extraCareXP").textContent = xpLine("extras");
+
+  $("alignerChoices").innerHTML =
+    WEAR_LABELS.map(
+      (x, i) =>
+        '<button data-wear="' +
+        i +
+        '" class="' +
+        (c.wear === i ? "active" : "") +
+        '">' +
+        x +
+        "</button>",
+    ).join("") + '<button data-wear="-1" class="quiet">Clear</button>';
+  $("mirrorChoices").innerHTML =
+    ["Negative", "Neutral", "Great"]
+      .map(
+        (x, i) =>
+          '<button data-mirror="' +
+          i +
+          '" class="' +
+          (c.mirror === i ? "active" : "") +
+          '">' +
+          x +
+          "</button>",
+      )
+      .join("") + '<button data-mirror="-1" class="quiet">Clear</button>';
+  $("careHistory").innerHTML =
+    state.attrChanges
+      .slice(-12)
+      .reverse()
+      .map(
+        (x) =>
+          '<div class="history"><div class="grow"><span class="name">' +
+          esc(x.label) +
+          '</span><div class="muted">' +
+          esc(x.date) +
+          '</div></div><span class="' +
+          (x.points < 0 ? "negative" : "status") +
+          '">' +
+          (x.points > 0 ? "+" : "") +
+          fmt(x.points) +
+          " " +
+          x.attr +
+          "</span></div>",
+      )
+      .join("") ||
+    '<div class="empty">Adjustments are finalized when you start the next game day.</div>';
+}
+
+function changeCareCount(id, delta) {
+  const item = state.careItems.find((x) => x.id === id && !x.archived);
+  if (!item || !twiceCare(item.group)) return;
+  const d = gameDay(),
+    current = careItemCount(d, item),
+    next = Math.max(0, Math.min(2, current + delta));
+  if (next === current) return;
+  const pairs = [
+    ["skin_cream_partial", "skin_cream_full"],
+    ["skin_scrub_partial", "skin_scrub_full"],
+  ];
+  const pair = pairs.find((x) => x.includes(id));
+  if (pair && delta > 0) {
+    const other = state.careItems.find((x) => x.id === pair.find((k) => k !== id));
+    if (other && next + careItemCount(d, other) > 2)
+      return notify(
+        "Maximum two total sessions for this care action. Remove a partial or full entry first.",
+      );
+  }
+  const c = state.care[d] || (state.care[d] = {});
+  c[careKey(id)] = next >= 1;
+  c[careSecondKey(id)] = next >= 2;
+  save();
+  render();
+}
+function setCare(k, v) {
+  const c = state.care[gameDay()] || (state.care[gameDay()] = {});
+  c[k] = v;
+  if (v === true) {
+    const pairs = [
+      ["skin_cream_partial", "skin_cream_full"],
+      ["skin_scrub_partial", "skin_scrub_full"],
+    ];
+    for (const [a, b] of pairs) {
+      for (const suffix of ["", "_pm"]) {
+        if (k === careKey(a) + suffix) c[careKey(b) + suffix] = false;
+        if (k === careKey(b) + suffix) c[careKey(a) + suffix] = false;
+      }
+    }
+  }
+  save();
+  render();
+}

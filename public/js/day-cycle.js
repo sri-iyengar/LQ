@@ -1,0 +1,65 @@
+"use strict";
+// Settle each completed day before advancing the date.
+function closeDay(date, loggedDay) {
+  const penaltiesActive = date >= state.penaltyStart;
+  let penalized = false;
+  settleCare(date);
+  if (loggedDay) {
+    const entertainment = entSettlement();
+    state.bank = entertainment.bank;
+    adjust(date, "Entertainment exceeded allowance", -entertainment.penalty);
+    if (entertainment.penalty) penalized = true;
+    state.overflow = 0;
+  }
+  for (const activity of state.activities) {
+    if (
+      activity.archived ||
+      activity.rule === "none" ||
+      activity.starts === null ||
+      activity.activation === null ||
+      date < activity.starts ||
+      date < activity.activation
+    )
+      continue;
+    if (activity.schedule === "exercise") {
+      if (settleExercise(activity, date)) penalized = true;
+      continue;
+    }
+    if (!penaltiesActive) continue;
+    if (activity.schedule === "walking") {
+      if (!did(activity, date)) {
+        adjust(date, "Walking · 6K not reached", -1, activity);
+        addAttr(date, "STR", -0.25, "Walking · target missed");
+        penalized = true;
+      }
+      continue;
+    }
+    if (activity.rule === "gap") {
+      const start = [activity.starts, activity.activation, state.penaltyStart, state.journey.start]
+          .sort()
+          .at(-1),
+        interval = Math.max(1, activity.target),
+        idle = idleRun(date, (x) => did(activity, x), start);
+      if (idle >= interval && idle % interval === 0) {
+        adjust(date, activity.name + " · missed " + interval + "-day interval", -1, activity);
+        addAttr(date, "END", -0.25, activity.name + " · consistency missed");
+        penalized = true;
+      }
+    }
+  }
+  settleAttributes(date, penalized);
+  syncHighest(date);
+  settleCollapse(date);
+}
+
+function advanceDay(to = day()) {
+  if (to <= gameDay()) return false;
+  if (state.timer) return false;
+  const start = gameDay();
+  for (let date = start; date < to; date = dayAdd(date, 1)) closeDay(date, date === start);
+  state.gameDay = to;
+  state.allowance = latePhase() ? 240 : 360;
+  save();
+  render();
+  return true;
+}

@@ -1,0 +1,95 @@
+"use strict";
+// Activity defaults, progression stages and care scoring.
+const definitions = [
+  ["Walking", "🚶", "none", 0, 10, 1],
+  ["Exercise", "🏋", "weekly", 4, 10, 1],
+  ["Study", "📚", "gap", 2, 10, 1],
+  ["Meditate", "☾", "weekly", 5, 10, 1],
+  ["Create", "✎", "weekly", 1, 10, 1],
+  ["Read / Learn", "📖", "weekly", 1, 10, 1],
+  ["Clean / Organize", "🧹", "weekly", 5, 10, 1],
+  ["Journaling", "✍", "weekly", 2, 10, 1],
+  ["Office work", "💼", "gap", 2, 60, 0.5],
+];
+const ATTRS = [
+  ["STR", "Strength"],
+  ["INT", "Intelligence"],
+  ["WIS", "Wisdom"],
+  ["CRE", "Creativity"],
+  ["CHA", "Charisma"],
+  ["END", "Endurance"],
+  ["WIL", "Willpower"],
+];
+const ACTIVE = ATTRS.slice(0, 5).map((x) => x[0]);
+
+const careDefaults = [
+  ["bath", "Bathing", 5, 2],
+  ["hair", "Hair care", 3, 2],
+  ["face", "Face care", 5, 2],
+];
+const careGroupNames = {
+  hair: "Hair",
+  face: "Face care",
+  skin: "Body skincare",
+  extras: "Getting ready",
+};
+const careXPNames = { essentials: "Daily essentials", ...careGroupNames };
+const CARE_XP_COST = 50; // centi-CHA per character XP
+const careItemDefaults = [
+  ["hair_wash", "hair", "Wash", 0.1],
+  ["hair_condition", "hair", "Condition", 0.05],
+  ["hair_spray", "hair", "Spray", 0.05],
+  ["hair_oil", "hair", "Oil", 0.05],
+  ["hair_salon", "hair", "Salon", 0.2],
+  ["face_wash", "face", "Wash", 0.1],
+  ["face_toner", "face", "Toner", 0.05],
+  ["face_serum", "face", "Serum", 0.05],
+  ["face_moisturizer", "face", "Moisturizer", 0.05],
+  ["face_sunscreen", "face", "Sunscreen", 0.05],
+  ["face_oil", "face", "Oil", 0.05],
+  ["skin_cream_partial", "skin", "Partial cream", 0.05],
+  ["skin_cream_full", "skin", "Full body cream", 0.1],
+  ["skin_scrub_partial", "skin", "Partial scrub", 0.05],
+  ["skin_scrub_full", "skin", "Full body scrub", 0.1],
+  ["skin_sunscreen", "skin", "Body sunscreen", 0.05],
+  ["skin_oil", "skin", "Body oil", 0.05],
+  ["extra_clothes", "extras", "Dressed up / clothes", 0.05],
+  ["extra_nails", "extras", "Nail polish", 0.05],
+  ["extra_jewelry", "extras", "Jewelry", 0.05],
+];
+const attrDefaults = {
+  walking: ["STR", 4000, 8001, "walking"],
+  exercise: ["STR", 10, 20, "exercise"],
+  study: ["INT", 30, 45, "study"],
+  meditate: ["WIS", 10, 20, "meditation"],
+  create: ["CRE", 20, 40, "fixed"],
+  readlearn: ["INT", 15, 30, "fixed"],
+  cleanorganize: ["CRE", 15, 30, "fixed"],
+  journaling: ["WIS", 5, 15, "fixed"],
+  officework: ["INT", 60, 0, "fixed"],
+};
+const PLAN = {
+  walking: [1, 10, 1],
+  exercise: [2, 10, 1],
+  study: [2, 10, 0.5],
+  meditate: [2, 10, 1],
+  create: [6, 10, 0.5],
+  readlearn: [6, 10, 0.5],
+  cleanorganize: [2, 15, 1],
+  journaling: [4, 10, 1],
+  officework: [3, 60, 0.5],
+};
+const STAGES = [
+  { name: "Foundation", target: 2, min: 10, promote: 10 },
+  { name: "Developing", target: 3, min: 20, promote: 15 },
+  { name: "Established", target: 4, min: 30, promote: 0 },
+];
+// Saved wear values are indices. Keep this order compatible with existing backups.
+const WEAR_RULES = [
+  ["Under 8 hours", -0.25],
+  ["8 to under 15 hours", -0.1],
+  ["15–20 hours", 0.05],
+  ["Over 20 hours", 0.1],
+].map(([label, charisma]) => ({ label, charisma }));
+const WEAR_LABELS = WEAR_RULES.map((rule) => rule.label);
+const DAILY_CARE_CHA_CAP = 0.1;

@@ -22,14 +22,23 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 
 - `public/index.html`: page structure, headings, sections and navigation.
 - `public/css/styles.css`: colors, typography, spacing, responsive desktop/mobile layout.
-- `public/js/state.js`: shared utility functions, default activities and reward settings, character attributes, care item definitions, data schema, migration and validation.
-- `public/js/game.js`: state loading and saving, XP, levels, decay, streaks, game-day reset, care scoring, walking, entertainment and exercise progression.
-- `public/js/past-logs.js`: backdated activity, walking and care logging.
-- `public/js/snapshot.js`: shareable progress PNG and copyable log.
-- `public/js/ui.js`: rendering, radar charts, activity and reward dialogs, settings and controls.
-- `public/js/events.js`: event handlers, timer, backup/import, initialization.
 
-The JavaScript files are classic scripts loaded in order at the bottom of the HTML. They share the existing game state, so no imports or framework build system are required. Keep the script order, and define new shared constants before they are used. Existing code is kept largely unchanged to preserve the game behavior. You can use VS Code’s Format Document command (Shift+Alt+F on Windows) to reformat the HTML or JavaScript while editing. The rules are still in more than one file (defaults in state.js and calculations in game.js). To experiment with gameplay, make a JSON backup first.
+### Finding your way around public/js
+
+| Where to look | What it does |
+| --- | --- |
+| helpers.js, rules.js | Date and formatting helpers, activity defaults, stages and wear brackets |
+| state.js, validation.js, storage.js | Create, migrate, validate and save progress |
+| game.js, activities.js | Levels, recovery, activity logging, targets and attributes |
+| care.js, day-cycle.js | Preview care points and settle each finished day |
+| past-dialog.js, past-logs.js | Collect late entries and credit the difference |
+| ui.js, care-view.js, dialogs.js | Render screens and edit entries |
+| snapshot.js | Generate a progress image and text summary |
+| events.js | Wire up buttons, backups and startup |
+
+Start with the script tags at the bottom of `public/index.html`. These are classic scripts sharing one game state. Keep their order when adding files. The standalone builder reads the same tags.
+
+To trace an Invisalign entry, follow the wear button in `events.js` to `setCare` in `care-view.js`. The saved number indexes `WEAR_RULES` in `rules.js`. Keep the order stable for old saves. In `care.js`, `carePoints` calculates Charisma and `careXPPreview` estimates XP without changing progress. When the day closes, `settleCare` applies the result. Backdated entries use the same scoring helpers in `past-logs.js`.
 
 ## Generate one portable HTML file
 
