@@ -26,5 +26,3 @@ const START = -35,
   ENT = "__entertainment";
 const norm = (x) => x.toLowerCase().replace(/[^a-z]/g, "");
 const sunday = (d) => dayAdd(d, -(((ordinal(d) + 4) % 7) + 7) % 7);
-const nextSunday = (d) => dayAdd(sunday(d), 7);
-const firstWeek = (d) => (sunday(d) === d ? d : nextSunday(d));

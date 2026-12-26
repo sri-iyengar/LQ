@@ -25,7 +25,7 @@ const mkReward = (eggs, price) => ({
   price,
 });
 function defaults(d) {
-  return definitions.map((x) => mkActivity(...x, x[0] === "Exercise" ? null : firstWeek(d)));
+  return definitions.map((x) => mkActivity(...x, x[0] === "Exercise" ? null : d));
 }
 function freshV2(d = day()) {
   return {
@@ -35,7 +35,7 @@ function freshV2(d = day()) {
     logs: [],
     redemptions: [],
     highest: START,
-    penaltyStart: firstWeek(d),
+    penaltyStart: d,
     gameDay: d,
     allowance: 360,
     bank: 0,
@@ -71,7 +71,7 @@ function migrateV2(s, d = day()) {
       used.add(k);
       const b = mkActivity(
         ...def,
-        def[0] === "Exercise" ? (a.last ? nextSunday(d) : null) : n.penaltyStart,
+        def[0] === "Exercise" && !a.last ? null : n.penaltyStart,
       );
       return {
         ...b,
@@ -229,5 +229,11 @@ function fresh(d = day()) {
 }
 
 function migrate(s, d = day()) {
-  return upgradeJourney(s.version === 3 ? addCareSchema(s) : extendState(migrateV2(s, d), d), d);
+  const updated = upgradeJourney(
+    s.version === 3 ? addCareSchema(s) : extendState(migrateV2(s, d), d),
+    d,
+  );
+  // End the old Sunday delay at the first open game day. Keep settled history intact.
+  if (updated.penaltyStart > updated.gameDay) updated.penaltyStart = updated.gameDay;
+  return updated;
 }

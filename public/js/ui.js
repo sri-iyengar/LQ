@@ -55,10 +55,7 @@ function render() {
   const e = entSettlement();
   $("gameDay").textContent = "Game day · " + date;
   $("weekInfo").textContent =
-    "Day " +
-    (Math.max(0, diff(date, state.journey.start)) + 1) +
-    " of 365" +
-    (date < state.penaltyStart ? " · penalties paused" : "");
+    "Day " + (Math.max(0, diff(date, state.journey.start)) + 1) + " of 365";
   const c = state.collapse,
     loss = Math.max(0, c.peak - xpTotal()),
     limit = collapseLimit(date);
@@ -526,8 +523,8 @@ function renderAttributes() {
 function ruleStatus(a) {
   if (a.rule === "none") return "No consistency penalty";
   if (a.activation === null || a.starts === null) return "Starts after activation";
-  if (gameDay() < a.starts || gameDay() < a.activation || gameDay() < state.penaltyStart)
-    return "Grace period";
+  if (gameDay() < a.starts || gameDay() < a.activation)
+    return "Starts " + (a.starts > a.activation ? a.starts : a.activation);
   if (a.schedule === "walking") return did(a, gameDay()) ? "Target reached" : "6K target pending";
   if (a.schedule === "exercise") {
     const e = state.exercise,

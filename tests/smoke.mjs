@@ -64,9 +64,14 @@ function run(sources) {
   });
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });
   const t = (s) => vm.runInContext(s, ctx);
-  // Saturday is before the first penalty week. Sunday starts settlement.
+  // Penalties apply on day one, even on a Saturday.
   t('state=fresh("2026-12-26"); state.care["2026-12-26"]={wear:0}');
-  assert(!t('carePoints("2026-12-26").some(p=>p.label.startsWith("Invisalign"))'));
+  assert.equal(t("state.penaltyStart"), "2026-12-26");
+  assert.equal(t('carePoints(gameDay()).find(p=>p.label.startsWith("Invisalign")).p'), -0.25);
+  assert.equal(t('ruleStatus(active().find(a=>a.schedule==="walking"))'), "6K target pending");
+  t('state.penaltyStart="2026-12-27"; state=migrate(state)');
+  assert.equal(t("state.penaltyStart"), "2026-12-26");
+  assert(t("validate(state)"));
   for (const [wear, expected] of [-0.25, -0.1, 0.05, 0.1].entries()) {
     t(`state.care["2026-12-27"]={wear:${wear}}`);
     assert.equal(
@@ -82,6 +87,7 @@ function run(sources) {
   assert.equal(preview.carry, 5);
   assert.equal(t("state.careXP.essentials.carry"), 45);
   t('state=fresh("2026-12-26");advanceDay("2026-12-28");');
+  assert.equal(t('active().find(a=>a.schedule==="walking").xp'), -2);
   assert(t("validate(state)"));
   const bank = t("state.bank"),
     collapse = t("JSON.stringify(state.collapse.events)");
