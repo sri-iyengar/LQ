@@ -536,7 +536,11 @@ function renderAttributes() {
       '">' +
       fmt(scores[k]) +
       '</strong><span class="muted">' +
-      (ACTIVE.includes(k) ? (state.qualDays[k] % 10) + "/10 qualifying days" : "Passive") +
+      (ACTIVE.includes(k)
+        ? (state.qualDays[k] % 10) + "/10 qualifying days"
+        : k === "WIL"
+          ? "Passive + comfort-zone steps"
+          : "Passive") +
       "</span></div>",
   ).join("");
   $("milestones").innerHTML = state.milestones.length

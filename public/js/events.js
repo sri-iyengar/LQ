@@ -7,6 +7,8 @@ document.addEventListener("click", function handleButtonClick(event) {
   if (action.tab) setTab(action.tab);
   else if (action.editminutes) timeDialog(action.editminutes);
   else if (action.pastdate) selectDate(action.pastdate);
+  else if (action.repeatplus) changeRepeatCount(action.repeatplus, 1);
+  else if (action.repeatminus) changeRepeatCount(action.repeatminus, -1);
   else if (action.brushplus) changeBrushCount(1);
   else if (action.brushminus) changeBrushCount(-1);
   else if (action.careplus) changeCareCount(action.careplus, 1);
@@ -126,7 +128,9 @@ document.addEventListener("change", (e) => {
           ? Math.max(walkingProgress(a, gameDay()).goal, stepTotal(a.id, gameDay()))
           : 0,
       );
-  } else if (e.target.dataset?.care) setCare(e.target.dataset.care, e.target.checked);
+  } else if (e.target.dataset?.repeat)
+    changeRepeatCount(e.target.dataset.repeat, e.target.checked ? 1 : -1);
+  else if (e.target.dataset?.care) setCare(e.target.dataset.care, e.target.checked);
 });
 $("newDay").onclick = () => {
   if (selectedDate || day() <= gameDay() || state.timer) return;

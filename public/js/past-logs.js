@@ -181,7 +181,11 @@ function addPastCare(d, key, value, finish = finishPast) {
     before = carePoints(d),
     oldTotals = careCreditTotals(before);
   let update = {};
-  if (key === "bath" || key === "socialization") {
+  const repeat = Object.hasOwn(repeatableCare, key) ? repeatableCare[key] : null;
+  if (repeat) {
+    if (!Number.isSafeInteger(value) || value <= repeatCount(d, key)) return false;
+    update[key] = value;
+  } else if (key === "bath") {
     if (c[key] || value !== 1) return false;
     update[key] = true;
   } else if (key === "brush") {
@@ -222,14 +226,14 @@ function addPastCare(d, key, value, finish = finishPast) {
   const positive = Math.round((carePositive(after) - carePositive(before)) * 100) / 100;
   const names = {
     bath: "Bathing",
-    socialization: "Socialization",
     brush: "Brushing",
     wear: "Invisalign",
     mirror: "Self-perception",
   };
-  const label = names[key] ?? state.careItems.find((item) => item.id === key)?.name ?? "Care";
+  const label =
+    repeat?.name ?? names[key] ?? state.careItems.find((item) => item.id === key)?.name ?? "Care";
   if (positive > 0) {
-    addAttr(d, "CHA", positive, label + " · late entry");
+    addAttr(d, repeat?.attr ?? "CHA", positive, label + " · late entry");
   }
   if (key === "wear" || key === "mirror") {
     const label = key === "wear" ? "Invisalign" : "Self-perception",

@@ -66,12 +66,15 @@ function removeDayCare(date) {
   state.attrChanges = state.attrChanges.filter((entry) => {
     if (
       entry.date !== date ||
-      entry.attr !== "CHA" ||
+      (entry.attr !== "CHA" &&
+        !(
+          entry.attr === "WIL" && entry.label.startsWith(repeatableCare.comfortSteps.name + " · ")
+        )) ||
       entry.points <= 0 ||
       entry.label.startsWith("10 qualifying ")
     )
       return true;
-    state.attrScores.CHA = roundXP(state.attrScores.CHA - entry.points);
+    state.attrScores[entry.attr] = roundXP(state.attrScores[entry.attr] - entry.points);
     return false;
   });
 }
@@ -99,6 +102,7 @@ function previewDayDeletion(date) {
       draft: state,
       before,
       after: xpTotal(),
+      will: roundXP(original.attrScores.WIL - state.attrScores.WIL),
       cha: roundXP(original.attrScores.CHA - state.attrScores.CHA),
     };
   } finally {
@@ -115,7 +119,7 @@ function deleteDayDialog(date) {
     return;
   }
   if (!preview) return;
-  const { draft, before, after, cha } = preview;
+  const { draft, before, after, cha, will } = preview;
   const previous = JSON.stringify(state);
   const rows = state.logs
     .filter((log) => log.date === date)
@@ -149,7 +153,7 @@ function deleteDayDialog(date) {
   }
   openDialog(`<h2>Delete entries for ${date}?</h2>
     <ul><li>${rows.join("</li><li>")}</li></ul>
-    <p>${fmt(before)} → ${fmt(after)} XP (${signedXP(roundXP(after - before))}) · ${fmt(-cha || 0)} CHA</p>
+    <p>${fmt(before)} → ${fmt(after)} XP (${signedXP(roundXP(after - before))}) · ${fmt(-cha || 0)} CHA${will ? " · " + fmt(-will) + " WIL" : ""}</p>
     <p>Level ${lvl(getLevel(before).level)} → ${lvl(getLevel(after).level)}</p>
     <p class="muted">Only this date’s entries and direct awards will be removed. Settled penalties, Collapse, bank, rewards, milestone credit and pooled care conversions stay. This can affect future streaks and XP drawdown.</p>
     <div class="form-actions"><button id="cancelDeletion">Cancel</button>

@@ -77,7 +77,9 @@ function attributeProjection(d) {
     if ((state.qualDays[k] + 1) % 10 === 0) scores[k]++;
   if (q.length >= 2 && (state.journey.endDays + 1) % 10 === 0) scores.END++;
   if (q.some((a) => exceeded(a, d)) && (state.journey.willDays + 1) % 10 === 0) scores.WIL++;
-  scores.CHA = Math.round((scores.CHA + careCHA(carePoints(d))) * 100) / 100;
+  const points = carePoints(d);
+  for (const attr of ["CHA", "WIL"])
+    scores[attr] = roundXP(scores[attr] + careAttribute(points, attr));
   return scores;
 }
 function settleAttributes(d, penalized) {

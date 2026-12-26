@@ -883,6 +883,21 @@ summary {
   font-variant-numeric: tabular-nums;
 }
 
+.dualcare.repeatable {
+  grid-template-columns: minmax(0, 1fr) 44px minmax(34px, auto) 44px;
+}
+
+.repeatable label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.repeatable input {
+  flex: none;
+}
+
 .dualcare .carepoints {
   display: block;
   font-size: 11px;

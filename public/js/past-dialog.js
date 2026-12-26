@@ -21,6 +21,10 @@ function pastDayFields(date) {
           )
           .join("")}</select></label>`;
     }
+    if (kind === "care") {
+      return `<label>${name}<input type="number" id="${key}" min="${saved}" step="1"
+        value="${saved}" required inputmode="numeric" /></label>`;
+    }
     return `<div>${durationField(key, label)}
       <details><summary>Note</summary><input id="${key}Note" maxlength="300"
         aria-label="${name} note" placeholder="Optional session note" /></details></div>`;
@@ -62,7 +66,9 @@ function pastDayFields(date) {
     }
     html += group("Daily care", [
       field("care", "bath", "Bathing", Number(!!record.bath), null, true),
-      field("care", "socialization", "Socialization", Number(!!record.socialization), null, true),
+      ...Object.entries(repeatableCare).map(([key, action]) =>
+        field("care", key, action.name, repeatCount(date, key)),
+      ),
       field("care", "brush", "Brushing", brushCount(date), counts(3)),
       rating("wear", "Invisalign", wearLabels()),
       rating("mirror", "Self-perception", ["Negative", "Neutral", "Great"]),

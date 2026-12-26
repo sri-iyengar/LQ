@@ -67,7 +67,7 @@ Open **Today → Score log** to review daily XP and attribute changes. Expand a 
 
 ### Care rewards
 
-Change `CARE_XP_PER_CHA` in [rules.js](public/js/rules.js) to set the base rate. Each eligible care checkbox or counter updates character XP immediately. The [scoring reference](SCORING.md) explains recovery, corrections and how old balances convert. Self-perception affects CHA only.
+Change `CARE_XP_PER_POINT` in [rules.js](public/js/rules.js) to set the base rate. Each eligible care checkbox or counter updates character XP immediately. The [scoring reference](SCORING.md) explains recovery, corrections and how old balances convert. Self-perception affects CHA only.
 
 ### Invisalign scoring
 

@@ -39,8 +39,21 @@ const careGroupNames = {
   extras: "Getting ready",
 };
 const careXPNames = { essentials: "Daily essentials", ...careGroupNames };
-const CARE_XP_PER_CHA = 2;
-const SOCIALIZATION_CHA = 0.2;
+const CARE_XP_PER_POINT = 2;
+const repeatableCare = {
+  socialization: {
+    name: "Socialization",
+    detail: "Made time to meet someone in person.",
+    attr: "CHA",
+    points: 0.2,
+  },
+  comfortSteps: {
+    name: "Step outside my comfort zone",
+    detail: "Tried something new or faced a difficult task.",
+    attr: "WIL",
+    points: 0.05,
+  },
+};
 const LEGACY_CARE_XP_COST = 50; // Old saves held up to 49 hundredths of CHA per group.
 const careItemDefaults = [
   ["hair_wash", "hair", "Wash", 0.1],

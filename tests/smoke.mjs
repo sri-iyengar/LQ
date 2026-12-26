@@ -375,6 +375,36 @@ function run(sources) {
   assert.equal(t('previewDayDeletion("2026-12-25").draft.extraXP'), 0.4);
   assert(t("validate(state)"));
 
+  // Old socialization booleans and unlimited counts share the same save format.
+  t(
+    'state=fresh("2026-12-26");setCare("socialization",true);state=migrate(JSON.parse(localStorage.getItem(KEY)));upgradeCareXP()',
+  );
+  assert.equal(t('repeatCount(gameDay(),"socialization")'), 1);
+  t(
+    'changeRepeatCount("socialization",1);changeRepeatCount("comfortSteps",1);changeRepeatCount("comfortSteps",1)',
+  );
+  assert.equal(t("xpTotal()"), 1);
+  assert.equal(t("attributeProjection(gameDay()).CHA"), 0.4);
+  assert.equal(t("attributeProjection(gameDay()).WIL"), 0.1);
+  assert(t('$("careChecks").innerHTML.includes("+0.05 WIL")'));
+  t(
+    'changeRepeatCount("comfortSteps",-1);state=migrate(JSON.parse(localStorage.getItem(KEY)));upgradeCareXP()',
+  );
+  assert.equal(t("xpTotal()"), 0.9);
+  t('state.journey.willDays=9;logActivity(study().id,45);advanceDay("2026-12-27")');
+  assert.equal(t("state.attrScores.WIL"), 1.05);
+  assert.equal(t("state.attrScores.CHA"), 0.4);
+  assert.equal(t("state.extraXP"), 0.9);
+  assert(t('addPastCare("2026-12-26","comfortSteps",101)'));
+  assert(!t('addPastCare("2026-12-26","comfortSteps",101)'));
+  assert(t('addPastCare("2026-12-26","socialization",5)'));
+  assert.equal(t("state.attrScores.WIL"), 6.05);
+  assert.equal(t("state.attrScores.CHA"), 1);
+  assert.equal(t("state.extraXP"), 12.1);
+  assert.equal(t('previewDayDeletion("2026-12-26").draft.attrScores.WIL'), 1);
+  assert(t("validate(state)"));
+  assert(!t("validate({...state,care:{[gameDay()]:{comfortSteps:-1}}})"));
+  assert(!t("validate({...state,care:{[gameDay()]:{socialization:1.5}}})"));
   // Previously banked fractions and edits to the open day must survive every reload.
   t(
     'state=fresh("2026-12-26");state.careXP.essentials.carry=5;state.careXP.face.carry=10;state.careXP.hair.carry=10;state.care[gameDay()]={bath:true,brushCount:1,careitem_face_wash:true}',
@@ -400,6 +430,8 @@ function run(sources) {
     'state=fresh("2026-12-26");state.collapse.events.push({date:"2026-12-25",lostBank:0,lostEggs:0,rollback:0});state.collapse.until="2026-12-28";changeBrushCount(1)',
   );
   assert.equal(t("xpTotal()"), 0.05);
+  t('changeRepeatCount("comfortSteps",1);changeRepeatCount("socialization",1)');
+  assert.equal(t("xpTotal()"), 0.3);
   assert(t("validate(state)"));
   t('state=fresh("2026-12-26");render()');
   assert.equal(t("journeyDates().label"), "Day 1 of 371");

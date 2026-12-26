@@ -210,13 +210,18 @@ function validate(s) {
         dt(d) &&
         c &&
         typeof c === "object" &&
-        Object.entries(c).every(([k, v]) =>
-          ["wear", "mirror"].includes(k)
+        Object.entries(c).every(([k, v]) => {
+          if (Object.hasOwn(repeatableCare, k))
+            return (
+              (k === "socialization" && typeof v === "boolean") ||
+              (Number.isSafeInteger(v) && v >= 0)
+            );
+          return ["wear", "mirror"].includes(k)
             ? int(v, -1, 3)
             : k === "brushCount"
               ? int(v, 0, 3)
-              : typeof v === "boolean",
-        ),
+              : typeof v === "boolean";
+        }),
     )
   )
     return false;

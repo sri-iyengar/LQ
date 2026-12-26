@@ -1,6 +1,18 @@
 "use strict";
-// Care actions post XP on edit. Charisma and Invisalign XP settle at day close.
+// Care actions post XP on edit. Attributes and Invisalign XP settle at day close.
 const careRecord = (date) => state.care[date] || {};
+// Older Socialization checkboxes are read as zero or one.
+function repeatCount(date, key) {
+  return Number(careRecord(date)[key] ?? 0);
+}
+function changeRepeatCount(key, delta) {
+  if (!Object.hasOwn(repeatableCare, key)) return;
+  const date = viewDate(),
+    count = repeatCount(date, key) + delta;
+  if (!Number.isSafeInteger(count) || count < 0) return;
+  if (selectedDate) return addPastCare(date, key, count);
+  setCare(key, count);
+}
 function careAge(date) {
   return Math.max(0, diff(date, state.careStart));
 }
@@ -93,7 +105,15 @@ function carePoints(date) {
     )
       add(-0.2, name + " · missed " + (gap + 1) + "-day interval");
   }
-  if (record.socialization) add(SOCIALIZATION_CHA, "Socialization · met in person");
+  for (const [key, action] of Object.entries(repeatableCare)) {
+    const count = repeatCount(date, key);
+    if (count)
+      items.push({
+        p: roundXP(count * action.points),
+        attr: action.attr,
+        label: action.name + " · " + count + " completed",
+      });
+  }
   const brushes = brushCount(date);
   if (brushes) add(0.05 * brushes, "Brushing · " + brushes + " completed");
   if (!brushed(date) && careGap(date, brushed) >= 2 && careGap(date, brushed) % 2 === 0)
@@ -150,8 +170,8 @@ function careCreditTotals(points) {
 function carePositive(points) {
   return points.reduce((sum, point) => sum + Math.max(0, point.p), 0);
 }
-function careActionXP(cha, multiplier) {
-  return roundXP(cha * CARE_XP_PER_CHA * multiplier);
+function careActionXP(points, multiplier) {
+  return roundXP(points * CARE_XP_PER_POINT * multiplier);
 }
 
 function recordCareXP(date, group, label, xp) {
@@ -226,12 +246,14 @@ function saveCareChange() {
   if (change) notify(signedXP(change) + " · " + fmt(xpTotal()) + " XP total");
 }
 
-function careCHA(points) {
-  return Math.round(points.reduce((sum, point) => sum + point.p, 0) * 100) / 100;
+function careAttribute(points, attr) {
+  return roundXP(
+    points.reduce((sum, point) => ((point.attr ?? "CHA") === attr ? sum + point.p : sum), 0),
+  );
 }
 function settleCare(date) {
   const points = carePoints(date);
   // Checkbox XP was already posted. Only wear XP and attribute changes remain.
   adjust(date, WEAR_XP_LABEL, wearXP(points));
-  for (const { p, label } of points) addAttr(date, "CHA", p, label);
+  for (const { p, label, attr = "CHA" } of points) addAttr(date, attr, p, label);
 }

@@ -1,4 +1,18 @@
 "use strict";
+// Check once for the first entry. Further repetitions use the counter.
+function repeatableCheck(key, name, detail, count, rewardText) {
+  return `<div class="dualcare repeatable">
+    <label><input type="checkbox" data-repeat="${esc(key)}" ${count ? "checked" : ""}>
+      <span class="grow"><span class="name">${esc(name)}</span>
+        <span class="muted" style="display:block">${esc(detail)}</span>
+        <span class="carepoints">${esc(rewardText)} each</span></span>
+    </label>
+    <button class="quiet" data-repeatminus="${esc(key)}" aria-label="Remove one ${esc(name)}" ${!count || validPast(viewDate()) ? "disabled" : ""}>−</button>
+    <span class="counter">${fmt(count)}</span>
+    <button data-repeatplus="${esc(key)}" aria-label="Add one ${esc(name)}">+</button>
+  </div>`;
+}
+
 // Render and edit current-day care entries.
 function renderCare() {
   const d = viewDate(),
@@ -6,7 +20,9 @@ function renderCare() {
     c = careRecord(d),
     stage = skinStage(d),
     points = carePoints(d),
-    pending = careCHA(points);
+    pending = careAttribute(points, "CHA"),
+    will = careAttribute(points, "WIL");
+  const willText = will ? " · +" + fmt(will) + " WIL" + (past ? "" : " pending") : "";
   $("careScore").textContent = fmt(attributeProjection(d).CHA);
   $("careDate").textContent = d;
   $("careHint").textContent =
@@ -16,7 +32,8 @@ function renderCare() {
     " CHA · today’s pending " +
     (pending >= 0 ? "+" : "") +
     fmt(pending) +
-    " CHA";
+    " CHA" +
+    willText;
 
   const factor = past ? pastFactor(d) : xpFactor(d);
   const reward = (cha) => "+" + cha.toFixed(2) + " CHA · " + signedXP(careActionXP(cha, factor));
@@ -36,7 +53,7 @@ function renderCare() {
   $("careXPValue").textContent = fmt(roundXP(earned)) + " XP";
   const logged =
     Number(!!c.bath) +
-    Number(!!c.socialization) +
+    Object.keys(repeatableCare).reduce((sum, key) => sum + repeatCount(d, key), 0) +
     brushCount(d) +
     Number(c.wear >= 0) +
     Number(c.mirror >= 0) +
@@ -51,6 +68,7 @@ function renderCare() {
     (pending > 0 ? "+" : "") +
     fmt(pending) +
     " CHA pending" +
+    willText +
     wearNote;
   $("careXPNote").textContent =
     "Actions today " +
@@ -68,7 +86,7 @@ function renderCare() {
     $("careScore").textContent = fmt(cha);
     $("careHint").textContent = "Recorded CHA change · " + d;
     $("careQuest").textContent = logged + " logged · " + d;
-    $("careQuestScore").textContent = signedXP(dayXP) + " · " + fmt(cha) + " CHA";
+    $("careQuestScore").textContent = signedXP(dayXP) + " · " + fmt(cha) + " CHA" + willText;
     $("careXPValue").textContent = signedXP(dayXP);
     $("careXPNote").textContent = "Recorded for this date. New entries apply immediately.";
   }
@@ -151,12 +169,22 @@ function renderCare() {
       careGap(d, (x) => careDone(x, "bath")) + " inactive days · penalty every 3 days",
       0.1,
     ) +
-    check(
-      "socialization",
-      "Socialization",
-      "Made time to meet someone in person. Optional, once per day.",
-      SOCIALIZATION_CHA,
-    ) +
+    Object.entries(repeatableCare)
+      .map(([key, action]) =>
+        repeatableCheck(
+          key,
+          action.name,
+          action.detail,
+          repeatCount(d, key),
+          "+" +
+            action.points.toFixed(2) +
+            " " +
+            action.attr +
+            " · " +
+            signedXP(careActionXP(action.points, factor)),
+        ),
+      )
+      .join("") +
     grouped("hair", "Hair", 3, 2) +
     grouped("face", "Face care", 5, 2) +
     '<div class="caregroup"><div class="dualcare"><div><div class="name">Brush teeth</div><div class="muted">Target: ' +
