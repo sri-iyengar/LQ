@@ -38,6 +38,16 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 
 Start with the script tags at the bottom of `public/index.html`. These are classic scripts sharing one game state. Keep their order when adding files. The standalone builder reads the same tags.
 
+### Catch up on a missed day
+
+Choose **Today → Past day** or select an earlier date on the calendar. Enter the day's totals in one form, then choose **Save day**. For example, if 20 study minutes are already recorded and you studied for 50 minutes in total, enter 50. The game adds a 30-minute session. You can increase previously saved totals. Closed penalties and the entertainment bank stay unchanged.
+
+### My garden
+
+The garden on Today counts from your saved start date through 31 December 2027, inclusive. Each day with an activity or care entry lights one star. The moon moves each game day. Roots grow with XP and days logged. Reaching Level 1 unlocks the sprout permanently, and higher levels add leaves. The garden uses existing save data and awards no extra points.
+
+The countdown stops at the finish date. You can still open your history, export progress and log entries afterward.
+
 ### Score log
 
 Open **Today → Score log** to review daily XP and attribute changes. Expand a day for the individual entries. Use the date picker for an older day. The log reads saved sessions, XP adjustments and attribute changes without rescoring history. See [the scoring reference](SCORING.md) for the calculations.
@@ -68,7 +78,7 @@ The HTML file and a localhost page have different browser storage origins. They 
 2. On the localhost page, choose Settings > Import backup and select that JSON.
 3. Verify your level, logs and eggs before deleting or replacing anything.
 
-You only need to import once when moving to localhost, not after each code edit. When using the portable HTML on another device, use the same export/import workflow. A build contains the game code, not your private logged progress. The snapshot PNG is a visual log, not a restorable backup.
+Progress is stored under `lifeQuest.v1` in browser local storage. Use the same browser profile, address and port each time. A normal restart usually preserves saved entries. Unsaved form edits can be lost. Clearing site data or closing the last private window removes the corresponding save. Export a JSON backup before switching devices, clearing data or leaving private browsing. The standalone build and snapshot PNG cannot restore your saved progress.
 
 ## Tests
 

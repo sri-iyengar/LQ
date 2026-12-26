@@ -54,8 +54,9 @@ function render() {
   $("dayCount").textContent = act.filter((a) => did(a, date)).length + "/" + act.length;
   const e = entSettlement();
   $("gameDay").textContent = "Game day · " + date;
-  $("weekInfo").textContent =
-    "Day " + (Math.max(0, diff(date, state.journey.start)) + 1) + " of 365";
+  const journey = journeyProgress();
+  $("weekInfo").textContent = journey.label;
+  renderGarden(journey);
   const c = state.collapse,
     loss = Math.max(0, c.peak - xpTotal()),
     limit = collapseLimit(date);
@@ -113,7 +114,7 @@ function render() {
             '" aria-label="Log ' +
             esc(a.name) +
             '">' +
-            (a.schedule === "walking" ? "Extra steps" : "+ Log") +
+            (a.schedule === "walking" ? "Log steps" : "+ Log") +
             "</button></div>"
           );
         })
@@ -134,12 +135,7 @@ function render() {
         .reduce((sum, l) => sum + l.minutes, 0);
     return (
       '<button class="day ' +
-      (state.logs.some((l) => l.date === d) ||
-      Object.entries(careRecord(d)).some(([k, v]) =>
-        k === "wear" || k === "mirror" ? v >= 0 : !!v,
-      )
-        ? "hit "
-        : "") +
+      (journey.logged.has(d) ? "hit " : "") +
       (d === date ? "now" : "") +
       '" data-pastdate="' +
       d +
@@ -513,7 +509,22 @@ function ruleStatus(a) {
   if (a.activation === null || a.starts === null) return "Starts after activation";
   if (gameDay() < a.starts || gameDay() < a.activation)
     return "Starts " + (a.starts > a.activation ? a.starts : a.activation);
-  if (a.schedule === "walking") return did(a, gameDay()) ? "Target reached" : "6K target pending";
+  if (a.schedule === "walking") {
+    const { next, consecutive } = walkingProgress(a, gameDay());
+    const reached = did(a, gameDay());
+    const status = reached ? "Target reached" : "Target pending";
+    if (!next) return status + " · Final goal";
+    return (
+      status +
+      " · " +
+      (consecutive + Number(reached)) +
+      "/" +
+      WALKING_STREAK_DAYS +
+      " days toward " +
+      fmt(next) +
+      " steps"
+    );
+  }
   if (a.schedule === "exercise") {
     const e = state.exercise,
       stage = STAGES[e.stage];

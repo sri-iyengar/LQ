@@ -64,11 +64,107 @@ function run(sources) {
   });
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });
   const t = (s) => vm.runInContext(s, ctx);
+  t('state=fresh("2026-12-20");state.gameDay="2026-12-22";save()');
+  const batchDate = "2026-12-21";
+  const batchRows = t('pastDayFields("2026-12-21").rows');
+  const batch = [
+    { ...batchRows.find((row) => row.label === "Study"), value: 30, note: "Catch up" },
+    { ...batchRows.find((row) => row.kind === "steps"), value: 4000 },
+    ...["bath", "brush", "face_wash", "wear"].map((id) => ({
+      ...batchRows.find((row) => row.id === id),
+      value: 1,
+    })),
+  ];
+  const submit = (entries) => t(`savePastDay("${batchDate}",${JSON.stringify(entries)})`);
+  const prior = t("JSON.stringify(state)");
+  assert(submit([...batch, batch.at(-1)]));
+  assert.equal(t("JSON.stringify(state)"), prior);
+  assert.equal(t("localStorage.getItem(KEY)"), prior);
+  assert.equal(submit(batch), "");
+  assert.equal(t("localStorage.getItem(KEY)"), t("JSON.stringify(state)"));
+  assert.equal(t('pastDayFields("2026-12-21").rows.find(row=>row.label==="Study").saved'), 30);
+  assert.equal(t('brushCount("2026-12-21")'), 1);
+  assert.equal(t("state.logs.length"), 2);
+  assert.equal(t("gameDay()"), "2026-12-22");
+  assert(t("validate(state)"));
+  t('state=fresh("2026-12-26");setCare("wear",0);setCare("bath",true)');
+  assert.equal(t('$("careScore").textContent'), "-0.15");
+  t("changeBrushCount(1)");
+  assert.equal(t('$("careScore").textContent'), "-0.1");
+  t('changeCareCount("face_wash",1)');
+  assert.equal(t('$("careScore").textContent'), "0");
+  t('advanceDay("2026-12-27")');
+  assert.equal(t("state.attrScores.CHA"), 0);
+  assert.equal(t("state.careXP.essentials.carry"), 15);
+  assert.equal(t("state.careXP.face.carry"), 10);
+  assert(t('addPastCare("2026-12-26","face_wash",2)'));
+  assert.equal(t("state.attrScores.CHA"), 0.1);
+  assert(t("validate(state)"));
+  t('state=fresh("2026-12-26");render()');
+  assert.equal(t("journeyDates().label"), "Day 1 of 371");
+  assert.equal(t("journeyProgress().stars.length"), 0);
+  const seed = t("gardenScene(journeyProgress())");
+  t('state.gameDay="2026-12-27"');
+  assert.notEqual(t("gardenScene(journeyProgress())"), seed);
+  t('setCare("wear",0); setCare("bath",true)');
+  assert.equal(t("journeyProgress().stars.length"), 1);
+  assert(t('addPastCare("2026-12-26","brush",1)'));
+  assert.equal(t("journeyProgress().stars.length"), 2);
+  t("state.extraXP=threshold(1-START)-1");
+  assert(!t("journeyProgress().sprouted"));
+  t("state.extraXP++;syncHighest()");
+  assert(t("journeyProgress().sprouted"));
+  t("state.extraXP-=10");
+  assert(t("journeyProgress().sprouted"));
+  t('state.gameDay="2027-12-31";render()');
+  assert.equal(t('$("gardenRemaining").textContent'), "Final day");
+  assert(t('snapshotText().includes("Day 371 of 371 · 31 Dec 2027")'));
+  t('state.gameDay="2028-01-01"');
+  assert.equal(t("journeyDates().label"), "Journey ended");
+  t('state=fresh("2026-01-01");render(); const walker = active().find(a=>a.schedule==="walking")');
+  assert.equal(t('$("careQuest").textContent'), "Not logged today");
+  assert(t('$("careChecks").innerHTML.includes("+0.05 CHA per session")'));
+  assert(t('$("careChecks").innerHTML.includes("+0.10 CHA")'));
+  assert(!t('$("careChecks").innerHTML.includes("credits")'));
+  assert(t('$("careChecks").innerHTML.includes("0.00/0.50 CHA toward next XP")'));
+  t('setCare("wear", 3)');
+  assert.equal(t('$("careQuest").textContent'), "1 entry today");
+  assert(t('$("careQuestScore").textContent.includes("+0.5 XP")'));
+  const goal = () => t("requirements(walker, gameDay()).min");
+  const nextDay = () => t("advanceDay(dayAdd(gameDay(),1))");
+  for (let day = 1; day <= 31; day++) {
+    const target = day <= 10 ? 4000 : day <= 20 ? 5000 : 6000;
+    assert.equal(goal(), target);
+    t(`logSteps(walker,${target})`);
+    assert.equal(goal(), target);
+    assert(t("did(walker,gameDay())"));
+    assert.equal(t("state.logs.at(-1).xp"), t("xpFactor()"));
+    nextDay();
+  }
+  assert.equal(goal(), 6000);
+  assert(t("validate(state)"));
+  assert.equal(t('walkingProgress(walker,"2026-01-10").goal'), 4000);
+  assert.equal(t('walkingProgress(walker,"2026-01-11").goal'), 5000);
+  // A missed day breaks the streak without undoing the first promotion.
+  t('state.logs=state.logs.filter(log=>log.date<"2026-01-20")');
+  assert.equal(goal(), 5000);
+  assert.equal(t("walkingProgress(walker,gameDay()).consecutive"), 0);
+  t(
+    'state=fresh("2026-01-01");state.gameDay="2026-01-11";const lateWalk=active().find(a=>a.schedule==="walking")',
+  );
+  t("logSteps(lateWalk,4000)");
+  for (let day = 9; day >= 0; day--)
+    assert(t(`addPastSteps(dayAdd("2026-01-01",${day}),lateWalk.id,4000)`));
+  assert.equal(t("state.logs[0].xp"), 0);
+  assert.equal(t("walkingProgress(lateWalk,gameDay()).goal"), 5000);
+  assert.equal(t("lateWalk.xp"), 10);
+  assert.equal(t("walkingXP(4000,5000)"), 0);
+  assert.equal(t("walkingXP(6000,5000)"), 1.5);
   // Penalties apply on day one, even on a Saturday.
   t('state=fresh("2026-12-26"); state.care["2026-12-26"]={wear:0}');
   assert.equal(t("state.penaltyStart"), "2026-12-26");
   assert.equal(t('carePoints(gameDay()).find(p=>p.label.startsWith("Invisalign")).p'), -0.25);
-  assert.equal(t('ruleStatus(active().find(a=>a.schedule==="walking"))'), "6K target pending");
+  assert.equal(t('requirements(active().find(a=>a.schedule==="walking"),gameDay()).min'), 4000);
   t('state.penaltyStart="2026-12-27"; state=migrate(state)');
   assert.equal(t("state.penaltyStart"), "2026-12-26");
   assert(t("validate(state)"));
@@ -130,7 +226,7 @@ function run(sources) {
     t("xpTotal()"),
   );
   assert.equal(
-    t('scoreDays("2026-12-26","xp")[0].entries.filter(e=>e.reason.includes("steps")).length'),
+    t('scoreDays("2026-12-26","xp")[0].entries.filter(e=>e.reason.endsWith("steps")).length'),
     1,
   );
   assert(t('scoreDays("", "attr").every(day=>!day.totals.has("XP"))'));
