@@ -48,7 +48,7 @@ function pastDayFields(date) {
   });
   activities.push(field("time", ENT, "Entertainment", timeFor(ENT, date)));
   let html = group("Activities", activities);
-  if (date >= state.careStart) {
+  {
     const record = careRecord(date);
     function rating(key, label, options) {
       const saved = record[key] ?? -1;
@@ -77,7 +77,7 @@ function pastDayFields(date) {
           ),
         );
     }
-  } else html += '<p class="muted">Care tracking had not started on this date.</p>';
+  }
   return { html, rows };
 }
 
@@ -143,7 +143,7 @@ function pastDialog(selected = dayAdd(gameDay(), -1)) {
       return;
     }
     closeDialog();
-    render();
+    selectDate(selected);
     notify("Saved entries for " + selected);
   };
 }

@@ -72,7 +72,7 @@ function savePastDay(date, entries) {
     }
     syncHighest();
     if (!validate(state)) return "Could not validate the day. No changes were saved.";
-    save();
+    save({ requireBrowserSave: true });
     if (!storageOK)
       return "Browser storage failed. Your entries are still here. Free up space and retry.";
     committed = true;
@@ -172,7 +172,7 @@ function addPastSteps(d, id, total, finish = finishPast) {
   return finish(d, message);
 }
 function addPastCare(d, key, value, finish = finishPast) {
-  if (!validPast(d) || d < state.careStart) return false;
+  if (!validPast(d)) return false;
   const c = careRecord(d),
     before = carePoints(d),
     oldTotals = careCreditTotals(before);

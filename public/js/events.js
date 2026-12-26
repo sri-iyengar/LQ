@@ -5,7 +5,7 @@ document.addEventListener("click", function handleButtonClick(event) {
   if (!button) return;
   const action = button.dataset;
   if (action.tab) setTab(action.tab);
-  else if (action.pastdate) pastDialog(action.pastdate);
+  else if (action.pastdate) selectDate(action.pastdate);
   else if (action.brushplus) changeBrushCount(1);
   else if (action.brushminus) changeBrushCount(-1);
   else if (action.careplus) changeCareCount(action.careplus, 1);
@@ -28,20 +28,31 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.editreward) rewardDialog(action.editreward);
   else if (action.redeem) redeem(action.redeem);
 });
-$("pastLog").onclick = () => pastDialog(dayAdd(gameDay(), -1));
+
+$("viewDate").onchange = (event) => selectDate(event.target.value);
+$("previousDate").onclick = () => selectDate(dayAdd(viewDate(), -1));
+$("nextDate").onclick = () => selectDate(dayAdd(viewDate(), 1));
+$("backToday").onclick = () => selectDate(gameDay());
+$("editFullDay").onclick = () => pastDialog(viewDate());
+$("pastLog").onclick = () => pastDialog(selectedDate || dayAdd(gameDay(), -1));
 $("downloadSnapshot").onclick = downloadSnapshot;
 $("copySnapshot").onclick = copySnapshot;
 $("closeDialog").onclick = closeDialog;
 $("addQuick").onclick = $("addActivity").onclick = () => activityDialog();
 $("addReward").onclick = () => rewardDialog();
-$("scoreDate").onchange = $("scoreType").onchange = () => {
+$("scoreDate").onchange = () => {
+  scoreDayLimit = 5;
+  selectDate($("scoreDate").value);
+};
+$("scoreType").onchange = () => {
   scoreDayLimit = 5;
   renderScoreLog();
 };
 $("resetScores").onclick = () => {
   $("scoreDate").value = $("scoreType").value = "";
   scoreDayLimit = 5;
-  renderScoreLog();
+  if (selectedDate) selectDate(gameDay());
+  else renderScoreLog();
 };
 $("moreScores").onclick = () => {
   scoreDayLimit += 10;
@@ -80,6 +91,10 @@ $("editSkin").onclick = skinDialog;
 document.addEventListener("change", (e) => {
   if (e.target.id === "walkGoal") {
     const a = active().find((x) => x.schedule === "walking");
+    if (a && selectedDate) {
+      if (!addPastSteps(viewDate(), a.id, walkingProgress(a, viewDate()).goal)) render();
+      return;
+    }
     if (a)
       logSteps(
         a,
@@ -90,7 +105,7 @@ document.addEventListener("change", (e) => {
   } else if (e.target.dataset?.care) setCare(e.target.dataset.care, e.target.checked);
 });
 $("newDay").onclick = () => {
-  if (day() <= gameDay() || state.timer) return;
+  if (selectedDate || day() <= gameDay() || state.timer) return;
   const e = entSettlement();
   if (
     confirm(
@@ -133,6 +148,7 @@ $("fileInput").onchange = async (e) => {
     const updated = migrate(data);
     if (!validate(updated)) throw Error();
     if (confirm("Replace current progress with this backup?")) {
+      selectedDate = null;
       state = updated;
       save();
       setTab("today");
@@ -149,6 +165,7 @@ $("reset").onclick = () => {
     confirm("Reset all progress permanently? Export a backup first if you want to keep it.") &&
     confirm("Confirm reset to level −35?")
   ) {
+    selectedDate = null;
     state = fresh();
     save();
     setTab("today");
@@ -171,3 +188,4 @@ setInterval(() => {
 }, 1000);
 applyDecay();
 render();
+startBackups();

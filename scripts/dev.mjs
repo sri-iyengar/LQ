@@ -2,6 +2,7 @@ import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { backupRequest } from "./backups.mjs";
 
 const root = fileURLToPath(new URL("../public/", import.meta.url));
 const port = Number(process.env.PORT || 5173);
@@ -18,6 +19,7 @@ const types = {
 
 const server = http.createServer(async (req, res) => {
   try {
+    if (req.url === "/api/backup") return await backupRequest(req, res, port);
     if (!["GET", "HEAD"].includes(req.method)) {
       res.writeHead(405, { Allow: "GET, HEAD" });
       return res.end();

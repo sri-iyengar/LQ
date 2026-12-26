@@ -22,6 +22,15 @@
         Browser storage is unavailable. Progress may disappear when you close this page. Export a
         backup from Settings before leaving.
       </div>
+      <button id="backupStatus" class="quiet" data-tab="settings">Backup status</button>
+      <div id="dateBar">
+        <button class="quiet" id="previousDate" aria-label="Previous day">‹</button>
+        <input id="viewDate" type="date" aria-label="Date for Today and Care" />
+        <button class="quiet" id="nextDate" aria-label="Next day">›</button>
+        <button class="primary" id="backToday" hidden>Back to today</button>
+        <button id="editFullDay" hidden>Fill full day</button>
+        <span id="dateMode" class="muted"></span>
+      </div>
       <section class="page" id="today">
         <div class="dashboard-layout">
           <div class="dashboard-col">
@@ -35,7 +44,8 @@
               <div class="track"><div class="fill" id="xpFill"></div></div>
               <div class="stats">
                 <div class="stat">
-                  <strong class="num" id="dayMin">0m</strong><span class="muted">Today</span>
+                  <strong class="num" id="dayMin">0m</strong
+                  ><span class="muted">Daily minutes</span>
                 </div>
                 <div class="stat">
                   <strong class="num" id="weekMin">0m</strong
@@ -43,7 +53,7 @@
                 </div>
                 <div class="stat">
                   <strong class="num" id="dayCount">0/9</strong
-                  ><span class="muted">Activities today</span>
+                  ><span class="muted">Activities logged</span>
                 </div>
               </div>
             </div>
@@ -73,7 +83,7 @@
               </div>
             </div>
             <div class="row between">
-              <h2 class="section-title">Daily quests</h2>
+              <h2 class="section-title" id="questTitle">Daily quests</h2>
               <button class="quiet subtlebutton" id="addQuick">+ Activity</button>
             </div>
             <div class="card">
@@ -133,7 +143,7 @@
               </div>
               <p class="muted" id="bankHint" style="margin: 10px 0 0"></p>
             </div>
-            <div class="card">
+            <div class="card" id="snapshotCard">
               <div class="row between">
                 <div>
                   <div class="eyebrow">Daily progress log</div>
@@ -359,10 +369,13 @@
         </div>
         <div class="card">
           <div class="name">Your data</div>
+          <p class="muted" id="backupDetail" role="status"></p>
+          <button id="backupNow">Back up now</button>
           <p class="muted">
-            Progress saves locally in this browser profile for this site. Clearing site data removes
-            it. Private browsing saves disappear when the last private window closes. Export a JSON
-            backup regularly and import it here to restore your progress.
+            Clearing site data or closing private windows can erase the browser copy. On localhost,
+            automatic JSON backups also persist outside this browser, including in private mode.
+            Look in Life Quest Backups in your home folder and Google My Drive. Check Drive online
+            to confirm upload. To recover, import a dated JSON file below.
           </p>
           <div class="grid2">
             <button id="export" class="primary">Export backup</button
@@ -396,6 +409,7 @@
     <script src="js/rules.js"></script>
     <script src="js/state.js"></script>
     <script src="js/validation.js"></script>
+    <script src="js/backups.js"></script>
     <script src="js/storage.js"></script>
     <script src="js/game.js"></script>
     <script src="js/activities.js"></script>
