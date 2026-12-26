@@ -49,7 +49,39 @@ function finishPast(d, message) {
   notify(message);
   return true;
 }
-function addPastSession(d, id, minutes, note = "") {
+// Apply a whole date to a draft. No partial XP, saves or notifications if a row fails.
+function savePastDay(date, entries) {
+  if (!validPast(date)) return "Choose a date before the current game day.";
+  if (!entries.length) return "Enter at least one new activity or care action.";
+  const original = state;
+  const deferSave = () => true;
+  let committed = false;
+  try {
+    state = JSON.parse(JSON.stringify(original));
+    for (const { kind, id, value, note, label } of entries) {
+      let ok = false;
+      if (kind === "time") ok = addPastSession(date, id, value, note, deferSave);
+      if (kind === "steps") ok = addPastSteps(date, id, value, deferSave);
+      if (kind === "care") ok = addPastCare(date, id, value, deferSave);
+      if (!ok) {
+        const hint = id.startsWith("skin_")
+          ? " Partial and full versions share a two-session limit."
+          : "";
+        return "Check " + label + ". No changes were saved." + hint;
+      }
+    }
+    syncHighest();
+    if (!validate(state)) return "Could not validate the day. No changes were saved.";
+    save();
+    if (!storageOK)
+      return "Browser storage failed. Your entries are still here. Free up space and retry.";
+    committed = true;
+    return "";
+  } finally {
+    if (!committed) state = original;
+  }
+}
+function addPastSession(d, id, minutes, note = "", finish = finishPast) {
   if (!validPast(d) || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return false;
   if (id === ENT) {
     state.logs.push({
@@ -60,7 +92,7 @@ function addPastSession(d, id, minutes, note = "") {
       xp: 0,
       note: note.slice(0, 300),
     });
-    return finishPast(d, "Past entertainment recorded; bank unchanged");
+    return finish(d, "Past entertainment recorded; bank unchanged");
   }
   const a = active().find((x) => x.id === id);
   if (!a || a.schedule === "walking") return false;
@@ -87,22 +119,33 @@ function addPastSession(d, id, minutes, note = "") {
     note: note.slice(0, 300),
   });
   creditPastQualification(d, before);
-  return finishPast(d, "Past session logged · +" + fmt(earned) + " XP");
+  return finish(d, "Past session logged · +" + fmt(earned) + " XP");
 }
-function addPastSteps(d, id, total) {
-  if (!validPast(d) || !Number.isInteger(total) || total < 6000 || total > 100000 || total % 1000)
+function addPastSteps(d, id, total, finish = finishPast) {
+  if (
+    !validPast(d) ||
+    !Number.isInteger(total) ||
+    total < WALKING_GOALS[0] ||
+    total > 100000 ||
+    total % 1000
+  )
     return false;
   const a = active().find((x) => x.id === id && x.schedule === "walking");
   if (!a) return false;
   const old = state.logs.find((l) => l.activity === id && l.date === d && l.steps !== undefined);
   if (total <= stepTotal(id, d)) return false;
-  const before = pastQual(d),
-    newXP = walkingXP(total) * pastFactor(d),
-    earned = newXP - (old?.xp || 0);
-  if (earned < 0) return false;
+  const before = pastQual(d);
+  const goal = walkingProgress(a, d).goal;
+  const today = state.logs.find(
+    (log) => log.activity === id && log.date === gameDay() && log.steps !== undefined,
+  );
+  const previousGoal = today && walkingProgress(a, gameDay()).goal;
+  // Preserve previously awarded XP, even when an older date was filled in later.
+  const earned = (walkingXP(total, goal) - walkingXP(old?.steps || 0, goal)) * pastFactor(d);
+  const newXP = (old?.xp || 0) + earned;
   a.xp += earned;
   a.lifetimeXp += earned;
-  if (!a.last || d > a.last) a.last = d;
+  if (total >= goal && (!a.last || d > a.last)) a.last = d;
   if (a.activation === null) a.activation = d >= state.journey.start ? d : gameDay();
   if (old) {
     old.steps = total;
@@ -118,9 +161,17 @@ function addPastSteps(d, id, total) {
       note: "Daily step band",
     });
   creditPastQualification(d, before);
-  return finishPast(d, "Past walking updated · +" + fmt(earned) + " XP");
+  let message = "Past walking updated · " + signedXP(earned);
+  if (today) {
+    const newGoal = walkingProgress(a, gameDay()).goal;
+    if (previousGoal !== newGoal) {
+      const change = updateOpenWalk(a, today, today.steps, newGoal);
+      message += " · Today’s goal " + fmt(newGoal) + " steps (" + signedXP(change) + ")";
+    }
+  }
+  return finish(d, message);
 }
-function addPastCare(d, key, value) {
+function addPastCare(d, key, value, finish = finishPast) {
   if (!validPast(d) || d < state.careStart) return false;
   const c = careRecord(d),
     before = carePoints(d),
@@ -165,13 +216,24 @@ function addPastCare(d, key, value) {
   const after = carePoints(d),
     totals = careCreditTotals(after);
   const positive = Math.round((carePositive(after) - carePositive(before)) * 100) / 100;
-  if (positive > 0) addAttr(d, "CHA", positive, "Care · late daily practice");
+  if (positive > 0) {
+    const names = {
+      bath: "Bathing",
+      brush: "Brushing",
+      wear: "Invisalign",
+      mirror: "Self-perception",
+    };
+    const label = names[key] ?? state.careItems.find((item) => item.id === key)?.name ?? "Care";
+    addAttr(d, "CHA", positive, label + " · late entry");
+  }
   if (key === "wear" || key === "mirror") {
     const label = key === "wear" ? "Invisalign" : "Self-perception",
       negative = after.find((x) => x.label.startsWith(label) && x.p < 0);
     if (negative) addAttr(d, "CHA", negative.p, negative.label + " · late entry");
   }
-  let xp = 0;
+  // A different care entry on the same day must never replay the wear adjustment.
+  let xp = key === "wear" ? wearXP(after) : 0;
+  adjust(d, WEAR_XP_LABEL, xp);
   for (const k of Object.keys(totals)) {
     // The original day was already settled. Credit only newly logged points.
     const delta = Math.max(0, totals[k] - oldTotals[k]);
@@ -181,5 +243,5 @@ function addPastCare(d, key, value) {
     if (added) adjust(d, careXPNames[k] + " · late care XP", added);
     xp += added;
   }
-  return finishPast(d, "Past care recorded · +" + fmt(xp) + " XP");
+  return finish(d, "Past care recorded · " + signedXP(xp));
 }

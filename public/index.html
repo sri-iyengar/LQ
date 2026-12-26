@@ -76,9 +76,39 @@
               <h2 class="section-title">Daily quests</h2>
               <button class="quiet subtlebutton" id="addQuick">+ Activity</button>
             </div>
-            <div class="card" id="tasks"></div>
+            <div class="card">
+              <div class="task">
+                <div class="taskicon" aria-hidden="true">♡</div>
+                <div class="grow">
+                  <div class="name">Care</div>
+                  <div class="muted" id="careQuest"></div>
+                  <div class="muted tiny" id="careQuestScore"></div>
+                </div>
+                <button data-tab="care">Open care</button>
+              </div>
+              <div id="tasks"></div>
+            </div>
           </div>
           <div class="dashboard-col">
+            <section class="card garden" aria-labelledby="gardenTitle">
+              <div class="row between">
+                <div>
+                  <div class="eyebrow">My garden</div>
+                  <h2 id="gardenTitle"></h2>
+                </div>
+                <span id="gardenDays"></span>
+              </div>
+              <div id="gardenScene" aria-hidden="true"></div>
+              <div class="row between garden-caption">
+                <strong id="gardenMilestone"></strong>
+                <span id="gardenLevel"></span>
+              </div>
+              <div class="track"><div class="fill" id="gardenFill"></div></div>
+              <p id="gardenHint" class="muted"></p>
+              <div class="row between garden-footer">
+                <span id="gardenFinish"></span><span id="gardenRemaining"></span>
+              </div>
+            </section>
             <div class="card day-utility">
               <div class="row between">
                 <div class="name">Stable checkpoint</div>
@@ -126,8 +156,23 @@
                 A compact record of your current progress, ready to send or keep.
               </p>
             </div>
-            <h2 class="section-title">XP adjustments</h2>
-            <div class="card" id="adjustments"></div>
+            <h2 class="section-title">Score log</h2>
+            <div class="card">
+              <div class="score-filters">
+                <label>Game date<input type="date" id="scoreDate" /></label>
+                <label
+                  >Show<select id="scoreType">
+                    <option value="">All scores</option>
+                    <option value="xp">XP only</option>
+                    <option value="attr">Attributes only</option>
+                  </select></label
+                >
+                <button class="quiet" id="resetScores">Reset filters</button>
+              </div>
+              <p class="muted">Recorded scores only. Care and daily penalties post at day close.</p>
+              <div id="scoreLog"></div>
+              <button id="moreScores" class="quiet" hidden>Show older days</button>
+            </div>
             <h2 class="section-title">Activity history</h2>
             <div class="card">
               <div class="row between">
@@ -295,27 +340,29 @@
           <p class="muted">
             Level −35, 5% increasing level requirements. No daily XP caps: study, reading and
             creation earn 0.5 XP/10 min; cleaning 1/15 min; exercise, meditation and journaling 1/10
-            min; office work 0.5/hour; walking 1 XP/6K plus 0.5 per additional 1K. Partial time
-            carries forward. Activity inactivity intervals deduct 1 XP and 0.25 END; walking missed
-            target deducts 1 XP and 0.25 STR. Exercise: rolling 2, 3, 4 workouts in 7 days;
-            promotion after 10 then 15 qualified days; 3 penalties in 30 days demote a stage.
+            min; office work 0.5/hour; walking 1 XP at the daily goal plus 0.5 per additional 1K.
+            The walking goal starts at 4K and rises by 1K after each 10-day streak, up to 6K.
+            Partial time carries forward. Activity inactivity intervals deduct 1 XP and 0.25 END;
+            walking missed target deducts 1 XP and 0.25 STR. Exercise: rolling 2, 3, 4 workouts in 7
+            days; promotion after 10 then 15 qualified days; 3 penalties in 30 days demote a stage.
           </p>
           <p class="muted">
             Each 10 qualifying days earns 1 active attribute point. Ten successful days with two
-            commitments earn 1 END, ten days exceeding a commitment earn 1 WIL. Positive care CHA
-            capped at 0.10/day; every 0.50 care credits in a section earns 1 XP. Entertainment: 6
-            hours/day before level 0, 4 after; 10-hour bank, overflow discarded. Excess costs 1
-            XP/hour before 0 then 2. Collapse: 15/10/5 XP drawdown thresholds for repeat collapses
-            in 30 days; loss of unspent eggs and bank, half XP for next 3 days, checkpoint rollback
-            from third collapse. Stable checkpoints every five levels secured after 14 days. Mastery
-            is preserved.
+            commitments earn 1 END, ten days exceeding a commitment earn 1 WIL. Each care action
+            adds its full CHA value. Each section earns 1 base XP per 0.50 eligible CHA.
+            Entertainment: 6 hours/day before level 0, 4 after; 10-hour bank, overflow discarded.
+            Excess costs 1 XP/hour before 0 then 2. Collapse: 15/10/5 XP drawdown thresholds for
+            repeat collapses in 30 days; loss of unspent eggs and bank, half XP for next 3 days,
+            checkpoint rollback from third collapse. Stable checkpoints every five levels secured
+            after 14 days. Mastery is preserved.
           </p>
         </div>
         <div class="card">
           <div class="name">Your data</div>
           <p class="muted">
-            Progress saves automatically in this browser when storage is supported. Download a JSON
-            backup regularly. Import it to restore your progress on another browser or device.
+            Progress saves locally in this browser profile for this site. Clearing site data removes
+            it. Private browsing saves disappear when the last private window closes. Export a JSON
+            backup regularly and import it here to restore your progress.
           </p>
           <div class="grid2">
             <button id="export" class="primary">Export backup</button
@@ -356,7 +403,9 @@
     <script src="js/day-cycle.js"></script>
     <script src="js/past-logs.js"></script>
     <script src="js/past-dialog.js"></script>
+    <script src="js/garden.js"></script>
     <script src="js/snapshot.js"></script>
+    <script src="js/score-log.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/care-view.js"></script>
     <script src="js/dialogs.js"></script>

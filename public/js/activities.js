@@ -12,7 +12,7 @@ function requirements(a, d) {
     stretch = a.stretch,
     sessions = 1;
   if (a.schedule === "walking") {
-    min = 6000;
+    min = walkingProgress(a, d).goal;
     stretch = 8000;
   }
   if (a.schedule === "exercise") {
@@ -97,35 +97,76 @@ function settleAttributes(d, penalized) {
   }
 }
 
-function walkingXP(total) {
-  return total < 6000 ? 0 : 1 + Math.floor((total - 6000) / 1000) * 0.5;
+// Only earlier dates can raise today's goal. A gap resets the count, never the stage.
+function walkingProgress(activity, date) {
+  const records = state.logs
+    .filter(
+      (log) =>
+        log.activity === activity.id &&
+        log.steps !== undefined &&
+        log.date < date &&
+        (!activity.activation || log.date >= activity.activation),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date));
+  let stage = 0,
+    consecutive = 0,
+    previous;
+  for (const log of records) {
+    if (previous && diff(log.date, previous) !== 1) consecutive = 0;
+    consecutive = log.steps >= WALKING_GOALS[stage] ? consecutive + 1 : 0;
+    previous = log.date;
+    if (consecutive === WALKING_STREAK_DAYS) {
+      stage++;
+      consecutive = 0;
+      if (stage === WALKING_GOALS.length - 1) break;
+    }
+  }
+  if (previous && diff(date, previous) !== 1) consecutive = 0;
+  return { goal: WALKING_GOALS[stage], next: WALKING_GOALS[stage + 1], consecutive };
 }
+
+function walkingBands() {
+  const first = WALKING_GOALS[0];
+  return Array.from({ length: (100000 - first) / 1000 + 1 }, (_, i) => first + i * 1000);
+}
+
+function walkingXP(total, goal) {
+  return total < goal ? 0 : 1 + Math.floor((total - goal) / 1000) * 0.5;
+}
+
+function updateOpenWalk(activity, entry, total, goal) {
+  const xp = walkingXP(total, goal) * xpFactor();
+  const change = xp - entry.xp;
+  activity.xp += change;
+  activity.lifetimeXp += change;
+  entry.steps = total;
+  entry.xp = xp;
+  if (total >= goal) activity.last = gameDay();
+  return change;
+}
+
 function logSteps(a, total) {
   if (!a || a.archived || !Number.isInteger(total) || total < 0 || total > 100000) return false;
   total = Math.floor(total / 1000) * 1000;
-  if (total < 6000) total = 0;
+  if (total < WALKING_GOALS[0]) total = 0;
   if (a.activation === null) a.activation = gameDay();
-  const old = state.logs.find(
-      (l) => l.activity === a.id && l.date === gameDay() && l.steps !== undefined,
-    ),
-    newXP = walkingXP(total) * xpFactor(),
-    earned = newXP - (old?.xp || 0);
-  a.xp += earned;
-  a.lifetimeXp += earned;
-  if (total >= 6000) a.last = gameDay();
-  if (old) {
-    old.steps = total;
-    old.xp = newXP;
-  } else if (total)
-    state.logs.push({
+  const goal = walkingProgress(a, gameDay()).goal;
+  let entry = state.logs.find(
+    (l) => l.activity === a.id && l.date === gameDay() && l.steps !== undefined,
+  );
+  if (!entry && total) {
+    entry = {
       id: uid(),
       activity: a.id,
       date: gameDay(),
       steps: total,
       minutes: 0,
-      xp: newXP,
+      xp: 0,
       note: "Daily step band",
-    });
+    };
+    state.logs.push(entry);
+  }
+  if (entry) updateOpenWalk(a, entry, total, goal);
   syncHighest();
   save();
   render();
@@ -155,7 +196,7 @@ function entSettlement() {
     excess,
     bank: Math.min(600, Math.max(0, available - used)),
     overflow: Math.max(0, available - used - 600),
-    penalty: gameDay() < state.penaltyStart ? 0 : Math.floor(excess / 60) * rate,
+    penalty: Math.floor(excess / 60) * rate,
   };
 }
 
@@ -182,7 +223,6 @@ function settleExercise(a, d) {
   const stage = STAGES[e.stage],
     last = e.penalties.at(-1);
   if (
-    d >= state.penaltyStart &&
     diff(d, e.start) >= 6 &&
     rollingExercise(a, d) < stage.target &&
     (!last || diff(d, last) >= 3)

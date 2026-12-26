@@ -54,11 +54,9 @@ function render() {
   $("dayCount").textContent = act.filter((a) => did(a, date)).length + "/" + act.length;
   const e = entSettlement();
   $("gameDay").textContent = "Game day · " + date;
-  $("weekInfo").textContent =
-    "Day " +
-    (Math.max(0, diff(date, state.journey.start)) + 1) +
-    " of 365" +
-    (date < state.penaltyStart ? " · penalties paused" : "");
+  const journey = journeyProgress();
+  $("weekInfo").textContent = journey.label;
+  renderGarden(journey);
   const c = state.collapse,
     loss = Math.max(0, c.peak - xpTotal()),
     limit = collapseLimit(date);
@@ -83,25 +81,7 @@ function render() {
     " banked" +
     (e.overflow ? " · " + duration(e.overflow) + " overflow discarded" : "") +
     (e.excess ? " · " + duration(e.excess) + " over allowance" : "");
-  $("adjustments").innerHTML = state.adjustments.length
-    ? state.adjustments
-        .slice(-8)
-        .reverse()
-        .map(
-          (x) =>
-            '<div class="history"><div><div class="name">' +
-            esc(x.label) +
-            '</div><div class="muted">' +
-            esc(x.date) +
-            '</div></div><span class="' +
-            (x.xp < 0 ? "status decay" : "status") +
-            '">' +
-            (x.xp > 0 ? "+" : "") +
-            fmt(x.xp) +
-            " XP</span></div>",
-        )
-        .join("")
-    : '<div class="empty">No XP adjustments yet.</div>';
+  renderScoreLog();
   $("tasks").innerHTML = act.length
     ? act
         .map((a) => {
@@ -134,7 +114,7 @@ function render() {
             '" aria-label="Log ' +
             esc(a.name) +
             '">' +
-            (a.schedule === "walking" ? "Extra steps" : "+ Log") +
+            (a.schedule === "walking" ? "Log steps" : "+ Log") +
             "</button></div>"
           );
         })
@@ -155,12 +135,7 @@ function render() {
         .reduce((sum, l) => sum + l.minutes, 0);
     return (
       '<button class="day ' +
-      (state.logs.some((l) => l.date === d) ||
-      Object.entries(careRecord(d)).some(([k, v]) =>
-        k === "wear" || k === "mirror" ? v >= 0 : !!v,
-      )
-        ? "hit "
-        : "") +
+      (journey.logged.has(d) ? "hit " : "") +
       (d === date ? "now" : "") +
       '" data-pastdate="' +
       d +
@@ -330,12 +305,18 @@ function renderSkills() {
     " · Walking steps shown separately below";
   $("currentXp").textContent = fmt(xpTotal());
   $("lifetimeXp").textContent = fmt(state.activities.reduce((s, a) => s + a.lifetimeXp, 0));
-  $("lostXp").textContent = fmt(
-    state.activities.reduce((s, a) => s + a.lost, 0) +
-      state.adjustments
-        .filter((x) => x.label === "Entertainment exceeded allowance")
-        .reduce((s, x) => s - x.xp, 0),
-  );
+  // Older saves can have activity losses from before adjustment history began.
+  const skillLoss = state.activities.reduce((sum, activity) => sum + activity.lost, 0);
+  const otherLoss = state.adjustments
+    .filter(({ label }) =>
+      [
+        WEAR_XP_LABEL,
+        "Entertainment exceeded allowance",
+        "Collapse · checkpoint rollback",
+      ].includes(label),
+    )
+    .reduce((sum, entry) => sum + Math.max(0, -entry.xp), 0);
+  $("lostXp").textContent = fmt(skillLoss + otherLoss);
   $("skillList").innerHTML = entries
     .map(({ a, v }) => {
       const status = ruleStatus(a);
@@ -526,9 +507,24 @@ function renderAttributes() {
 function ruleStatus(a) {
   if (a.rule === "none") return "No consistency penalty";
   if (a.activation === null || a.starts === null) return "Starts after activation";
-  if (gameDay() < a.starts || gameDay() < a.activation || gameDay() < state.penaltyStart)
-    return "Grace period";
-  if (a.schedule === "walking") return did(a, gameDay()) ? "Target reached" : "6K target pending";
+  if (gameDay() < a.starts || gameDay() < a.activation)
+    return "Starts " + (a.starts > a.activation ? a.starts : a.activation);
+  if (a.schedule === "walking") {
+    const { next, consecutive } = walkingProgress(a, gameDay());
+    const reached = did(a, gameDay());
+    const status = reached ? "Target reached" : "Target pending";
+    if (!next) return status + " · Final goal";
+    return (
+      status +
+      " · " +
+      (consecutive + Number(reached)) +
+      "/" +
+      WALKING_STREAK_DAYS +
+      " days toward " +
+      fmt(next) +
+      " steps"
+    );
+  }
   if (a.schedule === "exercise") {
     const e = state.exercise,
       stage = STAGES[e.stage];
@@ -542,7 +538,7 @@ function ruleStatus(a) {
       (stage.promote ? " · " + e.qualified + "/" + stage.promote + " to advance" : "")
     );
   }
-  const start = [a.starts, a.activation, state.penaltyStart, state.journey.start].sort().at(-1),
+  const start = [a.starts, a.activation, state.journey.start].sort().at(-1),
     idle = idleRun(gameDay(), (d) => did(a, d), start);
   return idle + " inactive · penalty every " + Math.max(1, a.target) + " days";
 }
