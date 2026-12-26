@@ -19,7 +19,7 @@ function penaltyHistory() {
       reason = ["Exceeded allowance"];
     }
     if (label === WEAR_XP_LABEL)
-      reason = [WEAR_RULES[careRecord(date).wear]?.label || "Logged wear"];
+      reason = [entry.wearReason || WEAR_RULES[careRecord(date).wear]?.label || "Logged wear"];
     const attribute = attributes.get(date + "|" + category)?.shift();
     rows.push({
       date,

@@ -43,6 +43,10 @@ Start with the script tags at the bottom of `public/index.html`. These are class
 
 ### Catch up on a missed day
 
+To clear test data, select a past date on Today or Care and choose **Delete day**. Review the sessions and score changes before confirming. This removes the date's logs, Care entries and directly awarded scores. Settled deductions, ten-day credits, bank balances, Collapse, rewards and pooled care conversions remain. A deletion can affect future streaks and drawdown. Earlier backup files are retained.
+
+The game date stays open across midnight. Once your computer's date moves ahead, finish or cancel any active timer and confirm **Start my day** to close it. This settles care, entertainment, consistency, attributes and Collapse. The new date starts with a fresh time budget. The app does not count hours elapsed since you pressed Start.
+
 After a trip, finish logging the open date first. Choose **Start my day** and open the next date to catch up one day at a time. **Jump** closes all skipped dates immediately. Filling an already closed date does not undo a Collapse.
 
 The bar above Today starts with 16 hours each game day. It shrinks as you log time. Use **+ Life** for errands, meals or any other everyday time. Enter minutes or start a timer. A note is optional. Use **Edit** in Activity history to change or delete a session. Closed productive sessions keep their settled XP and can only be supplemented.

@@ -35,6 +35,7 @@ $("previousDate").onclick = () => selectDate(dayAdd(viewDate(), -1));
 $("nextDate").onclick = () => selectDate(dayAdd(viewDate(), 1));
 $("backToday").onclick = () => selectDate(gameDay());
 $("editFullDay").onclick = () => pastDialog(viewDate());
+$("deleteDay").onclick = () => deleteDayDialog(viewDate());
 $("pastLog").onclick = () => pastDialog(selectedDate || dayAdd(gameDay(), -1));
 $("downloadSnapshot").onclick = downloadSnapshot;
 $("copySnapshot").onclick = copySnapshot;
@@ -144,7 +145,10 @@ function confirmDayChange(target) {
         gameDay() +
         " and start " +
         target +
-        "? Bank after closing: " +
+        "?\n" +
+        budgetText(timeBudget(gameDay())) +
+        "\nUnaccounted time has no penalty. Care, entertainment, commitments and Collapse settle when you confirm." +
+        "\nBank after closing: " +
         duration(e.bank) +
         "." +
         (e.penalty ? " Entertainment penalty: −" + e.penalty + " XP." : ""),

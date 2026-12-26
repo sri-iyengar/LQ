@@ -56,6 +56,7 @@ function render() {
   $("previousDate").disabled = date === $("viewDate").min;
   $("nextDate").disabled = !past;
   $("backToday").hidden = $("editFullDay").hidden = !past;
+  $("deleteDay").hidden = !past || !hasDayEntries(date);
   $("dateMode").textContent = past
     ? "Past day · Add entries or edit Life and entertainment time."
     : "Today · Activities and care";

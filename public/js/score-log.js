@@ -22,9 +22,10 @@ function scoreDays(dateFilter = "", type = "") {
         session.steps === undefined ? duration(session.minutes) : fmt(session.steps) + " steps";
       record(session.date, "XP", session.xp, activity + " · " + effort);
     }
-    for (const { date, label, xp } of state.adjustments) {
-      const wear = label === WEAR_XP_LABEL && WEAR_RULES[careRecord(date).wear];
-      record(date, "XP", xp, wear ? "Invisalign · " + wear.label : label);
+    for (const { date, label, xp, wearReason } of state.adjustments) {
+      const wear =
+        label === WEAR_XP_LABEL && (wearReason || WEAR_RULES[careRecord(date).wear]?.label);
+      record(date, "XP", xp, wear ? "Invisalign · " + wear : label);
     }
   }
   if (type !== "xp") {

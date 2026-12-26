@@ -104,7 +104,13 @@ function run(sources) {
   t('state=fresh(dayAdd(day(),-3));render();$("newDay").onclick()');
   assert.equal(t("state.adjustments.length"), 0);
   assert(t('logActivity(active().find(a=>a.schedule==="study").id,30)'));
-  t('$("advanceOne").onclick()');
+  t(
+    'const originalConfirm=confirm;let closingPrompt="";confirm=message=>{closingPrompt=message;return false};$("advanceOne").onclick()',
+  );
+  assert(t('closingPrompt.includes("15h 30m unaccounted")'));
+  assert.equal(t("gameDay()"), t("dayAdd(day(),-3)"));
+  assert.equal(t("state.adjustments.length"), 0);
+  t('confirm=originalConfirm;$("advanceOne").onclick()');
   assert.equal(t("gameDay()"), t("dayAdd(day(),-2)"));
   assert.equal(t("timeBudget(gameDay()).remaining"), 960);
   assert(!t("editTime(state.logs[0].id,0)"));
@@ -120,7 +126,7 @@ function run(sources) {
   assert.equal(t("penaltyPage"), 0);
   // A reversal stays visible. Rendering history must never post another score.
   const beforeHistory = t("xpTotal()");
-  t('state.adjustments.filter(e=>e.xp<0).at(-1).reversed=true;renderPenalties();renderPenalties()');
+  t("state.adjustments.filter(e=>e.xp<0).at(-1).reversed=true;renderPenalties();renderPenalties()");
   assert.equal(t('$("penalties").innerHTML.match(/>Reversed</g).length'), 1);
   assert.equal(t("xpTotal()"), beforeHistory);
   assert(t('penaltyHistory().some(row=>row.xp===0 && row.attribute.attr==="CHA")'));
@@ -159,6 +165,43 @@ function run(sources) {
   assert.equal(t("state.logs.length"), 2);
   assert.equal(t("gameDay()"), "2026-12-22");
   assert(t("validate(state)"));
+  // Backfilled sessions and Care can be removed without replaying settled penalties.
+  t('selectDate("2026-12-21");$("deleteDay").onclick()');
+  assert(t('$("dialogBody").innerHTML.includes("4,000 steps")'));
+  const beforeDelete = t("JSON.stringify(state)");
+  t('$("cancelDeletion").onclick()');
+  assert.equal(t("JSON.stringify(state)"), beforeDelete);
+  assert.equal(t("localStorage.getItem(KEY)"), beforeDelete);
+  const protectedState =
+    "JSON.stringify([state.bank,state.collapse,state.highest,state.redemptions,state.qualDays,state.journey])";
+  const kept = t(protectedState);
+  t('$("deleteDay").onclick();$("confirmDeletion").onclick()');
+  assert.equal(t("hasDayEntries(viewDate())"), false);
+  assert.equal(t("xpTotal()"), -0.25);
+  assert.equal(t("state.attrScores.CHA"), -0.1);
+  assert.equal(t('penaltyHistory().find(p=>p.category==="Invisalign").reason'), "8 to under 15 hours");
+  assert.equal(t(protectedState), kept);
+  assert.equal(t("previewDayDeletion(viewDate())"), null);
+  assert.equal(t("previewDayDeletion(gameDay())"), null);
+  assert(t("validate(migrate(JSON.parse(localStorage.getItem(KEY))))"));
+  assert.equal(submit(batch), "");
+  assert.equal(t(protectedState), kept);
+  assert.equal(t("xpTotal()"), 2.75);
+  assert.equal(t("state.attrScores.CHA"), 0.15);
+  t(
+    'selectDate(gameDay());state=fresh("2026-12-24");logActivity(active().find(a=>a.schedule==="study").id,35);setCare("wear",3);setCare("bath",true);advanceDay("2026-12-25");logActivity(LIFE,40);selectDate("2026-12-24");$("deleteDay").onclick()',
+  );
+  const savedDay = t("JSON.stringify(state)");
+  t(
+    'const writeStorage=localStorage.setItem;localStorage.setItem=()=>{throw Error()};$("confirmDeletion").onclick();localStorage.setItem=writeStorage',
+  );
+  assert.equal(t("JSON.stringify(state)"), savedDay);
+  t('$("deleteDay").onclick();$("confirmDeletion").onclick()');
+  assert.equal(t("timeBudget(gameDay()).used"), 40);
+  assert.equal(t("xpTotal()"), -1);
+  assert.equal(t('active().find(a=>a.schedule==="study").carry'), 0);
+  assert(t("validate(state)"));
+  t("selectDate(gameDay())");
   t('state=fresh("2026-12-26");setCare("wear",0);setCare("bath",true)');
   assert.equal(t('$("careScore").textContent'), "-0.15");
   assert.equal(t("xpTotal()"), 0.2);

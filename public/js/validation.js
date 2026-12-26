@@ -99,6 +99,7 @@ function validateV2(s) {
           dt(e.date) &&
           str(e.label, 150) &&
           validCharacterXP(e.xp) &&
+          (e.wearReason === undefined || str(e.wearReason, 100)) &&
           (e.careAction === undefined || (Object.hasOwn(careXPNames, e.careAction) && e.xp > 0)),
       )
     )
@@ -136,6 +137,20 @@ function validate(s) {
       typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) && Number.isFinite(ordinal(x)),
     validString = (x, n = 200) => typeof x === "string" && x.length > 0 && x.length <= n;
   if (!Array.isArray(s.logs) || !Array.isArray(s.activities)) return false;
+  if (
+    s.retainedQualifications !== undefined &&
+    (!s.retainedQualifications ||
+      typeof s.retainedQualifications !== "object" ||
+      Array.isArray(s.retainedQualifications) ||
+      !Object.entries(s.retainedQualifications).every(
+        ([date, keys]) =>
+          dt(date) &&
+          Array.isArray(keys) &&
+          keys.length <= ATTRS.length &&
+          keys.every((key) => ATTRS.some(([id]) => id === key)),
+      ))
+  )
+    return false;
   const stepLogs = s.logs.filter((l) => l && l.steps !== undefined);
   if (
     !stepLogs.every(

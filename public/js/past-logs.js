@@ -24,19 +24,20 @@ function pastQual(d) {
 }
 function creditPastQualification(d, before) {
   if (d < state.attrStart) return;
+  const credited = state.retainedQualifications?.[d] || [];
   const after = pastQual(d);
   for (const k of after.attrs)
-    if (!before.attrs.has(k)) {
+    if (!before.attrs.has(k) && !credited.includes(k)) {
       state.qualDays[k]++;
       if (state.qualDays[k] % 10 === 0)
         addAttr(d, k, 1, "10 qualifying " + k + " days · late entry");
     }
   const penalties = state.adjustments.some((x) => x.date === d && x.xp < 0);
-  if (after.end && !before.end && !penalties) {
+  if (after.end && !before.end && !penalties && !credited.includes("END")) {
     state.journey.endDays++;
     if (state.journey.endDays % 10 === 0) addAttr(d, "END", 1, "10 consistency days · late entry");
   }
-  if (after.will && !before.will) {
+  if (after.will && !before.will && !credited.includes("WIL")) {
     state.journey.willDays++;
     if (state.journey.willDays % 10 === 0)
       addAttr(d, "WIL", 1, "10 days beyond commitment · late entry");
@@ -232,10 +233,21 @@ function addPastCare(d, key, value, finish = finishPast) {
   if (key === "wear" || key === "mirror") {
     const label = key === "wear" ? "Invisalign" : "Self-perception",
       negative = after.find((x) => x.label.startsWith(label) && x.p < 0);
-    if (negative) addAttr(d, "CHA", negative.p, negative.label + " · late entry");
+    if (
+      negative &&
+      !state.attrChanges.some(
+        (x) => x.date === d && x.points < 0 && x.label.startsWith(label + " · "),
+      )
+    )
+      addAttr(d, "CHA", negative.p, negative.label + " · late entry");
   }
   // A different care entry on the same day must never replay the wear adjustment.
   let xp = key === "wear" ? wearXP(after) : 0;
+  if (
+    xp < 0 &&
+    state.adjustments.some((x) => x.date === d && x.label === WEAR_XP_LABEL && x.xp < 0)
+  )
+    xp = 0;
   adjust(d, WEAR_XP_LABEL, xp);
   for (const k of Object.keys(totals)) {
     // The original day was already settled. Credit only newly logged points.
@@ -244,7 +256,7 @@ function addPastCare(d, key, value, finish = finishPast) {
     const action =
       state.careItems.find((item) => item.id === key)?.name ??
       (key === "brush" ? "Brushing" : "Bathing");
-    recordCareXP(d, k, action + " · late care XP", added);
+    if (added) recordCareXP(d, k, action + " · late care XP", added).careAction = k;
     xp = roundXP(xp + added);
   }
   return finish(d, "Past care recorded · " + signedXP(xp));
