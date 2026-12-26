@@ -36,6 +36,7 @@ function renderCare() {
   $("careXPValue").textContent = fmt(roundXP(earned)) + " XP";
   const logged =
     Number(!!c.bath) +
+    Number(!!c.socialization) +
     brushCount(d) +
     Number(c.wear >= 0) +
     Number(c.mirror >= 0) +
@@ -149,6 +150,12 @@ function renderCare() {
       "Bathing",
       careGap(d, (x) => careDone(x, "bath")) + " inactive days · penalty every 3 days",
       0.1,
+    ) +
+    check(
+      "socialization",
+      "Socialization",
+      "Made time to meet someone in person. Optional, once per day.",
+      SOCIALIZATION_CHA,
     ) +
     grouped("hair", "Hair", 3, 2) +
     grouped("face", "Face care", 5, 2) +

@@ -40,6 +40,7 @@ const careGroupNames = {
 };
 const careXPNames = { essentials: "Daily essentials", ...careGroupNames };
 const CARE_XP_PER_CHA = 2;
+const SOCIALIZATION_CHA = 0.2;
 const LEGACY_CARE_XP_COST = 50; // Old saves held up to 49 hundredths of CHA per group.
 const careItemDefaults = [
   ["hair_wash", "hair", "Wash", 0.1],

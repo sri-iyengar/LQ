@@ -26,6 +26,8 @@ When upgrading, the most recent unused miss after the last recorded two-day dedu
 
 ## Care XP
 
+**Socialization** rewards making time to meet someone in person once per game day. It earns +0.40 XP immediately (+0.20 during recovery) and +0.20 CHA at day close. Skipping it has no penalty. Log the duration under Life if you want it counted toward the time budget.
+
 Bathing, brushing, hair, face, body skincare, getting ready and custom actions count immediately. Unchecking or reducing today's count removes the corresponding XP. Starting the next day settles CHA and Invisalign XP without paying again. A late entry earns only the increase at that date's recovery rate.
 
 When opening an older save, each group's unused balance converts once at the old rate of 1 XP per 0.50 CHA. The score log lists this separately as carried care XP on the open day. Existing checks for the open day earn their own XP. Closed records stay unchanged.

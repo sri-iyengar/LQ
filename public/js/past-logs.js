@@ -181,9 +181,9 @@ function addPastCare(d, key, value, finish = finishPast) {
     before = carePoints(d),
     oldTotals = careCreditTotals(before);
   let update = {};
-  if (key === "bath") {
-    if (c.bath) return false;
-    update.bath = true;
+  if (key === "bath" || key === "socialization") {
+    if (c[key] || value !== 1) return false;
+    update[key] = true;
   } else if (key === "brush") {
     if (!Number.isInteger(value) || value <= brushCount(d) || value > 3) return false;
     update.brushCount = value;
@@ -220,14 +220,15 @@ function addPastCare(d, key, value, finish = finishPast) {
   const after = carePoints(d),
     totals = careCreditTotals(after);
   const positive = Math.round((carePositive(after) - carePositive(before)) * 100) / 100;
+  const names = {
+    bath: "Bathing",
+    socialization: "Socialization",
+    brush: "Brushing",
+    wear: "Invisalign",
+    mirror: "Self-perception",
+  };
+  const label = names[key] ?? state.careItems.find((item) => item.id === key)?.name ?? "Care";
   if (positive > 0) {
-    const names = {
-      bath: "Bathing",
-      brush: "Brushing",
-      wear: "Invisalign",
-      mirror: "Self-perception",
-    };
-    const label = names[key] ?? state.careItems.find((item) => item.id === key)?.name ?? "Care";
     addAttr(d, "CHA", positive, label + " · late entry");
   }
   if (key === "wear" || key === "mirror") {
@@ -253,10 +254,7 @@ function addPastCare(d, key, value, finish = finishPast) {
     // The original day was already settled. Credit only newly logged points.
     const delta = Math.max(0, totals[k] - oldTotals[k]);
     const added = careActionXP(delta / 100, pastFactor(d));
-    const action =
-      state.careItems.find((item) => item.id === key)?.name ??
-      (key === "brush" ? "Brushing" : "Bathing");
-    if (added) recordCareXP(d, k, action + " · late care XP", added).careAction = k;
+    if (added) recordCareXP(d, k, label + " · late care XP", added).careAction = k;
     xp = roundXP(xp + added);
   }
   return finish(d, "Past care recorded · " + signedXP(xp));

@@ -62,6 +62,7 @@ function pastDayFields(date) {
     }
     html += group("Daily care", [
       field("care", "bath", "Bathing", Number(!!record.bath), null, true),
+      field("care", "socialization", "Socialization", Number(!!record.socialization), null, true),
       field("care", "brush", "Brushing", brushCount(date), counts(3)),
       rating("wear", "Invisalign", wearLabels()),
       rating("mirror", "Self-perception", ["Negative", "Neutral", "Great"]),

@@ -354,6 +354,27 @@ function run(sources) {
   assert.equal(t("state.attrScores.CHA"), 0.1);
   assert(t("validate(state)"));
 
+  t('state=fresh("2026-12-26");setCare("socialization",true);setCare("socialization",true)');
+  assert(t('$("careChecks").innerHTML.includes("Socialization")'));
+  assert.equal(t("xpTotal()"), 0.4);
+  assert.equal(t("attributeProjection(gameDay()).CHA"), 0.2);
+  assert.equal(t("timeBudget(gameDay()).used"), 0);
+  t("state=migrate(JSON.parse(localStorage.getItem(KEY)));upgradeCareXP()");
+  assert.equal(t("xpTotal()"), 0.4);
+  t('setCare("socialization",false)');
+  assert.equal(t("xpTotal()"), 0);
+  t('setCare("socialization",true);advanceDay("2026-12-27")');
+  assert.equal(t("state.attrScores.CHA"), 0.2);
+  assert.equal(t("state.extraXP"), 0.4);
+  assert(!t('addPastCare("2026-12-26","socialization",1)'));
+  assert(t('pastDayFields("2026-12-25").rows.some(r=>r.id==="socialization")'));
+  assert(t('addPastCare("2026-12-25","socialization",1)'));
+  assert.equal(t("state.extraXP"), 0.8);
+  assert.equal(t("state.attrScores.CHA"), 0.4);
+  assert(t('state.adjustments.at(-1).label.startsWith("Socialization")'));
+  assert.equal(t('previewDayDeletion("2026-12-25").draft.extraXP'), 0.4);
+  assert(t("validate(state)"));
+
   // Previously banked fractions and edits to the open day must survive every reload.
   t(
     'state=fresh("2026-12-26");state.careXP.essentials.carry=5;state.careXP.face.carry=10;state.careXP.hair.carry=10;state.care[gameDay()]={bath:true,brushCount:1,careitem_face_wash:true}',

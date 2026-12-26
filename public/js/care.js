@@ -93,6 +93,7 @@ function carePoints(date) {
     )
       add(-0.2, name + " · missed " + (gap + 1) + "-day interval");
   }
+  if (record.socialization) add(SOCIALIZATION_CHA, "Socialization · met in person");
   const brushes = brushCount(date);
   if (brushes) add(0.05 * brushes, "Brushing · " + brushes + " completed");
   if (!brushed(date) && careGap(date, brushed) >= 2 && careGap(date, brushed) % 2 === 0)
