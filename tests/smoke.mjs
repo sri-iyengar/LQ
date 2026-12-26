@@ -136,6 +136,26 @@ function run(sources) {
     'timeDialog(state.logs[0].id);$("editMinutesUnit").value="hr";$("editMinutesUnit").onchange();$("editMinutes").value="1.5";$("editTimeForm").onsubmit({preventDefault(){}})',
   );
   assert.equal(t("entSettlement().used"), 90);
+  assert(t('$("fillLife").textContent.includes("14h 30m")'));
+  t('$("fillLife").onclick();$("fillLife").onclick()');
+  assert(t('$("lifeDetails").open && $("fillLife").disabled'));
+  assert.equal(t("state.logs.length"), 2);
+  assert.equal(t("timeFor(LIFE,gameDay())"), 870);
+  assert.equal(t("timeBudget(gameDay()).remaining"), 0);
+  assert.equal(t("entSettlement().used"), 90);
+  assert.equal(t("xpTotal()"), 0);
+  t(
+    'timeDialog(state.logs.at(-1).id);$("editLifeNote").value="Lunch <&> errands";$("editTimeForm").onsubmit({preventDefault(){}})',
+  );
+  assert(t('$("lifeSessions").innerHTML.includes("Lunch &lt;&amp;&gt; errands")'));
+  t("state=migrate(JSON.parse(localStorage.getItem(KEY)));timeDialog(state.logs.at(-1).id)");
+  assert.equal(t('$("editLifeNote").value'), "Lunch <&> errands");
+  t(
+    '$("editLifeNote").value="";$("editMinutes").value="850";$("editTimeForm").onsubmit({preventDefault(){}})',
+  );
+  assert.equal(t("state.logs.at(-1).note"), "");
+  assert.equal(t("timeBudget(gameDay()).remaining"), 20);
+  assert(!t('$("fillLife").disabled'));
   t(
     'logDialog(LIFE);$("minutes").value="17";$("minutesUnit").value="hr";$("minutesUnit").onchange()',
   );
@@ -182,6 +202,7 @@ function run(sources) {
     'logActivity(LIFE,900);setCare("bath",true);logSteps(active().find(a=>a.schedule==="walking"),4000)',
   );
   assert.equal(t("timeBudget(gameDay()).excess"), 15);
+  assert(t('$("fillLife").disabled'));
   assert(t('snapshotText().includes("15m over budget")'));
   assert(t('addPastSession("2026-12-19",LIFE,80)'));
   assert.equal(t('timeBudget("2026-12-19").used'), 80);
@@ -199,6 +220,10 @@ function run(sources) {
   assert(t("editTime(state.logs.at(-1).id,30)"));
   assert.equal(t("timeBudget(viewDate()).used"), 30);
   assert(t('$("lifeSessions").innerHTML.includes("30 min")'));
+  t('$("fillLife").onclick()');
+  assert.equal(t("timeFor(LIFE,viewDate())"), 960);
+  assert.equal(t("timeBudget(gameDay()).used"), 975);
+  assert.equal(t("state.logs.at(-1).minutes"), 930);
   t('$("historyFilter").value="all";$("historyFilter").onchange()');
   t("selectDate(gameDay())");
   assert(t("validate(migrate(JSON.parse(localStorage.getItem(KEY))))"));

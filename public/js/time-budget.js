@@ -94,6 +94,10 @@ function renderTimeBudget(date) {
   $("budgetRemaining").textContent = budgetRemainingText(budget);
   $("budgetUsed").textContent = duration(budget.used) + " / 16h accounted · 8h reserved for rest";
   $("budgetFill").style.width = (100 * budget.remaining) / ACCOUNTABLE_MINUTES + "%";
+  $("fillLife").disabled = !budget.remaining;
+  $("fillLife").textContent = budget.remaining
+    ? "Add remaining " + duration(budget.remaining) + " to Life"
+    : "No time remaining";
   const sessions = state.logs.filter((log) => log.date === date && log.activity === LIFE);
   $("lifeTime").textContent =
     "Life sessions (" +
@@ -110,7 +114,7 @@ function canEditTime(log) {
   return log.steps === undefined && (!isProductive(log.activity) || log.date === gameDay());
 }
 
-function editTime(id, minutes) {
+function editTime(id, minutes, note) {
   const log = state.logs.find((entry) => entry.id === id);
   if (!log || !canEditTime(log) || !Number.isInteger(minutes) || minutes < 0 || minutes > 1440)
     return false;
@@ -134,8 +138,10 @@ function editTime(id, minutes) {
     }
     activity.carry = carry;
   }
-  if (minutes) log.minutes = minutes;
-  else state.logs.splice(state.logs.indexOf(log), 1);
+  if (minutes) {
+    log.minutes = minutes;
+    if (log.activity === LIFE && typeof note === "string") log.note = note.slice(0, 300);
+  } else state.logs.splice(state.logs.indexOf(log), 1);
   if (isProductive(log.activity)) {
     const activity = state.activities.find((a) => a.id === log.activity);
     activity.last =
@@ -159,14 +165,17 @@ function editTime(id, minutes) {
 function timeDialog(id) {
   const log = state.logs.find((l) => l.id === id);
   if (!log || !canEditTime(log)) return;
-  openDialog(`<h2>Edit session · ${esc(log.date)}</h2>
+  const life = log.activity === LIFE;
+  openDialog(`<h2>Edit ${life ? "Life" : "session"} · ${esc(log.date)}</h2>
     <form id="editTimeForm">${durationField("editMinutes", "Duration")}
-    <p class="muted" id="timeEditHint">${isProductive(log.activity) ? "This updates today's activity XP and minutes." : "Closed penalties and the entertainment bank stay unchanged."}</p>
+    ${life ? '<div class="field"><label for="editLifeNote">Note (optional)</label><input id="editLifeNote" maxlength="300" placeholder="Add a note"></div>' : ""}
+    <p class="muted" id="timeEditHint">${life ? "Life counts toward your time budget only." : isProductive(log.activity) ? "This updates today's activity XP and minutes." : "Closed penalties and the entertainment bank stay unchanged."}</p>
     <div class="form-actions"><button class="primary" type="submit">Save</button>
     <button class="danger" id="removeSession" type="button">Delete</button></div></form>`);
   bindDuration("editMinutes", log.minutes);
+  if (life) $("editLifeNote").value = log.note;
   function apply(minutes) {
-    if (editTime(id, minutes)) closeDialog();
+    if (editTime(id, minutes, life ? $("editLifeNote").value : undefined)) closeDialog();
     else
       $("timeEditHint").textContent =
         "This edit would change previously settled XP. No changes saved.";

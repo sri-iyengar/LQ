@@ -89,6 +89,14 @@ $("cancelTimer").onclick = () => {
 };
 
 $("logLife").onclick = () => logDialog(LIFE);
+$("fillLife").onclick = () => {
+  const date = viewDate();
+  const { remaining } = timeBudget(date);
+  if (!remaining) return;
+  const added =
+    date === gameDay() ? logActivity(LIFE, remaining) : addPastSession(date, LIFE, remaining);
+  if (added) $("lifeDetails").open = true;
+};
 $("penaltySize").onchange = () => {
   penaltyPage = 0;
   renderPenalties();
