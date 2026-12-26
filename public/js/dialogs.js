@@ -121,7 +121,7 @@ function logDialog(id) {
     return;
   }
   const hours = a.step === 60,
-    choices = hours ? [0.5, 1, 2, 4, 6, 8] : [5, 10, 15, 20, 30, 60];
+    choices = hours ? [30, 60, 120, 240, 360, 480] : [5, 10, 15, 20, 30, 45, 60, 120, 240];
   openDialog(
     "<h2>" +
       esc(a.icon) +
@@ -129,25 +129,16 @@ function logDialog(id) {
       esc(a.name) +
       " · " +
       date +
-      '</h2><form id="logForm"><div class="field"><label for="minutes">' +
-      (hours ? "Hours completed" : "Minutes completed") +
-      '</label><input type="number" id="minutes" min="' +
-      (hours ? 0.5 : 1) +
-      '" max="' +
-      (hours ? 24 : 1440) +
-      '" step="' +
-      (hours ? 0.5 : 1) +
-      '" value="' +
-      (hours ? 1 : 10) +
-      '" required inputmode="decimal"></div><div class="grid3">' +
+      '</h2><form id="logForm"><div class="field">' +
+      durationField("minutes", "Duration") +
+      '</div><div class="grid3" id="timeChoices">' +
       choices
         .map(
           (m) =>
-            '<button type="button" data-min="' +
+            '<button type="button" data-duration="' +
             m +
             '">' +
-            m +
-            (hours ? " hr" : " min") +
+            (m >= 60 ? m / 60 + " hr" : m + " min") +
             "</button>",
         )
         .join("") +
@@ -157,10 +148,10 @@ function logDialog(id) {
       (state.timer || past ? "disabled" : "") +
       ">Start timer</button></div></form>",
   );
-  const mins = () => Math.round(Number($("minutes").value) * (hours ? 60 : 1));
+  const mins = () => durationMinutes("minutes");
   const hint = () => {
     const m = mins() || 0;
-    $("xpHint").textContent =
+    const detail =
       id === LIFE
         ? "Counts toward your time budget only."
         : ent
@@ -176,9 +167,14 @@ function logDialog(id) {
             " XP · " +
             ((a.carry + Math.max(0, m)) % a.step) +
             " min carried forward";
+    $("xpHint").textContent =
+      ($("minutesUnit").value === "hr" && m > 0 ? fmt(m) + " min · " : "") + detail;
   };
-  $("minutes").addEventListener("input", hint);
-  hint();
+  const showDuration = bindDuration("minutes", hours ? 60 : 10, { hours, onChange: hint });
+  $("timeChoices").onclick = (event) => {
+    const minutes = Number(event.target.dataset.duration);
+    if (minutes) showDuration(minutes, minutes >= 60);
+  };
   $("logForm").onsubmit = (e) => {
     e.preventDefault();
     if (

@@ -16,10 +16,7 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.wear !== undefined) setCare("wear", Number(action.wear));
   else if (action.mirror !== undefined) setCare("mirror", Number(action.mirror));
   else if (action.log) logDialog(action.log);
-  else if (action.min) {
-    $("minutes").value = action.min;
-    $("minutes").dispatchEvent(new Event("input"));
-  } else if (action.mode) {
+  else if (action.mode) {
     mode = action.mode;
     document
       .querySelectorAll("[data-mode]")

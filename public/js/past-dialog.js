@@ -21,9 +21,7 @@ function pastDayFields(date) {
           )
           .join("")}</select></label>`;
     }
-    return `<div><label>${name} · min
-      <input id="${key}" type="number" inputmode="numeric" min="${saved}" max="${saved + 1440}"
-        placeholder="0" value="${saved || ""}" ${saved ? "required" : ""} /></label>
+    return `<div>${durationField(key, label)}
       <details><summary>Note</summary><input id="${key}Note" maxlength="300"
         aria-label="${name} note" placeholder="Optional session note" /></details></div>`;
   }
@@ -86,7 +84,12 @@ function pastChanges(rows) {
   const entries = [];
   for (const row of rows) {
     const input = $(row.key);
-    const total = input.type === "checkbox" ? Number(input.checked) : Number(input.value);
+    const total =
+      row.kind === "time"
+        ? durationMinutes(row.key)
+        : input.type === "checkbox"
+          ? Number(input.checked)
+          : Number(input.value);
     if (total === row.saved) continue;
     // Step and care functions take totals. Timed sessions take additional minutes.
     const timed = row.kind === "time";
@@ -120,6 +123,9 @@ function pastDialog(selected = dayAdd(gameDay(), -1)) {
     selected = date;
     rows = fields.rows;
     $("pastFields").innerHTML = fields.html;
+    for (const row of rows) {
+      if (row.kind === "time") bindDuration(row.key, row.saved || "", { saved: row.saved });
+    }
     $("pastError").textContent = "";
   }
   loadDate(selected);

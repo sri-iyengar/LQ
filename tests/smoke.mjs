@@ -64,6 +64,35 @@ function run(sources) {
   });
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });
   const t = (s) => vm.runInContext(s, ctx);
+  t('state=fresh("2026-12-20");logDialog(ENT)');
+  assert(t('$("dialogBody").innerHTML.includes(">4 hr</button>")'));
+  t('$("timeChoices").onclick({target:{dataset:{duration:"240"}}})');
+  assert.equal(t('Number($("minutes").value)'), 4);
+  assert.equal(t('$("minutesUnit").value'), "hr");
+  t('$("logForm").onsubmit({preventDefault(){}})');
+  assert.equal(t("entSettlement().used"), 240);
+  assert.equal(t("timeBudget(gameDay()).remaining"), 720);
+  assert.equal(t("xpTotal()"), 0);
+  t(
+    'timeDialog(state.logs[0].id);$("editMinutesUnit").value="hr";$("editMinutesUnit").onchange();$("editMinutes").value="1.5";$("editTimeForm").onsubmit({preventDefault(){}})',
+  );
+  assert.equal(t("entSettlement().used"), 90);
+  t(
+    'logDialog(LIFE);$("minutes").value="17";$("minutesUnit").value="hr";$("minutesUnit").onchange()',
+  );
+  assert.equal(t('durationMinutes("minutes")'), 17);
+  t('$("minutes").value="2.25";$("minutesUnit").value="min";$("minutesUnit").onchange()');
+  assert.equal(t('Number($("minutes").value)'), 135);
+  t(
+    'logDialog(active().find(a=>a.schedule==="study").id);$("minutesUnit").value="hr";$("minutesUnit").onchange();$("minutes").value="1.5";$("minutes").oninput()',
+  );
+  assert(t('$("xpHint").textContent.includes("Earn 4.5 XP")'));
+  t(
+    'const hourRow={key:"example",kind:"time",id:LIFE,saved:90};bindDuration("example",90,{saved:90});$("exampleUnit").value="hr";$("exampleUnit").onchange()',
+  );
+  assert.equal(t("pastChanges([hourRow]).length"), 0);
+  t('$("example").value="4"');
+  assert.equal(t("pastChanges([hourRow])[0].value"), 150);
   t('state=fresh("2026-12-20");render()');
   assert.equal(t("timeBudget(gameDay()).remaining"), 960);
   t("state.timer={activity:LIFE,started:Date.now()-60001}");
@@ -179,7 +208,10 @@ function run(sources) {
   assert.equal(t("hasDayEntries(viewDate())"), false);
   assert.equal(t("xpTotal()"), -0.25);
   assert.equal(t("state.attrScores.CHA"), -0.1);
-  assert.equal(t('penaltyHistory().find(p=>p.category==="Invisalign").reason'), "8 to under 15 hours");
+  assert.equal(
+    t('penaltyHistory().find(p=>p.category==="Invisalign").reason'),
+    "8 to under 15 hours",
+  );
   assert.equal(t(protectedState), kept);
   assert.equal(t("previewDayDeletion(viewDate())"), null);
   assert.equal(t("previewDayDeletion(gameDay())"), null);

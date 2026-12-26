@@ -2,6 +2,46 @@
 
 const ACCOUNTABLE_MINUTES = (24 - 8) * 60;
 
+// Units are only a display choice. Game logic and saved records use whole minutes.
+function durationField(key, label) {
+  return `<label for="${key}">${esc(label)}</label>
+    <div class="duration-field">
+      <input type="number" id="${key}" inputmode="decimal" placeholder="0">
+      <select id="${key}Unit" aria-label="${esc(label)} unit">
+        <option value="min">Minutes</option><option value="hr">Hours</option>
+      </select>
+    </div>`;
+}
+function durationMinutes(key) {
+  const value = Number($(key).value);
+  return $(key + "Unit").value === "hr" ? Math.round(value * 60) : value;
+}
+function bindDuration(key, initial, { saved, hours = false, onChange = () => {} } = {}) {
+  const input = $(key),
+    unit = $(key + "Unit");
+  const min = saved ?? 1,
+    max = (saved ?? 0) + 1440;
+  input.required = min > 0;
+  let inHours = hours;
+  function show(minutes, asHours) {
+    inHours = asHours;
+    unit.value = asHours ? "hr" : "min";
+    const display = (n) => (asHours ? Number((n / 60).toFixed(4)) : n);
+    input.min = display(min);
+    input.max = display(max);
+    input.step = asHours ? "any" : "1";
+    input.value = minutes === "" ? "" : display(minutes);
+    onChange();
+  }
+  unit.onchange = () => {
+    const minutes = input.value === "" ? "" : Math.round(Number(input.value) * (inHours ? 60 : 1));
+    show(minutes, unit.value === "hr");
+  };
+  input.oninput = onChange;
+  show(initial, hours);
+  return show;
+}
+
 // Timer sessions have absolute start times, even if the game day spans midnight.
 // Manual entries have no known interval and can only be added as durations.
 function timeBudget(date) {
@@ -99,10 +139,11 @@ function timeDialog(id) {
   const log = state.logs.find((l) => l.id === id);
   if (!log || !canEditTime(log)) return;
   openDialog(`<h2>Edit session · ${esc(log.date)}</h2>
-    <form id="editTimeForm"><label>Minutes<input type="number" id="editMinutes" min="1" max="1440" value="${log.minutes}" required></label>
+    <form id="editTimeForm">${durationField("editMinutes", "Duration")}
     <p class="muted" id="timeEditHint">${isProductive(log.activity) ? "This updates today's activity XP and minutes." : "Closed penalties and the entertainment bank stay unchanged."}</p>
     <div class="form-actions"><button class="primary" type="submit">Save</button>
     <button class="danger" id="removeSession" type="button">Delete</button></div></form>`);
+  bindDuration("editMinutes", log.minutes);
   function apply(minutes) {
     if (editTime(id, minutes)) closeDialog();
     else
@@ -111,7 +152,8 @@ function timeDialog(id) {
   }
   $("editTimeForm").onsubmit = (e) => {
     e.preventDefault();
-    apply(Number($("editMinutes").value));
+    const minutes = durationMinutes("editMinutes");
+    if (minutes > 0) apply(minutes);
   };
   $("removeSession").onclick = () => {
     if (confirm("Delete this session?")) apply(0);

@@ -489,6 +489,14 @@ main {
   gap: 10px;
 }
 
+.duration-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem;
+  gap: 8px;
+}
+.duration-field input {
+  min-width: 0;
+}
 .grid3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
