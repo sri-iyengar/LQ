@@ -34,10 +34,33 @@ function setTab(t) {
   render();
   window.scrollTo(0, 0);
 }
+// Viewing a past day never moves the game's settlement clock.
+let selectedDate = null;
+const viewDate = () => (validPast(selectedDate) ? selectedDate : gameDay());
+function selectDate(date) {
+  selectedDate = validPast(date) ? date : null;
+  $("scoreDate").value = selectedDate || "";
+  render();
+  window.scrollTo(0, 0);
+}
 function render() {
-  const date = gameDay(),
+  const date = viewDate(),
+    past = date !== gameDay(),
     lv = getLevel(xpTotal()),
     act = active();
+  $("dateBar").hidden = tab !== "today" && tab !== "care";
+  $("dateBar").classList.toggle("past", past);
+  $("viewDate").value = date;
+  $("viewDate").max = gameDay();
+  $("viewDate").min = dayAdd(gameDay(), -3650);
+  $("previousDate").disabled = date === $("viewDate").min;
+  $("nextDate").disabled = !past;
+  $("backToday").hidden = $("editFullDay").hidden = !past;
+  $("dateMode").textContent = past
+    ? "Past day · Add missing entries. Saved entries stay locked."
+    : "Today · Activities and care";
+  $("questTitle").textContent = past ? "Quests · " + date : "Daily quests";
+  $("snapshotCard").hidden = $("addQuick").hidden = $("newDay").hidden = past;
   $("dateLabel").textContent = new Date(date + "T12:00:00").toLocaleDateString(undefined, {
     weekday: "long",
     month: "short",
@@ -49,19 +72,26 @@ function render() {
   $("nextText").textContent = "Next: " + lvl(lv.level + 1);
   $("xpFill").style.width =
     Math.max(0, Math.min(100, (100 * (xpTotal() - lv.base)) / (lv.next - lv.base))) + "%";
-  $("dayMin").textContent = fmt(minutesFor(null, 1)) + "m";
+  $("dayMin").textContent =
+    fmt(
+      state.logs.reduce(
+        (sum, l) => sum + (l.date === date && l.activity !== ENT ? l.minutes : 0),
+        0,
+      ),
+    ) + "m";
   $("weekMin").textContent = fmt(minutesFor(null)) + "m";
   $("dayCount").textContent = act.filter((a) => did(a, date)).length + "/" + act.length;
   const e = entSettlement();
-  $("gameDay").textContent = "Game day · " + date;
+  $("gameDay").textContent = (past ? "Viewing · " : "Game day · ") + date;
+  $("pastLog").textContent = past ? "Fill full day" : "+ Past day";
   const journey = journeyProgress();
-  $("weekInfo").textContent = journey.label;
+  $("weekInfo").textContent = past ? "Open game day · " + gameDay() : journey.label;
   renderGarden(journey);
   const c = state.collapse,
     loss = Math.max(0, c.peak - xpTotal()),
-    limit = collapseLimit(date);
+    limit = collapseLimit(gameDay());
   $("stableLevel").textContent = lvl(c.stable);
-  $("collapseStatus").textContent = recovering(date)
+  $("collapseStatus").textContent = recovering()
     ? "Recovery · half XP through " + c.until
     : fmt(loss) +
       " / " +
@@ -81,11 +111,18 @@ function render() {
     " banked" +
     (e.overflow ? " · " + duration(e.overflow) + " overflow discarded" : "") +
     (e.excess ? " · " + duration(e.excess) + " over allowance" : "");
+  if (past) {
+    $("entToday").textContent = duration(timeFor(ENT, date));
+    $("bankText").textContent = "Recorded on " + date;
+    $("entPenalty").textContent = "";
+    $("bankHint").textContent = "Late entries leave the bank unchanged.";
+  }
+  $("entFill").hidden = past;
   renderScoreLog();
   $("tasks").innerHTML = act.length
     ? act
         .map((a) => {
-          let m = a.schedule === "walking" ? stepTotal(a.id, date) : minutesFor(a.id, 1);
+          let m = a.schedule === "walking" ? stepTotal(a.id, date) : timeFor(a.id, date);
           return (
             '<div class="task"><div class="taskicon">' +
             esc(a.icon) +
@@ -100,13 +137,13 @@ function render() {
                   : a.step === 60
                     ? duration(m)
                     : fmt(m) + " min") +
-                " today" +
+                (past ? " recorded" : " today") +
                 (did(a, date) ? " · ✓" : "")
-              : "Not logged today") +
+              : "Not logged") +
             " · " +
             fmt(a.xp) +
             ' XP</div><div class="muted tiny">' +
-            esc(ruleStatus(a)) +
+            esc(past ? (did(a, date) ? "Completed" : "Past day") : ruleStatus(a)) +
             " · minimum " +
             esc(minLabel(a, date)) +
             '</div></div><button data-log="' +
@@ -120,7 +157,7 @@ function render() {
         })
         .join("")
     : '<div class="empty">Add an activity to begin.</div>';
-  $("timerCard").hidden = !state.timer;
+  $("timerCard").hidden = past || !state.timer;
   if (state.timer) {
     $("timerName").textContent =
       state.timer.activity === ENT
@@ -129,7 +166,7 @@ function render() {
     tick();
   }
   $("calendar").innerHTML = Array.from({ length: 28 }, (_, i) => {
-    const d = dayAdd(date, i - 27),
+    const d = dayAdd(gameDay(), i - 27),
       count = state.logs
         .filter((l) => l.date === d && l.activity !== ENT)
         .reduce((sum, l) => sum + l.minutes, 0);
@@ -140,7 +177,7 @@ function render() {
       '" data-pastdate="' +
       d +
       '" ' +
-      (d === date ? "disabled" : "") +
+      (d === date ? "aria-current=true" : "") +
       ' title="' +
       d +
       ": " +
@@ -153,7 +190,7 @@ function render() {
     );
   }).join("");
   const logs = state.logs
-    .slice()
+    .filter((log) => !past || log.date === date)
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date));
   $("history").innerHTML = logs.length
@@ -165,7 +202,11 @@ function render() {
             '<div class="history"><div class="grow"><div class="name">' +
             esc(l.activity === ENT ? "Entertainment" : a?.name || "Activity") +
             '</div><div class="muted">' +
+            '<button class="history-date" data-pastdate="' +
             esc(l.date) +
+            '">' +
+            esc(l.date) +
+            "</button>" +
             (l.note ? " · " + esc(l.note) : "") +
             '</div></div><div style="text-align:right"><div>' +
             (l.steps !== undefined ? fmt(l.steps) + " steps" : l.minutes + " min") +

@@ -64,6 +64,18 @@ function run(sources) {
   });
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });
   const t = (s) => vm.runInContext(s, ctx);
+  t(
+    'state=fresh("2026-12-20"); state.gameDay="2026-12-23";selectDate("2026-12-21");setTab("care")',
+  );
+  assert.equal(t('$("careDate").textContent'), "2026-12-21");
+  t('changeBrushCount(1);changeCareCount("face_wash",1);setCare("wear",0);setTab("today")');
+  assert.equal(t('brushCount("2026-12-21")'), 1);
+  assert.equal(t("brushCount(gameDay())"), 0);
+  assert.equal(t('careRecord("2026-12-21").wear'), 0);
+  assert.equal(t('careItemCount("2026-12-21",state.careItems.find(x=>x.id==="face_wash"))'), 1);
+  assert.equal(t("gameDay()"), "2026-12-23");
+  t('$("backToday").onclick()');
+  assert.equal(t("viewDate()"), "2026-12-23");
   t('state=fresh("2026-12-20");state.gameDay="2026-12-22";save()');
   const batchDate = "2026-12-21";
   const batchRows = t('pastDayFields("2026-12-21").rows');

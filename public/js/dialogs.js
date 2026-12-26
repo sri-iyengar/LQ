@@ -79,6 +79,8 @@ function closeDialog() {
 }
 
 function logDialog(id) {
+  const date = viewDate(),
+    past = date !== gameDay();
   const ent = id === ENT,
     a = ent
       ? { name: "Entertainment", icon: "🎮", step: 10, rate: 0, carry: 0 }
@@ -86,8 +88,11 @@ function logDialog(id) {
   if (!a) return;
   if (a.schedule === "walking") {
     openDialog(
-      '<h2>🚶 Extra walking</h2><form id="stepsForm"><label for="stepTotal">Highest completed thousand steps</label><select id="stepTotal">' +
+      "<h2>🚶 Walking · " +
+        date +
+        '</h2><form id="stepsForm"><label for="stepTotal">Highest completed thousand steps</label><select id="stepTotal">' +
         [0, ...walkingBands()]
+          .filter((n) => !past || n > stepTotal(id, date))
           .map(
             (n) =>
               '<option value="' +
@@ -98,15 +103,17 @@ function logDialog(id) {
           )
           .join("") +
         '</select><p class="muted">1 XP for ' +
-        fmt(walkingProgress(a, gameDay()).goal) +
-        ' steps today, +0.5 per extra 1K.</p><button class="primary" type="submit">Save step band</button></form>',
+        fmt(walkingProgress(a, date).goal) +
+        ' steps, +0.5 per extra 1K.</p><button class="primary" type="submit">Save step band</button></form>',
     );
-    $("stepTotal").value = String(
-      Math.min(100000, Math.floor(stepTotal(a.id, gameDay()) / 1000) * 1000),
-    );
+    if (!past)
+      $("stepTotal").value = String(
+        Math.min(100000, Math.floor(stepTotal(a.id, gameDay()) / 1000) * 1000),
+      );
     $("stepsForm").onsubmit = (e) => {
       e.preventDefault();
-      if (logSteps(a, Number($("stepTotal").value))) closeDialog();
+      const steps = Number($("stepTotal").value);
+      if (past ? addPastSteps(date, id, steps) : logSteps(a, steps)) closeDialog();
     };
     return;
   }
@@ -117,6 +124,8 @@ function logDialog(id) {
       esc(a.icon) +
       " " +
       esc(a.name) +
+      " · " +
+      date +
       '</h2><form id="logForm"><div class="field"><label for="minutes">' +
       (hours ? "Hours completed" : "Minutes completed") +
       '</label><input type="number" id="minutes" min="' +
@@ -142,16 +151,22 @@ function logDialog(id) {
       '</div><p id="xpHint" class="muted"></p><div class="field"><label for="note">Note (optional)</label><input id="note" maxlength="300" placeholder="' +
       (ent ? "Gaming, webtoons, TV…" : "What did you work on?") +
       '"></div><div class="form-actions"><button type="submit" class="primary">Log session</button><button type="button" id="startTimer" ' +
-      (state.timer ? "disabled" : "") +
+      (state.timer || past ? "disabled" : "") +
       ">Start timer</button></div></form>",
   );
   const mins = () => Math.round(Number($("minutes").value) * (hours ? 60 : 1));
   const hint = () => {
     const m = mins() || 0;
     $("xpHint").textContent = ent
-      ? "Uses your shared entertainment allowance."
+      ? past
+        ? "History only. Bank unchanged."
+        : "Uses your shared entertainment allowance."
       : "Earn " +
-        fmt(Math.floor((a.carry + Math.max(0, m)) / a.step) * a.rate * xpFactor()) +
+        fmt(
+          Math.floor((a.carry + Math.max(0, m)) / a.step) *
+            a.rate *
+            (past ? pastFactor(date) : xpFactor()),
+        ) +
         " XP · " +
         ((a.carry + Math.max(0, m)) % a.step) +
         " min carried forward";
@@ -160,7 +175,12 @@ function logDialog(id) {
   hint();
   $("logForm").onsubmit = (e) => {
     e.preventDefault();
-    if (logActivity(id, mins(), $("note").value)) closeDialog();
+    if (
+      past
+        ? addPastSession(date, id, mins(), $("note").value)
+        : logActivity(id, mins(), $("note").value)
+    )
+      closeDialog();
   };
   $("startTimer").onclick = () => {
     state.timer = { activity: id, started: Date.now() };

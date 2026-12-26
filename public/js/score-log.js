@@ -57,6 +57,7 @@ function renderScoreLog() {
           .join("");
         return `<details class="score-day" ${index === 0 ? "open" : ""}>
       <summary>${esc(date)}<span class="score-totals">${badges}</span></summary>
+      <button class="quiet" data-pastdate="${esc(date)}">Open this day</button>
       <ul>${rows}</ul></details>`;
       })
       .join("") || '<div class="empty">No scores recorded for this selection.</div>';

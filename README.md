@@ -1,6 +1,6 @@
 # Life Quest — local development project
 
-This is the desktop-first Life Quest RPG, with the same XP, rewards, care routines, charts, past-day logging, PNG snapshots and JSON backup format as the standalone HTML version. There is no framework, database, cloud service or npm dependency. Node.js 18 or newer is needed for the two development commands.
+This is the desktop-first Life Quest RPG. The local server adds automatic JSON backups to the game, including optional Google Drive mirroring. Node.js 18 or newer runs the server and builds the portable HTML without npm dependencies.
 
 ## Start on your desktop
 
@@ -29,6 +29,7 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 | --- | --- |
 | helpers.js, rules.js | Date and formatting helpers, activity defaults, stages and wear brackets |
 | state.js, validation.js, storage.js | Create, migrate, validate and save progress |
+| backups.js | Schedule JSON backups through the local server in `scripts/backups.mjs` |
 | game.js, activities.js | Levels, recovery, activity logging, targets and attributes |
 | care.js, day-cycle.js | Preview care points and settle each finished day |
 | past-dialog.js, past-logs.js | Collect late entries and credit the difference |
@@ -39,6 +40,8 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 Start with the script tags at the bottom of `public/index.html`. These are classic scripts sharing one game state. Keep their order when adding files. The standalone builder reads the same tags.
 
 ### Catch up on a missed day
+
+Click a calendar day or an activity history date, or use the date picker above Today and Care. The two tabs share the selected date. Each new entry saves immediately. Use **Back to today** to return without moving the game clock. Selecting a date before your first day lets you log care without creating an extra penalty period.
 
 Choose **Today → Past day** or select an earlier date on the calendar. Enter the day's totals in one form, then choose **Save day**. For example, if 20 study minutes are already recorded and you studied for 50 minutes in total, enter 50. The game adds a 30-minute session. You can increase previously saved totals. Closed penalties and the entertainment bank stay unchanged.
 
@@ -69,6 +72,16 @@ npm run build
 ```
 
 This bundles the HTML, CSS and JavaScript into **dist/Life_Quest.html**. It works as an offline file and can be copied anywhere, including to your phone. The generated file is included initially, but rebuild after changing source files. Do not edit the file in dist; your next build overwrites it. This is bundling, not lossy minification.
+
+## Back up and recover your game
+
+The working save is in the browser. With the local server running, loading an existing game or saving a change also schedules a dated JSON snapshot after a short pause. Snapshots are outside the repository in **Life Quest Backups** under your user home folder. They include your notes and care history in plain text, even in private browsing. Old snapshots are retained across resets. Keep the folders private and check disk space occasionally.
+
+1. Sign in to Google Drive for desktop. Create **Life Quest Backups** directly in **My Drive**. On Windows the server checks mounted drive letters for that folder. If there are multiple matches or you use a custom path, set `LIFE_QUEST_DRIVE` to the absolute My Drive path before starting the server.
+2. In **Settings → Your data**, choose **Back up now**. The status reports folder writes. Check for the dated JSON on drive.google.com to verify upload. With Drive offline the server still writes locally and the open app checks for reconnection each minute.
+3. On a replacement computer download the most recent known good JSON from Drive, open Life Quest and choose **Settings → Import backup**. Confirm your level and activity history. Import replaces the active save. A backup is a snapshot, so separate browser profiles do not merge changes.
+
+The portable HTML uses manual export and import. Only JSON backups can restore progress.
 
 ## Move your existing progress to localhost
 

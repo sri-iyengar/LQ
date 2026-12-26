@@ -20,6 +20,7 @@ function brushed(date) {
   return brushCount(date) >= brushTarget(date);
 }
 function changeBrushCount(delta) {
+  if (selectedDate) return addPastCare(viewDate(), "brush", brushCount(viewDate()) + delta);
   const date = gameDay(),
     record = state.care[date] || (state.care[date] = {});
   record.brushCount = Math.max(0, Math.min(3, brushCount(date) + delta));
@@ -76,7 +77,7 @@ function careCount(date, key) {
 }
 
 function carePoints(date) {
-  if (date < state.careStart) return [];
+  if (date < state.careStart && !state.care[date]) return [];
   const record = careRecord(date),
     items = [];
   const add = (p, label) => {

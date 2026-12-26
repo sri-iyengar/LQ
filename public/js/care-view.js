@@ -1,7 +1,8 @@
 "use strict";
 // Render and edit current-day care entries.
 function renderCare() {
-  const d = gameDay(),
+  const d = viewDate(),
+    past = d !== gameDay(),
     c = careRecord(d),
     stage = skinStage(d),
     points = carePoints(d),
@@ -19,11 +20,13 @@ function renderCare() {
     " CHA";
 
   const xpLine = (k) =>
-    fmt(preview[k].xp) +
-    " XP earned · " +
-    (preview[k].added ? "+" + preview[k].added + " XP pending · " : "") +
-    (preview[k].carry / 100).toFixed(2) +
-    "/0.50 CHA toward next XP";
+    past
+      ? "Recorded on " + d
+      : fmt(preview[k].xp) +
+        " XP earned · " +
+        (preview[k].added ? "+" + preview[k].added + " XP pending · " : "") +
+        (preview[k].carry / 100).toFixed(2) +
+        "/0.50 CHA toward next XP";
   const settledWearXP = state.adjustments.reduce(
     (sum, entry) => (entry.label === WEAR_XP_LABEL ? sum + entry.xp : sum),
     0,
@@ -49,6 +52,19 @@ function renderCare() {
     signedXP(pendingXP) +
     " pending at day close. Each action adds its full CHA value. Each section earns 1 base XP per 0.50 eligible CHA.";
   const walking = active().find((a) => a.schedule === "walking");
+  if (past) {
+    const changes = state.attrChanges.filter((x) => x.date === d && x.attr === "CHA");
+    const cha = Math.round(changes.reduce((sum, x) => sum + x.points, 0) * 100) / 100;
+    const dayXP = state.adjustments
+      .filter((x) => x.date === d && (x.label === WEAR_XP_LABEL || x.label.endsWith("care XP")))
+      .reduce((sum, x) => sum + x.xp, 0);
+    $("careScore").textContent = fmt(cha);
+    $("careHint").textContent = "Recorded CHA change · " + d;
+    $("careQuest").textContent = logged + " logged · " + d;
+    $("careQuestScore").textContent = signedXP(dayXP) + " · " + fmt(cha) + " CHA";
+    $("careXPValue").textContent = signedXP(dayXP);
+    $("careXPNote").textContent = "Recorded for this date. New entries apply immediately.";
+  }
   $("walkingCare").hidden = !walking;
   $("walkingCare").innerHTML = walking
     ? '<label class="carecheck"><input type="checkbox" id="walkGoal" ' +
@@ -171,8 +187,21 @@ function renderCare() {
           "</button>",
       )
       .join("") + '<button data-mirror="-1" class="quiet">Clear</button>';
+  if (past) {
+    document
+      .querySelectorAll(
+        "#care input:checked,#care [data-careminus],#care [data-brushminus],#care [data-addcare],#care [data-wear='-1'],#care [data-mirror='-1']",
+      )
+      .forEach((control) => (control.disabled = true));
+    for (const key of ["wear", "mirror"])
+      if (c[key] >= 0)
+        document
+          .querySelectorAll("#care [data-" + key + "]")
+          .forEach((control) => (control.disabled = true));
+  }
   $("careHistory").innerHTML =
     state.attrChanges
+      .filter((x) => !past || x.date === d)
       .slice(-12)
       .reverse()
       .map(
@@ -197,10 +226,14 @@ function renderCare() {
 function changeCareCount(id, delta) {
   const item = state.careItems.find((x) => x.id === id && !x.archived);
   if (!item || !twiceCare(item.group)) return;
-  const d = gameDay(),
+  const d = viewDate(),
     current = careItemCount(d, item),
     next = Math.max(0, Math.min(2, current + delta));
   if (next === current) return;
+  if (selectedDate) {
+    if (!addPastCare(d, id, next)) notify("Check the saved session limit for this day.");
+    return;
+  }
   const pairs = [
     ["skin_cream_partial", "skin_cream_full"],
     ["skin_scrub_partial", "skin_scrub_full"],
@@ -220,6 +253,11 @@ function changeCareCount(id, delta) {
   render();
 }
 function setCare(k, v) {
+  if (selectedDate) {
+    const key = k.startsWith("careitem_") ? k.slice("careitem_".length) : k;
+    if (!addPastCare(viewDate(), key, typeof v === "boolean" ? Number(v) : v)) render();
+    return;
+  }
   const c = state.care[gameDay()] || (state.care[gameDay()] = {});
   c[k] = v;
   if (v === true) {
