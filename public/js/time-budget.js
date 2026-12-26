@@ -16,30 +16,42 @@ function durationMinutes(key) {
   const value = Number($(key).value);
   return $(key + "Unit").value === "hr" ? Math.round(value * 60) : value;
 }
-function bindDuration(key, initial, { saved, hours = false, onChange = () => {} } = {}) {
+function bindDuration(
+  key,
+  initial,
+  { saved, hours = false, onChange = () => {}, onUnit = () => {} } = {},
+) {
   const input = $(key),
     unit = $(key + "Unit");
   const min = saved ?? 1,
     max = (saved ?? 0) + 1440;
   input.required = min > 0;
   let inHours = hours;
+  let priorMinutes = "";
   function show(minutes, asHours) {
     inHours = asHours;
     unit.value = asHours ? "hr" : "min";
-    const display = (n) => (asHours ? Number((n / 60).toFixed(4)) : n);
-    input.min = display(min);
-    input.max = display(max);
+    input.min = asHours ? min / 60 : min;
+    input.max = asHours ? max / 60 : max;
     input.step = asHours ? "any" : "1";
-    input.value = minutes === "" ? "" : display(minutes);
+    // Only prefill hours that convert exactly in at most two decimal places.
+    // Switching back without typing restores the original minute count.
+    priorMinutes = asHours && minutes % 3 !== 0 ? minutes : "";
+    input.placeholder = asHours ? "Enter hours" : "0";
+    input.value = minutes === "" || priorMinutes !== "" ? "" : asHours ? minutes / 60 : minutes;
+    onUnit(asHours);
     onChange();
   }
   unit.onchange = () => {
-    const minutes = input.value === "" ? "" : Math.round(Number(input.value) * (inHours ? 60 : 1));
+    const minutes =
+      input.value === "" ? priorMinutes : Math.round(Number(input.value) * (inHours ? 60 : 1));
     show(minutes, unit.value === "hr");
   };
-  input.oninput = onChange;
+  input.oninput = () => {
+    priorMinutes = "";
+    onChange();
+  };
   show(initial, hours);
-  return show;
 }
 
 // Timer sessions have absolute start times, even if the game day spans midnight.

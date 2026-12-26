@@ -65,8 +65,13 @@ function run(sources) {
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });
   const t = (s) => vm.runInContext(s, ctx);
   t('state=fresh("2026-12-20");logDialog(ENT)');
-  assert(t('$("dialogBody").innerHTML.includes(">4 hr</button>")'));
-  t('$("timeChoices").onclick({target:{dataset:{duration:"240"}}})');
+  assert(t('$("timeChoices").innerHTML.includes(">60 min</button>")'));
+  assert(!t('$("timeChoices").innerHTML.includes(" hr")'));
+  t('$("minutesUnit").value="hr";$("minutesUnit").onchange()');
+  assert.equal(t('$("minutes").value'), "");
+  assert(t('$("timeChoices").innerHTML.includes(">4 hr</button>")'));
+  assert(!t('$("timeChoices").innerHTML.includes(" min")'));
+  t('$("timeChoices").onclick({target:{dataset:{duration:"4"}}})');
   assert.equal(t('Number($("minutes").value)'), 4);
   assert.equal(t('$("minutesUnit").value'), "hr");
   t('$("logForm").onsubmit({preventDefault(){}})');
@@ -80,7 +85,11 @@ function run(sources) {
   t(
     'logDialog(LIFE);$("minutes").value="17";$("minutesUnit").value="hr";$("minutesUnit").onchange()',
   );
+  assert.equal(t('$("minutes").value'), "");
+  t('$("minutesUnit").value="min";$("minutesUnit").onchange()');
   assert.equal(t('durationMinutes("minutes")'), 17);
+  assert(!t('$("timeChoices").innerHTML.includes(" hr")'));
+  t('$("minutesUnit").value="hr";$("minutesUnit").onchange()');
   t('$("minutes").value="2.25";$("minutesUnit").value="min";$("minutesUnit").onchange()');
   assert.equal(t('Number($("minutes").value)'), 135);
   t(

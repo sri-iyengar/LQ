@@ -120,8 +120,7 @@ function logDialog(id) {
     };
     return;
   }
-  const hours = a.step === 60,
-    choices = hours ? [30, 60, 120, 240, 360, 480] : [5, 10, 15, 20, 30, 45, 60, 120, 240];
+  const hours = a.step === 60;
   openDialog(
     "<h2>" +
       esc(a.icon) +
@@ -132,16 +131,6 @@ function logDialog(id) {
       '</h2><form id="logForm"><div class="field">' +
       durationField("minutes", "Duration") +
       '</div><div class="grid3" id="timeChoices">' +
-      choices
-        .map(
-          (m) =>
-            '<button type="button" data-duration="' +
-            m +
-            '">' +
-            (m >= 60 ? m / 60 + " hr" : m + " min") +
-            "</button>",
-        )
-        .join("") +
       '</div><p id="xpHint" class="muted"></p><div class="field"><label for="note">Note (optional)</label><input id="note" maxlength="300" placeholder="' +
       (id === LIFE ? "Optional" : ent ? "Gaming, webtoons, TV…" : "What did you work on?") +
       '"></div><div class="form-actions"><button type="submit" class="primary">Log session</button><button type="button" id="startTimer" ' +
@@ -167,13 +156,21 @@ function logDialog(id) {
             " XP · " +
             ((a.carry + Math.max(0, m)) % a.step) +
             " min carried forward";
-    $("xpHint").textContent =
-      ($("minutesUnit").value === "hr" && m > 0 ? fmt(m) + " min · " : "") + detail;
+    $("xpHint").textContent = detail;
   };
-  const showDuration = bindDuration("minutes", hours ? 60 : 10, { hours, onChange: hint });
+  function renderChoices(asHours) {
+    const values = asHours ? [0.5, 1, 2, 4, 6, 8] : [5, 10, 15, 20, 30, 60];
+    const unit = asHours ? "hr" : "min";
+    $("timeChoices").innerHTML = values
+      .map((value) => `<button type="button" data-duration="${value}">${value} ${unit}</button>`)
+      .join("");
+  }
+  bindDuration("minutes", hours ? 60 : 10, { hours, onChange: hint, onUnit: renderChoices });
   $("timeChoices").onclick = (event) => {
-    const minutes = Number(event.target.dataset.duration);
-    if (minutes) showDuration(minutes, minutes >= 60);
+    const value = event.target.dataset.duration;
+    if (!value) return;
+    $("minutes").value = value;
+    $("minutes").oninput();
   };
   $("logForm").onsubmit = (e) => {
     e.preventDefault();
