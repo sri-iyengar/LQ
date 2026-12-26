@@ -90,6 +90,8 @@ function run(sources) {
     assert.equal(t("wearXP(carePoints(gameDay()))"), xp);
     t('advanceDay("2026-12-28")');
     assert.equal(t("state.extraXP"), xp);
+    assert.equal(t('scoreDays("2026-12-27")[0].totals.get("XP")'), xp - 1);
+    assert.equal(t('$("lostXp").textContent'), String(1 + Math.max(0, -xp)));
     assert.equal(t("state.careXP.essentials.carry"), 45);
     assert(t("validate(JSON.parse(localStorage.getItem(KEY)))"));
 
@@ -122,6 +124,21 @@ function run(sources) {
   assert(t('gameDay()==="2026-12-28"&&validate(state)'));
   assert(t('snapshotText().includes("LIFE QUEST")'));
   assert(t("validate(JSON.parse(localStorage.getItem(KEY)))"));
+  // Every recorded change appears once. A corrected step total replaces the old one.
+  assert.equal(
+    t('scoreDays().reduce((sum, day) => sum + (day.totals.get("XP") || 0), 0)'),
+    t("xpTotal()"),
+  );
+  assert.equal(
+    t('scoreDays("2026-12-26","xp")[0].entries.filter(e=>e.reason.includes("steps")).length'),
+    1,
+  );
+  assert(t('scoreDays("", "attr").every(day=>!day.totals.has("XP"))'));
+  assert.equal(t('scoreDays("2020-01-01").length'), 0);
+  t('$("scoreDate").value="2026-12-26"; $("scoreDate").onchange()');
+  assert(t('$("scoreLog").innerHTML.includes("8,000 steps")'));
+  t('$("resetScores").onclick()');
+  assert.equal(t('$("scoreDate").value'), "");
   return t("snapshotText()");
 }
 const sourceSnapshot = run(

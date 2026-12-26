@@ -80,25 +80,7 @@ function render() {
     " banked" +
     (e.overflow ? " · " + duration(e.overflow) + " overflow discarded" : "") +
     (e.excess ? " · " + duration(e.excess) + " over allowance" : "");
-  $("adjustments").innerHTML = state.adjustments.length
-    ? state.adjustments
-        .slice(-8)
-        .reverse()
-        .map(
-          (x) =>
-            '<div class="history"><div><div class="name">' +
-            esc(x.label) +
-            '</div><div class="muted">' +
-            esc(x.date) +
-            '</div></div><span class="' +
-            (x.xp < 0 ? "status decay" : "status") +
-            '">' +
-            (x.xp > 0 ? "+" : "") +
-            fmt(x.xp) +
-            " XP</span></div>",
-        )
-        .join("")
-    : '<div class="empty">No XP adjustments yet.</div>';
+  renderScoreLog();
   $("tasks").innerHTML = act.length
     ? act
         .map((a) => {
@@ -327,12 +309,18 @@ function renderSkills() {
     " · Walking steps shown separately below";
   $("currentXp").textContent = fmt(xpTotal());
   $("lifetimeXp").textContent = fmt(state.activities.reduce((s, a) => s + a.lifetimeXp, 0));
-  $("lostXp").textContent = fmt(
-    state.activities.reduce((s, a) => s + a.lost, 0) +
-      state.adjustments
-        .filter((x) => x.label === "Entertainment exceeded allowance")
-        .reduce((s, x) => s - x.xp, 0),
-  );
+  // Older saves can have activity losses from before adjustment history began.
+  const skillLoss = state.activities.reduce((sum, activity) => sum + activity.lost, 0);
+  const otherLoss = state.adjustments
+    .filter(({ label }) =>
+      [
+        WEAR_XP_LABEL,
+        "Entertainment exceeded allowance",
+        "Collapse · checkpoint rollback",
+      ].includes(label),
+    )
+    .reduce((sum, entry) => sum + Math.max(0, -entry.xp), 0);
+  $("lostXp").textContent = fmt(skillLoss + otherLoss);
   $("skillList").innerHTML = entries
     .map(({ a, v }) => {
       const status = ruleStatus(a);

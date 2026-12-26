@@ -1,0 +1,63 @@
+"use strict";
+
+// Read the existing records instead of maintaining another copy of the scores.
+// An activity's current XP already includes its penalties. Start with sessions
+// here so each deduction appears only once, from the adjustments list.
+function scoreDays(dateFilter = "", type = "") {
+  const days = new Map();
+  function record(date, unit, amount, reason) {
+    if (!amount || (dateFilter && date !== dateFilter)) return;
+    if (!days.has(date)) days.set(date, { date, totals: new Map(), entries: [] });
+    const { totals, entries } = days.get(date);
+    totals.set(unit, Math.round(((totals.get(unit) || 0) + amount) * 100) / 100);
+    entries.push({ unit, amount, reason });
+  }
+
+  if (type !== "attr") {
+    const names = new Map(state.activities.map((activity) => [activity.id, activity.name]));
+    for (const session of state.logs) {
+      if (!session.xp) continue;
+      const activity = names.get(session.activity) || "Activity";
+      const effort =
+        session.steps === undefined ? duration(session.minutes) : fmt(session.steps) + " steps";
+      record(session.date, "XP", session.xp, activity + " · " + effort);
+    }
+    for (const { date, label, xp } of state.adjustments) {
+      const wear = label === WEAR_XP_LABEL && WEAR_RULES[careRecord(date).wear];
+      record(date, "XP", xp, wear ? "Invisalign · " + wear.label : label);
+    }
+  }
+  if (type !== "xp") {
+    for (const { date, attr, points, label } of state.attrChanges)
+      record(date, attr, points, label);
+  }
+  return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function scoreBadge(unit, amount) {
+  const sign = amount > 0 ? "+" : "";
+  const tone = amount < 0 ? "loss" : amount > 0 ? "gain" : "";
+  return `<span class="score-value ${tone}">${sign}${fmt(amount)} ${esc(unit)}</span>`;
+}
+
+let scoreDayLimit = 5;
+function renderScoreLog() {
+  const days = scoreDays($("scoreDate").value, $("scoreType").value);
+  $("moreScores").hidden = days.length <= scoreDayLimit;
+  $("scoreLog").innerHTML =
+    days
+      .slice(0, scoreDayLimit)
+      .map(({ date, totals, entries }, index) => {
+        const badges = [...totals].map(([unit, amount]) => scoreBadge(unit, amount)).join("");
+        const rows = entries
+          .map(
+            ({ reason, unit, amount }) =>
+              `<li><span>${esc(reason)}</span>${scoreBadge(unit, amount)}</li>`,
+          )
+          .join("");
+        return `<details class="score-day" ${index === 0 ? "open" : ""}>
+      <summary>${esc(date)}<span class="score-totals">${badges}</span></summary>
+      <ul>${rows}</ul></details>`;
+      })
+      .join("") || '<div class="empty">No scores recorded for this selection.</div>';
+}

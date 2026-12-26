@@ -38,6 +38,10 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 
 Start with the script tags at the bottom of `public/index.html`. These are classic scripts sharing one game state. Keep their order when adding files. The standalone builder reads the same tags.
 
+### Score log
+
+Open **Today → Score log** to review daily XP and attribute changes. Expand a day for the individual entries. Use the date picker for an older day. The log reads saved sessions, XP adjustments and attribute changes without rescoring history. See [the scoring reference](SCORING.md) for the calculations.
+
 ### Invisalign scoring
 
 Edit [public/js/rules.js](public/js/rules.js) to change the calculation. `WEAR_XP_STEP` sets the size of one deduction in multiples of 0.25 XP. Both lower brackets deduct one step each. The 15 to under 20 bracket earns one step and 20+ earns two. Keep `WEAR_RULES` in order because saves store the selected index.

@@ -34,6 +34,19 @@ $("copySnapshot").onclick = copySnapshot;
 $("closeDialog").onclick = closeDialog;
 $("addQuick").onclick = $("addActivity").onclick = () => activityDialog();
 $("addReward").onclick = () => rewardDialog();
+$("scoreDate").onchange = $("scoreType").onchange = () => {
+  scoreDayLimit = 5;
+  renderScoreLog();
+};
+$("resetScores").onclick = () => {
+  $("scoreDate").value = $("scoreType").value = "";
+  scoreDayLimit = 5;
+  renderScoreLog();
+};
+$("moreScores").onclick = () => {
+  scoreDayLimit += 10;
+  renderScoreLog();
+};
 $("moreHistory").onclick = () => {
   historyLimit += 20;
   render();

@@ -126,8 +126,23 @@
                 A compact record of your current progress, ready to send or keep.
               </p>
             </div>
-            <h2 class="section-title">XP adjustments</h2>
-            <div class="card" id="adjustments"></div>
+            <h2 class="section-title">Score log</h2>
+            <div class="card">
+              <div class="score-filters">
+                <label>Game date<input type="date" id="scoreDate" /></label>
+                <label
+                  >Show<select id="scoreType">
+                    <option value="">All scores</option>
+                    <option value="xp">XP only</option>
+                    <option value="attr">Attributes only</option>
+                  </select></label
+                >
+                <button class="quiet" id="resetScores">Reset filters</button>
+              </div>
+              <p class="muted">Recorded scores only. Care and daily penalties post at day close.</p>
+              <div id="scoreLog"></div>
+              <button id="moreScores" class="quiet" hidden>Show older days</button>
+            </div>
             <h2 class="section-title">Activity history</h2>
             <div class="card">
               <div class="row between">
@@ -357,6 +372,7 @@
     <script src="js/past-logs.js"></script>
     <script src="js/past-dialog.js"></script>
     <script src="js/snapshot.js"></script>
+    <script src="js/score-log.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/care-view.js"></script>
     <script src="js/dialogs.js"></script>
