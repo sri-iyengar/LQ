@@ -6,8 +6,7 @@ function renderCare() {
     c = careRecord(d),
     stage = skinStage(d),
     points = carePoints(d),
-    pending = careCHA(points),
-    preview = careXPPreview(d, points);
+    pending = careCHA(points);
   $("careScore").textContent = fmt(attributeProjection(d).CHA);
   $("careDate").textContent = d;
   $("careHint").textContent =
@@ -19,24 +18,22 @@ function renderCare() {
     fmt(pending) +
     " CHA";
 
-  const xpLine = (k) =>
-    past
-      ? "Recorded on " + d
-      : fmt(preview[k].xp) +
-        " XP earned · " +
-        (preview[k].added ? "+" + preview[k].added + " XP pending · " : "") +
-        (preview[k].carry / 100).toFixed(2) +
-        "/0.50 CHA toward next XP";
-  const settledWearXP = state.adjustments.reduce(
-    (sum, entry) => (entry.label === WEAR_XP_LABEL ? sum + entry.xp : sum),
-    0,
-  );
-  const earned = Object.values(preview).reduce((sum, group) => sum + group.xp, settledWearXP);
-  const pendingXP = Object.values(preview).reduce(
-    (sum, group) => sum + group.added,
-    wearXP(points),
-  );
-  $("careXPValue").textContent = fmt(earned) + " XP";
+  const factor = past ? pastFactor(d) : xpFactor(d);
+  const reward = (cha) => "+" + cha.toFixed(2) + " CHA · " + signedXP(careActionXP(cha, factor));
+  const xpLine = (group) =>
+    past ? "Recorded on " + d : fmt(state.careXP[group].xp) + " XP earned";
+  let wearTotal = 0,
+    actionsToday = 0,
+    converted = 0;
+  for (const entry of state.adjustments) {
+    if (entry.label === WEAR_XP_LABEL) wearTotal += entry.xp;
+    if (entry.date !== d) continue;
+    if (entry.careAction) actionsToday += entry.xp;
+    if (entry.label.endsWith("· carried care XP")) converted += entry.xp;
+  }
+  const earned = Object.values(state.careXP).reduce((sum, group) => sum + group.xp, wearTotal);
+  const wear = wearXP(points);
+  $("careXPValue").textContent = fmt(roundXP(earned)) + " XP";
   const logged =
     Number(!!c.bath) +
     brushCount(d) +
@@ -46,11 +43,20 @@ function renderCare() {
   $("careQuest").textContent = logged
     ? logged + (logged === 1 ? " entry today" : " entries today")
     : "Not logged today";
+  const wearNote = wear ? " · Invisalign " + signedXP(wear) + " at day close" : "";
   $("careQuestScore").textContent =
-    signedXP(pendingXP) + " · " + (pending > 0 ? "+" : "") + fmt(pending) + " CHA pending";
+    signedXP(roundXP(actionsToday)) +
+    " earned · " +
+    (pending > 0 ? "+" : "") +
+    fmt(pending) +
+    " CHA pending" +
+    wearNote;
   $("careXPNote").textContent =
-    signedXP(pendingXP) +
-    " pending at day close. Each action adds its full CHA value. Each section earns 1 base XP per 0.50 eligible CHA.";
+    "Actions today " +
+    signedXP(roundXP(actionsToday)) +
+    (converted ? " · Prior progress " + signedXP(roundXP(converted)) : "") +
+    wearNote +
+    (factor < 1 ? " · Recovery rate" : "");
   const walking = active().find((a) => a.schedule === "walking");
   if (past) {
     const changes = state.attrChanges.filter((x) => x.date === d && x.attr === "CHA");
@@ -85,7 +91,7 @@ function renderCare() {
     "</div>" +
     (detail ? '<div class="muted">' + esc(detail) + "</div>" : "") +
     "</div>" +
-    (points === null ? "" : '<span class="carepoints">+' + points.toFixed(2) + " CHA</span>") +
+    (points === null ? "" : '<span class="carepoints">' + reward(points) + "</span>") +
     "</label>";
 
   const groupChecks = (group) => {
@@ -98,9 +104,9 @@ function renderCare() {
         return (
           '<div class="dualcare"><div><div class="name">' +
           esc(item.name) +
-          '</div><span class="carepoints">+' +
-          item.points.toFixed(2) +
-          ' CHA per session</span></div><button class="quiet" data-careminus="' +
+          '</div><span class="carepoints">' +
+          reward(item.points) +
+          ' per session</span></div><button class="quiet" data-careminus="' +
           esc(item.id) +
           '" aria-label="Remove one ' +
           esc(item.name) +
@@ -148,7 +154,9 @@ function renderCare() {
     grouped("face", "Face care", 5, 2) +
     '<div class="caregroup"><div class="dualcare"><div><div class="name">Brush teeth</div><div class="muted">Target: ' +
     brushTarget(d) +
-    ' per day</div><span class="carepoints">+0.05 CHA per session</span></div><button class="quiet" data-brushminus="1" aria-label="Remove one brushing" ' +
+    ' per day</div><span class="carepoints">' +
+    reward(0.05) +
+    ' per session</span></div><button class="quiet" data-brushminus="1" aria-label="Remove one brushing" ' +
     (brushCount(d) === 0 ? "disabled" : "") +
     '>−</button><span class="counter">' +
     brushCount(d) +
@@ -249,8 +257,7 @@ function changeCareCount(id, delta) {
   const c = state.care[d] || (state.care[d] = {});
   c[careKey(id)] = next >= 1;
   c[careSecondKey(id)] = next >= 2;
-  save();
-  render();
+  saveCareChange();
 }
 function setCare(k, v) {
   if (selectedDate) {
@@ -272,6 +279,5 @@ function setCare(k, v) {
       }
     }
   }
-  save();
-  render();
+  saveCareChange();
 }

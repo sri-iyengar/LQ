@@ -83,16 +83,19 @@ function savePastDay(date, entries) {
 }
 function addPastSession(d, id, minutes, note = "", finish = finishPast) {
   if (!validPast(d) || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return false;
-  if (id === ENT) {
+  if (!isProductive(id)) {
     state.logs.push({
       id: uid(),
-      activity: ENT,
+      activity: id,
       date: d,
       minutes,
       xp: 0,
       note: note.slice(0, 300),
     });
-    return finish(d, "Past entertainment recorded; bank unchanged");
+    return finish(
+      d,
+      id === LIFE ? "Life time saved" : "Past entertainment recorded; bank unchanged",
+    );
   }
   const a = active().find((x) => x.id === id);
   if (!a || a.schedule === "walking") return false;
@@ -237,11 +240,12 @@ function addPastCare(d, key, value, finish = finishPast) {
   for (const k of Object.keys(totals)) {
     // The original day was already settled. Credit only newly logged points.
     const delta = Math.max(0, totals[k] - oldTotals[k]);
-    const { carry, added } = previewCareCredit(k, delta, pastFactor(d));
-    state.careXP[k].carry = carry;
-    state.careXP[k].xp += added;
-    if (added) adjust(d, careXPNames[k] + " · late care XP", added);
-    xp += added;
+    const added = careActionXP(delta / 100, pastFactor(d));
+    const action =
+      state.careItems.find((item) => item.id === key)?.name ??
+      (key === "brush" ? "Brushing" : "Bathing");
+    recordCareXP(d, k, action + " · late care XP", added);
+    xp = roundXP(xp + added);
   }
   return finish(d, "Past care recorded · " + signedXP(xp));
 }

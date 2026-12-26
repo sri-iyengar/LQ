@@ -1,5 +1,10 @@
 "use strict";
 // Validate browser saves and imported backups before using them.
+function validCharacterXP(value) {
+  return (
+    Number.isFinite(value) && Math.abs(value) <= 1e12 && Math.round(value * 100) / 100 === value
+  );
+}
 function validateV2(s) {
   const int = (n, min = 0, max = 1e12) => Number.isInteger(n) && n >= min && n <= max,
     num = (n, min = -1e12, max = 1e12) =>
@@ -46,10 +51,12 @@ function validateV2(s) {
       (l) =>
         l &&
         str(l.id) &&
-        (ids.has(l.activity) || (s.version === 2 && l.activity === ENT)) &&
+        (ids.has(l.activity) || (s.version === 2 && !isProductive(l.activity))) &&
         dt(l.date) &&
         int(l.minutes, 1, 1440) &&
         num(l.xp, 0) &&
+        (l.activity !== LIFE || l.xp === 0) &&
+        (l.started === undefined || (Number.isSafeInteger(l.started) && l.started >= 0)) &&
         typeof l.note === "string" &&
         l.note.length <= 300,
     )
@@ -84,9 +91,16 @@ function validateV2(s) {
       ![240, 360].includes(s.allowance) ||
       !int(s.bank, 0, 600) ||
       !int(s.overflow, 0, 119) ||
-      !num(s.extraXP) ||
+      !validCharacterXP(s.extraXP) ||
       !Array.isArray(s.adjustments) ||
-      !s.adjustments.every((e) => e && dt(e.date) && str(e.label, 150) && num(e.xp))
+      !s.adjustments.every(
+        (e) =>
+          e &&
+          dt(e.date) &&
+          str(e.label, 150) &&
+          validCharacterXP(e.xp) &&
+          (e.careAction === undefined || (Object.hasOwn(careXPNames, e.careAction) && e.xp > 0)),
+      )
     )
       return false;
     if (
@@ -108,7 +122,7 @@ function validateV2(s) {
   return (
     s.timer === null ||
     (s.timer &&
-      (ids.has(s.timer.activity) || (s.version === 2 && s.timer.activity === ENT)) &&
+      (ids.has(s.timer.activity) || (s.version === 2 && !isProductive(s.timer.activity))) &&
       Number.isFinite(s.timer.started) &&
       s.timer.started > 0)
   );
@@ -226,10 +240,9 @@ function validate(s) {
       !Object.keys(careXPNames).every(
         (k) =>
           s.careXP[k] &&
-          Number.isFinite(s.careXP[k].xp) &&
+          validCharacterXP(s.careXP[k].xp) &&
           s.careXP[k].xp >= 0 &&
-          Number.isInteger(s.careXP[k].xp * 4) &&
-          int(s.careXP[k].carry, 0, CARE_XP_COST - 1),
+          int(s.careXP[k].carry, 0, LEGACY_CARE_XP_COST - 1),
       ))
   )
     return false;

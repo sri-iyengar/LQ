@@ -33,6 +33,8 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 | game.js, activities.js | Levels, recovery, activity logging, targets and attributes |
 | care.js, day-cycle.js | Preview care points and settle each finished day |
 | past-dialog.js, past-logs.js | Collect late entries and credit the difference |
+| time-budget.js | Merge timer intervals and edit sessions |
+| penalties.js | Pair XP and attribute deductions in the penalty history |
 | ui.js, care-view.js, dialogs.js | Render screens and edit entries |
 | snapshot.js | Generate a progress image and text summary |
 | events.js | Wire up buttons, backups and startup |
@@ -40,6 +42,10 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 Start with the script tags at the bottom of `public/index.html`. These are classic scripts sharing one game state. Keep their order when adding files. The standalone builder reads the same tags.
 
 ### Catch up on a missed day
+
+After a trip, finish logging the open date first. Choose **Start my day** and open the next date to catch up one day at a time. **Jump** closes all skipped dates immediately. Filling an already closed date does not undo a Collapse.
+
+The bar above Today starts with 16 hours each game day. It shrinks as you log time. Use **+ Life** for errands, meals or any other everyday time. Enter minutes or start a timer. A note is optional. Use **Edit** in Activity history to change or delete a session. Closed productive sessions keep their settled XP and can only be supplemented.
 
 Click a calendar day or an activity history date, or use the date picker above Today and Care. The two tabs share the selected date. Each new entry saves immediately. Use **Back to today** to return without moving the game clock. Selecting a date before your first day lets you log care without creating an extra penalty period.
 
@@ -54,6 +60,10 @@ The countdown stops at the finish date. You can still open your history, export 
 ### Score log
 
 Open **Today → Score log** to review daily XP and attribute changes. Expand a day for the individual entries. Use the date picker for an older day. The log reads saved sessions, XP adjustments and attribute changes without rescoring history. See [the scoring reference](SCORING.md) for the calculations.
+
+### Care rewards
+
+Change `CARE_XP_PER_CHA` in [rules.js](public/js/rules.js) to set the base rate. Each eligible care checkbox or counter updates character XP immediately. The [scoring reference](SCORING.md) explains recovery, corrections and how old balances convert. Self-perception affects CHA only.
 
 ### Invisalign scoring
 

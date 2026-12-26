@@ -64,6 +64,66 @@ function run(sources) {
   });
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });
   const t = (s) => vm.runInContext(s, ctx);
+  t('state=fresh("2026-12-20");render()');
+  assert.equal(t("timeBudget(gameDay()).remaining"), 960);
+  t("state.timer={activity:LIFE,started:Date.now()-60001}");
+  assert(t("validate(state)"));
+  t('$("finishTimer").onclick()');
+  assert.equal(t("timeFor(LIFE,gameDay())"), 1);
+  assert(t("editTime(state.logs[0].id,0)"));
+  assert(t('logActivity(LIFE,60,"",60000)'));
+  assert(t('logActivity(ENT,60,"",31*60000)'));
+  assert.equal(t("timeBudget(gameDay()).used"), 90);
+  assert.equal(t("timeFor(ENT,gameDay())"), 60);
+  assert.equal(t("minutesFor()"), 0);
+  assert.equal(t("xpTotal()"), 0);
+  assert(t("editTime(state.logs[0].id,15)"));
+  assert.equal(t("timeBudget(gameDay()).used"), 75);
+  t('const studyId=active().find(a=>a.schedule==="study").id;logActivity(studyId,30)');
+  assert.equal(t("timeBudget(gameDay()).used"), 105);
+  assert(t("editTime(state.logs.at(-1).id,15)"));
+  assert.equal(t("xpTotal()"), 0.5);
+  assert.equal(t("timeBudget(gameDay()).used"), 90);
+  assert(t("editTime(state.logs.at(-1).id,0)"));
+  assert.equal(t("xpTotal()"), 0);
+  t(
+    'logActivity(LIFE,900);setCare("bath",true);logSteps(active().find(a=>a.schedule==="walking"),4000)',
+  );
+  assert.equal(t("timeBudget(gameDay()).excess"), 15);
+  assert(t('snapshotText().includes("15m over budget")'));
+  assert(t('addPastSession("2026-12-19",LIFE,80)'));
+  assert.equal(t('timeBudget("2026-12-19").used'), 80);
+  assert.equal(t("timeBudget(gameDay()).used"), 975);
+  assert(t('snapshotText().includes("0h unaccounted")'));
+  t('selectDate("2026-12-19")');
+  assert(t('$("budgetRemaining").textContent.includes("14h 40m")'));
+  assert(t("editTime(state.logs.at(-1).id,30)"));
+  assert.equal(t("timeBudget(viewDate()).used"), 30);
+  t("selectDate(gameDay())");
+  assert(t("validate(migrate(JSON.parse(localStorage.getItem(KEY))))"));
+  t('state=fresh(dayAdd(day(),-3));render();$("newDay").onclick()');
+  assert.equal(t("state.adjustments.length"), 0);
+  assert(t('logActivity(active().find(a=>a.schedule==="study").id,30)'));
+  t('$("advanceOne").onclick()');
+  assert.equal(t("gameDay()"), t("dayAdd(day(),-2)"));
+  assert.equal(t("timeBudget(gameDay()).remaining"), 960);
+  assert(!t("editTime(state.logs[0].id,0)"));
+  t('$("newDay").onclick();$("advanceAll").onclick()');
+  assert.equal(t("gameDay()"), t("day()"));
+  t('state=fresh("2026-12-20");advanceDay("2026-12-29")');
+  assert(t("penaltyHistory().length>10"));
+  assert(t('penaltyHistory().some(x=>x.category==="Walking" && x.attribute.attr==="STR")'));
+  assert.equal(t('$("penalties").innerHTML.match(/class="history"/g).length'), 10);
+  t('$("nextPenalty").onclick()');
+  assert.equal(t("penaltyPage"), 1);
+  t('$("penaltySize").value="50";$("penaltySize").onchange()');
+  assert.equal(t("penaltyPage"), 0);
+  // A reversal stays visible. Rendering history must never post another score.
+  const beforeHistory = t("xpTotal()");
+  t('state.adjustments.filter(e=>e.xp<0).at(-1).reversed=true;renderPenalties();renderPenalties()');
+  assert.equal(t('$("penalties").innerHTML.match(/>Reversed</g).length'), 1);
+  assert.equal(t("xpTotal()"), beforeHistory);
+  assert(t('penaltyHistory().some(row=>row.xp===0 && row.attribute.attr==="CHA")'));
   t(
     'state=fresh("2026-12-20"); state.gameDay="2026-12-23";selectDate("2026-12-21");setTab("care")',
   );
@@ -101,16 +161,52 @@ function run(sources) {
   assert(t("validate(state)"));
   t('state=fresh("2026-12-26");setCare("wear",0);setCare("bath",true)');
   assert.equal(t('$("careScore").textContent'), "-0.15");
+  assert.equal(t("xpTotal()"), 0.2);
   t("changeBrushCount(1)");
   assert.equal(t('$("careScore").textContent'), "-0.1");
+  assert.equal(t("xpTotal()"), 0.3);
   t('changeCareCount("face_wash",1)');
   assert.equal(t('$("careScore").textContent'), "0");
+  assert.equal(t("xpTotal()"), 0.5);
+  assert.equal(t("snapshotData().earned"), 0.5);
+  assert.equal(t('scoreDays()[0].totals.get("XP")'), 0.5);
+  assert.equal(t('$("careXPValue").textContent'), "0.5 XP");
   t('advanceDay("2026-12-27")');
   assert.equal(t("state.attrScores.CHA"), 0);
-  assert.equal(t("state.careXP.essentials.carry"), 15);
-  assert.equal(t("state.careXP.face.carry"), 10);
+  assert.equal(t("state.careXP.essentials.xp"), 0.3);
+  assert.equal(t("state.careXP.face.xp"), 0.2);
+  assert.equal(t("state.extraXP"), 0.25);
   assert(t('addPastCare("2026-12-26","face_wash",2)'));
+  assert(!t('addPastCare("2026-12-26","face_wash",2)'));
+  assert.equal(t("state.extraXP"), 0.45);
   assert.equal(t("state.attrScores.CHA"), 0.1);
+  assert(t("validate(state)"));
+
+  // Previously banked fractions and edits to the open day must survive every reload.
+  t(
+    'state=fresh("2026-12-26");state.careXP.essentials.carry=5;state.careXP.face.carry=10;state.careXP.hair.carry=10;state.care[gameDay()]={bath:true,brushCount:1,careitem_face_wash:true}',
+  );
+  assert(t("upgradeCareXP()"));
+  assert.equal(t("xpTotal()"), 1);
+  assert.equal(t("state.careXP.face.carry"), 0);
+  t("save();state=migrate(JSON.parse(localStorage.getItem(KEY)))");
+  assert(!t("upgradeCareXP()"));
+  assert.equal(t("xpTotal()"), 1);
+  t('changeCareCount("face_wash",-1);setCare("bath",false);changeBrushCount(-1)');
+  assert.equal(t("xpTotal()"), 0.5);
+  t('setCare("mirror",2);setCare("mirror",0);setCare("mirror",-1)');
+  assert.equal(t("xpTotal()"), 0.5);
+  t('setCare("bath",true);setCare("bath",false);setCare("bath",true)');
+  assert.equal(t("xpTotal()"), 0.7);
+  t(
+    'setCare(careKey("hair_wash"),true);changeCareCount("skin_cream_full",1);setCare(careKey("extra_clothes"),true)',
+  );
+  assert.equal(t("xpTotal()"), 1.2);
+  assert(t("validate(JSON.parse(localStorage.getItem(KEY)))"));
+  t(
+    'state=fresh("2026-12-26");state.collapse.events.push({date:"2026-12-25",lostBank:0,lostEggs:0,rollback:0});state.collapse.until="2026-12-28";changeBrushCount(1)',
+  );
+  assert.equal(t("xpTotal()"), 0.05);
   assert(t("validate(state)"));
   t('state=fresh("2026-12-26");render()');
   assert.equal(t("journeyDates().label"), "Day 1 of 371");
@@ -135,10 +231,10 @@ function run(sources) {
   assert.equal(t("journeyDates().label"), "Journey ended");
   t('state=fresh("2026-01-01");render(); const walker = active().find(a=>a.schedule==="walking")');
   assert.equal(t('$("careQuest").textContent'), "Not logged today");
-  assert(t('$("careChecks").innerHTML.includes("+0.05 CHA per session")'));
+  assert(t('$("careChecks").innerHTML.includes("+0.05 CHA · +0.1 XP per session")'));
   assert(t('$("careChecks").innerHTML.includes("+0.10 CHA")'));
   assert(!t('$("careChecks").innerHTML.includes("credits")'));
-  assert(t('$("careChecks").innerHTML.includes("0.00/0.50 CHA toward next XP")'));
+  assert(!t('$("careChecks").innerHTML.includes("toward next XP")'));
   t('setCare("wear", 3)');
   assert.equal(t('$("careQuest").textContent'), "1 entry today");
   assert(t('$("careQuestScore").textContent.includes("+0.5 XP")'));
@@ -192,7 +288,7 @@ function run(sources) {
   assert(t('addPastCare("2025-02-10","wear",0)'));
   assert.equal(t("state.extraXP"), -0.25);
   for (const [wear, xp] of [-0.25, -0.25, 0.25, 0.5].entries()) {
-    t('state=fresh("2026-12-27"); state.careXP.essentials.carry=45');
+    t('state=fresh("2026-12-27")');
     t(`setCare("wear",${wear})`);
     assert.equal(t("xpTotal()"), 0);
     assert.equal(t("wearXP(carePoints(gameDay()))"), xp);
@@ -200,14 +296,14 @@ function run(sources) {
     assert.equal(t("state.extraXP"), xp);
     assert.equal(t('scoreDays("2026-12-27")[0].totals.get("XP")'), xp - 1);
     assert.equal(t('$("lostXp").textContent'), String(1 + Math.max(0, -xp)));
-    assert.equal(t("state.careXP.essentials.carry"), 45);
+    assert.equal(t("state.careXP.essentials.carry"), 0);
     assert(t("validate(JSON.parse(localStorage.getItem(KEY)))"));
 
     t('state=fresh("2026-12-27");advanceDay("2026-12-28")');
     assert(t(`addPastCare("2026-12-27","wear",${wear})`));
     assert(!t('addPastCare("2026-12-27","wear",0)'));
     assert(t('addPastCare("2026-12-27","bath",1)'));
-    assert.equal(t("state.extraXP"), xp);
+    assert.equal(t("state.extraXP"), Math.round((xp + 0.2) * 100) / 100);
     assert(t("validate(state)"));
   }
   t('state=fresh("2026-12-27");setCare("wear",3);setCare("wear",-1);advanceDay("2026-12-28")');

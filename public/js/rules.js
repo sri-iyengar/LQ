@@ -38,7 +38,8 @@ const careGroupNames = {
   extras: "Getting ready",
 };
 const careXPNames = { essentials: "Daily essentials", ...careGroupNames };
-const CARE_XP_COST = 50; // centi-CHA per character XP
+const CARE_XP_PER_CHA = 2;
+const LEGACY_CARE_XP_COST = 50; // Old saves held up to 49 hundredths of CHA per group.
 const careItemDefaults = [
   ["hair_wash", "hair", "Wash", 0.1],
   ["hair_condition", "hair", "Condition", 0.05],

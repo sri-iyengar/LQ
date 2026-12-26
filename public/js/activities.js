@@ -241,20 +241,21 @@ function settleExercise(a, d) {
   }
   return false;
 }
-function logActivity(id, minutes, note = "") {
+function logActivity(id, minutes, note = "", started) {
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return false;
-  if (id === ENT) {
+  if (!isProductive(id)) {
     state.logs.push({
       id: uid(),
-      activity: ENT,
+      activity: id,
       date: gameDay(),
       minutes,
       xp: 0,
       note: note.slice(0, 300),
+      started,
     });
     save();
     render();
-    notify(duration(minutes) + " entertainment logged");
+    notify(duration(minutes) + (id === LIFE ? " Life logged" : " entertainment logged"));
     return true;
   }
   const a = state.activities.find((a) => a.id === id);
@@ -278,6 +279,7 @@ function logActivity(id, minutes, note = "") {
     minutes,
     xp: earned,
     note: note.slice(0, 300),
+    started,
   });
   const gained = syncHighest();
   save();

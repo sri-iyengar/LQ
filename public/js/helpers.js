@@ -23,6 +23,8 @@ const esc = (s) =>
 const money = (n) => "₹" + fmt(n);
 
 const START = -35,
-  ENT = "__entertainment";
+  ENT = "__entertainment",
+  LIFE = "__life";
+const isProductive = (id) => id !== LIFE && id !== ENT;
 const norm = (x) => x.toLowerCase().replace(/[^a-z]/g, "");
 const sunday = (d) => dayAdd(d, -(((ordinal(d) + 4) % 7) + 7) % 7);

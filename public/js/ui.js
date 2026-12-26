@@ -17,7 +17,7 @@ function minutesFor(id = null, days = null) {
   return state.logs.reduce(
     (sum, l) =>
       sum +
-      ((id === null ? l.activity !== ENT : l.activity === id) &&
+      ((id === null ? isProductive(l.activity) : l.activity === id) &&
       (days === null || (diff(d, l.date) >= 0 && diff(d, l.date) < days))
         ? l.minutes
         : 0),
@@ -57,7 +57,7 @@ function render() {
   $("nextDate").disabled = !past;
   $("backToday").hidden = $("editFullDay").hidden = !past;
   $("dateMode").textContent = past
-    ? "Past day · Add missing entries. Saved entries stay locked."
+    ? "Past day · Add entries or edit Life and entertainment time."
     : "Today · Activities and care";
   $("questTitle").textContent = past ? "Quests · " + date : "Daily quests";
   $("snapshotCard").hidden = $("addQuick").hidden = $("newDay").hidden = past;
@@ -75,7 +75,7 @@ function render() {
   $("dayMin").textContent =
     fmt(
       state.logs.reduce(
-        (sum, l) => sum + (l.date === date && l.activity !== ENT ? l.minutes : 0),
+        (sum, l) => sum + (l.date === date && isProductive(l.activity) ? l.minutes : 0),
         0,
       ),
     ) + "m";
@@ -118,7 +118,9 @@ function render() {
     $("bankHint").textContent = "Late entries leave the bank unchanged.";
   }
   $("entFill").hidden = past;
+  renderTimeBudget(date);
   renderScoreLog();
+  renderPenalties();
   $("tasks").innerHTML = act.length
     ? act
         .map((a) => {
@@ -160,15 +162,17 @@ function render() {
   $("timerCard").hidden = past || !state.timer;
   if (state.timer) {
     $("timerName").textContent =
-      state.timer.activity === ENT
-        ? "Entertainment"
-        : state.activities.find((a) => a.id === state.timer.activity)?.name || "Session";
+      state.timer.activity === LIFE
+        ? "Life"
+        : state.timer.activity === ENT
+          ? "Entertainment"
+          : state.activities.find((a) => a.id === state.timer.activity)?.name || "Session";
     tick();
   }
   $("calendar").innerHTML = Array.from({ length: 28 }, (_, i) => {
     const d = dayAdd(gameDay(), i - 27),
       count = state.logs
-        .filter((l) => l.date === d && l.activity !== ENT)
+        .filter((l) => l.date === d && isProductive(l.activity))
         .reduce((sum, l) => sum + l.minutes, 0);
     return (
       '<button class="day ' +
@@ -200,7 +204,13 @@ function render() {
           const a = state.activities.find((a) => a.id === l.activity);
           return (
             '<div class="history"><div class="grow"><div class="name">' +
-            esc(l.activity === ENT ? "Entertainment" : a?.name || "Activity") +
+            esc(
+              l.activity === LIFE
+                ? "Life"
+                : l.activity === ENT
+                  ? "Entertainment"
+                  : a?.name || "Activity",
+            ) +
             '</div><div class="muted">' +
             '<button class="history-date" data-pastdate="' +
             esc(l.date) +
@@ -211,7 +221,16 @@ function render() {
             '</div></div><div style="text-align:right"><div>' +
             (l.steps !== undefined ? fmt(l.steps) + " steps" : l.minutes + " min") +
             '</div><div class="muted">' +
-            (l.activity === ENT ? "Allowance" : "+" + fmt(l.xp) + " XP") +
+            (l.activity === LIFE
+              ? "Time only"
+              : l.activity === ENT
+                ? "Allowance"
+                : "+" + fmt(l.xp) + " XP") +
+            (canEditTime(l)
+              ? '<button class="quiet session-edit" data-editminutes="' +
+                esc(l.id) +
+                '">Edit</button>'
+              : "") +
             "</div></div></div>"
           );
         })

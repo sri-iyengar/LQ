@@ -1,5 +1,5 @@
 "use strict";
-// Score daily care. Past entries also use the same credit and charisma rules.
+// Care actions post XP on edit. Charisma and Invisalign XP settle at day close.
 const careRecord = (date) => state.care[date] || {};
 function careAge(date) {
   return Math.max(0, diff(date, state.careStart));
@@ -24,8 +24,7 @@ function changeBrushCount(delta) {
   const date = gameDay(),
     record = state.care[date] || (state.care[date] = {});
   record.brushCount = Math.max(0, Math.min(3, brushCount(date) + delta));
-  save();
-  render();
+  saveCareChange();
 }
 
 function idleRun(date, test, start) {
@@ -150,38 +149,88 @@ function careCreditTotals(points) {
 function carePositive(points) {
   return points.reduce((sum, point) => sum + Math.max(0, point.p), 0);
 }
-function previewCareCredit(group, points, multiplier) {
-  const saved = state.careXP[group];
-  const combined = saved.carry + points;
-  return {
-    xp: saved.xp,
-    added: Math.floor(combined / CARE_XP_COST) * multiplier,
-    carry: combined % CARE_XP_COST,
-    points,
-  };
+function careActionXP(cha, multiplier) {
+  return roundXP(cha * CARE_XP_PER_CHA * multiplier);
 }
 
-function careXPPreview(date, points = carePoints(date)) {
-  const totals = careCreditTotals(points);
+function recordCareXP(date, group, label, xp) {
+  if (!xp) return;
+  const account = state.careXP[group];
+  account.xp = roundXP(account.xp + xp);
+  return adjust(date, label, xp);
+}
 
-  return Object.fromEntries(
-    Object.entries(totals).map(([group, points]) => [
+// Replace only the open day's checkbox entries. Counts and corrections always
+// resolve to the same net award, even across a refresh or backup restore.
+function syncCareActions() {
+  const date = gameDay();
+  const previous = state.adjustments.filter((entry) => entry.date === date && entry.careAction);
+  const current = [];
+  for (const point of carePoints(date)) {
+    if (point.p <= 0 || point.directXP !== undefined) continue;
+    const group = careXPGroup(point.label);
+    if (!group) continue;
+    current.push({
       group,
-      previewCareCredit(group, points, xpFactor(date)),
-    ]),
-  );
+      label: point.label + " · care XP",
+      xp: careActionXP(point.p, xpFactor(date)),
+    });
+  }
+  if (
+    previous.length === current.length &&
+    current.every(
+      ({ group, label, xp }, index) =>
+        previous[index].careAction === group &&
+        previous[index].label === label &&
+        previous[index].xp === xp,
+    )
+  )
+    return false;
+
+  for (const entry of previous) {
+    const account = state.careXP[entry.careAction];
+    account.xp = roundXP(account.xp - entry.xp);
+    state.extraXP = roundXP(state.extraXP - entry.xp);
+  }
+  state.adjustments = state.adjustments.filter((entry) => entry.date !== date || !entry.careAction);
+  for (const { group, label, xp } of current) {
+    recordCareXP(date, group, label, xp).careAction = group;
+  }
+  return true;
 }
+
+// A zero balance makes this conversion idempotent. Never replay a closed day.
+function upgradeCareXP() {
+  let converted = false;
+  for (const [group, label] of Object.entries(careXPNames)) {
+    const account = state.careXP[group];
+    if (!account.carry) continue;
+    const xp = roundXP(account.carry / LEGACY_CARE_XP_COST);
+    recordCareXP(gameDay(), group, label + " · carried care XP", xp);
+    account.carry = 0;
+    converted = true;
+  }
+  const updated = syncCareActions();
+  if (!updated && !converted) return false;
+  syncHighest();
+  return true;
+}
+
+function saveCareChange() {
+  const before = xpTotal();
+  if (syncCareActions()) syncHighest();
+  const change = roundXP(xpTotal() - before);
+  save();
+  render();
+  if (change) notify(signedXP(change) + " · " + fmt(xpTotal()) + " XP total");
+}
+
 function careCHA(points) {
   return Math.round(points.reduce((sum, point) => sum + point.p, 0) * 100) / 100;
 }
 function settleCare(date) {
-  const points = carePoints(date),
-    preview = careXPPreview(date, points);
+  const points = carePoints(date);
+  // Checkbox XP was already posted. Only wear XP and attribute changes remain.
   adjust(date, WEAR_XP_LABEL, wearXP(points));
   for (const { p, label } of points) addAttr(date, "CHA", p, label);
-  for (const [k, v] of Object.entries(preview)) {
-    state.careXP[k].carry = v.carry;
-    state.careXP[k].xp += v.added;
-    if (v.added) adjust(date, careXPNames[k] + " · care XP", v.added);
-  }
 }

@@ -46,6 +46,7 @@ function pastDayFields(date) {
       bands.map((value) => [value, fmt(value) + " steps"]),
     );
   });
+  activities.push(field("time", LIFE, "Life", timeFor(LIFE, date)));
   activities.push(field("time", ENT, "Entertainment", timeFor(ENT, date)));
   let html = group("Activities", activities);
   {

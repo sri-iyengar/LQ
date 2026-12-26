@@ -11,11 +11,17 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Consistency | Each completed inactivity interval costs 1 XP and 0.25 END. |
 | Exercise | After seven days, missing the rolling stage target costs 1 XP and 0.25 END, at most once every three days. |
 | Entertainment | Each full hour beyond the allowance and bank costs 1 XP, or 2 XP with the four-hour allowance. |
-| Care groups | Each group earns 1 base XP per 0.50 eligible positive CHA. Progress toward the next XP carries over. Self-perception and Invisalign do not feed these groups. |
+| Care actions | Each eligible action immediately earns 2 base XP per positive CHA. A +0.05 CHA action earns +0.10 XP, +0.10 earns +0.20 XP, and +0.20 earns +0.40 XP. Self-perception affects CHA only. |
 | Invisalign | Under 8 hours and 8 to under 15 each cost 0.25 XP. 15 to under 20 earns 0.25 XP. 20+ earns 0.50 XP. A cleared or absent entry scores zero. |
 | Collapse | A third or later collapse within the rolling window can remove XP above the stable checkpoint. The recorded rollback appears once. |
 
-Recovery halves activity, walking and pooled care earnings. Direct wear adjustments and penalties stay fixed. Activity settings can override the defaults in [rules.js](public/js/rules.js). See [activities.js](public/js/activities.js), [day-cycle.js](public/js/day-cycle.js) and [game.js](public/js/game.js) for settlement.
+Recovery halves activity, walking and care action earnings. Direct wear adjustments and penalties stay fixed. Activity settings can override the defaults in [rules.js](public/js/rules.js). See [activities.js](public/js/activities.js), [day-cycle.js](public/js/day-cycle.js) and [game.js](public/js/game.js) for settlement.
+
+## Care XP
+
+Bathing, brushing, hair, face, body skincare, getting ready and custom actions count immediately. Unchecking or reducing today's count removes the corresponding XP. Starting the next day settles CHA and Invisalign XP without paying again. A late entry earns only the increase at that date's recovery rate.
+
+When opening an older save, each group's unused balance converts once at the old rate of 1 XP per 0.50 CHA. The score log lists this separately as carried care XP on the open day. Existing checks for the open day earn their own XP. Closed records stay unchanged.
 
 ## Walking progression
 
@@ -27,3 +33,9 @@ Start at 4,000 steps. Hit that goal on 10 consecutive game days to unlock 5,000 
 - Every recorded care action contributes its full CHA value. Repeatable actions count each session up to their individual limits. Brushing (+0.05) and a face wash (+0.10) together add +0.15 CHA.
 - Wear contributes −0.25, −0.10, +0.05 or +0.10 CHA in ascending bracket order. Self-perception contributes −0.10, +0.05 or +0.10 CHA.
 - See [care.js](public/js/care.js) for care items and missed intervals. [Late entries](public/js/past-logs.js) credit the difference without replaying a closed day.
+
+## Time accounting and penalty history
+
+The [daily budget](public/js/time-budget.js) reserves eight hours for sleep and rest. Logged productive time, office work, entertainment and Life count toward the remaining 16 hours. Overlapping timer minutes count once. Manual entries and older sessions without timestamps count in full. Steps and checkboxes add no minutes. Life, unused time and time beyond the budget have no effect on scores, commitments or entertainment allowance.
+
+[Penalty history](public/js/penalties.js) shows recorded deductions, pairing related XP and attribute losses for the same date. It cannot reconstruct individual deductions from older saves that only kept aggregate losses.

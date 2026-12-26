@@ -43,7 +43,7 @@ function careItemDialog(group) {
   openDialog(
     "<h2>Add " +
       esc(careGroupNames[group]) +
-      ' checkbox</h2><form id="careItemForm"><div class="field"><label for="careItemName">Action name</label><input id="careItemName" maxlength="80" required placeholder="e.g. Hair mask"></div><p class="muted">Each session contributes +0.05 CHA. Face and body care can be counted up to twice each day; other actions have one daily checkbox. It contributes toward the section’s character XP (0.50 CHA = 1 base XP).</p><button class="primary" type="submit">Add checkbox</button></form>',
+      ' checkbox</h2><form id="careItemForm"><div class="field"><label for="careItemName">Action name</label><input id="careItemName" maxlength="80" required placeholder="e.g. Hair mask"></div><p class="muted">Each session adds +0.05 CHA and +0.10 base XP immediately. Face and body care can be counted up to twice each day; other actions have one daily checkbox.</p><button class="primary" type="submit">Add checkbox</button></form>',
   );
   $("careItemForm").onsubmit = (e) => {
     e.preventDefault();
@@ -82,9 +82,12 @@ function logDialog(id) {
   const date = viewDate(),
     past = date !== gameDay();
   const ent = id === ENT,
-    a = ent
-      ? { name: "Entertainment", icon: "🎮", step: 10, rate: 0, carry: 0 }
-      : state.activities.find((a) => a.id === id);
+    a =
+      id === LIFE
+        ? { name: "Life", icon: "◷", step: 1 }
+        : ent
+          ? { name: "Entertainment", icon: "🎮", step: 10, rate: 0, carry: 0 }
+          : state.activities.find((a) => a.id === id);
   if (!a) return;
   if (a.schedule === "walking") {
     openDialog(
@@ -149,7 +152,7 @@ function logDialog(id) {
         )
         .join("") +
       '</div><p id="xpHint" class="muted"></p><div class="field"><label for="note">Note (optional)</label><input id="note" maxlength="300" placeholder="' +
-      (ent ? "Gaming, webtoons, TV…" : "What did you work on?") +
+      (id === LIFE ? "Optional" : ent ? "Gaming, webtoons, TV…" : "What did you work on?") +
       '"></div><div class="form-actions"><button type="submit" class="primary">Log session</button><button type="button" id="startTimer" ' +
       (state.timer || past ? "disabled" : "") +
       ">Start timer</button></div></form>",
@@ -157,19 +160,22 @@ function logDialog(id) {
   const mins = () => Math.round(Number($("minutes").value) * (hours ? 60 : 1));
   const hint = () => {
     const m = mins() || 0;
-    $("xpHint").textContent = ent
-      ? past
-        ? "History only. Bank unchanged."
-        : "Uses your shared entertainment allowance."
-      : "Earn " +
-        fmt(
-          Math.floor((a.carry + Math.max(0, m)) / a.step) *
-            a.rate *
-            (past ? pastFactor(date) : xpFactor()),
-        ) +
-        " XP · " +
-        ((a.carry + Math.max(0, m)) % a.step) +
-        " min carried forward";
+    $("xpHint").textContent =
+      id === LIFE
+        ? "Counts toward your time budget only."
+        : ent
+          ? past
+            ? "History only. Bank unchanged."
+            : "Uses your shared entertainment allowance."
+          : "Earn " +
+            fmt(
+              Math.floor((a.carry + Math.max(0, m)) / a.step) *
+                a.rate *
+                (past ? pastFactor(date) : xpFactor()),
+            ) +
+            " XP · " +
+            ((a.carry + Math.max(0, m)) % a.step) +
+            " min carried forward";
   };
   $("minutes").addEventListener("input", hint);
   hint();
