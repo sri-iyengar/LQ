@@ -24,11 +24,18 @@ function renderCare() {
     (preview[k].added ? "+" + preview[k].added + " XP pending · " : "") +
     (preview[k].carry / 100).toFixed(2) +
     "/0.50 credits toward next XP";
-  $("careXPValue").textContent = fmt(Object.values(preview).reduce((n, x) => n + x.xp, 0)) + " XP";
+  const settledWearXP = state.adjustments.reduce(
+    (sum, entry) => (entry.label === WEAR_XP_LABEL ? sum + entry.xp : sum),
+    0,
+  );
+  const earned = Object.values(preview).reduce((sum, group) => sum + group.xp, settledWearXP);
+  const pendingXP = Object.values(preview).reduce(
+    (sum, group) => sum + group.added,
+    wearXP(points),
+  );
+  $("careXPValue").textContent = fmt(earned) + " XP";
   $("careXPNote").textContent =
-    "+" +
-    fmt(Object.values(preview).reduce((n, x) => n + x.added, 0)) +
-    " XP pending at day close · 0.50 care credits = 1 XP; +0.10 CHA/day max";
+    signedXP(pendingXP) + " pending at day close · 0.50 care credits = 1 XP · +0.10 CHA/day max";
   const walking = active().find((a) => a.schedule === "walking");
   $("walkingCare").hidden = !walking;
   $("walkingCare").innerHTML = walking
@@ -125,16 +132,18 @@ function renderCare() {
   $("extraCareXP").textContent = xpLine("extras");
 
   $("alignerChoices").innerHTML =
-    WEAR_LABELS.map(
-      (x, i) =>
-        '<button data-wear="' +
-        i +
-        '" class="' +
-        (c.wear === i ? "active" : "") +
-        '">' +
-        x +
-        "</button>",
-    ).join("") + '<button data-wear="-1" class="quiet">Clear</button>';
+    wearLabels(d)
+      .map(
+        (x, i) =>
+          '<button data-wear="' +
+          i +
+          '" class="' +
+          (c.wear === i ? "active" : "") +
+          '">' +
+          x +
+          "</button>",
+      )
+      .join("") + '<button data-wear="-1" class="quiet">Clear</button>';
   $("mirrorChoices").innerHTML =
     ["Negative", "Neutral", "Great"]
       .map(

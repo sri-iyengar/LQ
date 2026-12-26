@@ -171,7 +171,9 @@ function addPastCare(d, key, value) {
       negative = after.find((x) => x.label.startsWith(label) && x.p < 0);
     if (negative) addAttr(d, "CHA", negative.p, negative.label + " · late entry");
   }
-  let xp = 0;
+  // A different care entry on the same day must never replay the wear adjustment.
+  let xp = key === "wear" ? wearXP(after) : 0;
+  adjust(d, WEAR_XP_LABEL, xp);
   for (const k of Object.keys(totals)) {
     // The original day was already settled. Credit only newly logged points.
     const delta = Math.max(0, totals[k] - oldTotals[k]);
@@ -181,5 +183,5 @@ function addPastCare(d, key, value) {
     if (added) adjust(d, careXPNames[k] + " · late care XP", added);
     xp += added;
   }
-  return finishPast(d, "Past care recorded · +" + fmt(xp) + " XP");
+  return finishPast(d, "Past care recorded · " + signedXP(xp));
 }

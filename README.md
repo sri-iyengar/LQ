@@ -38,7 +38,13 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 
 Start with the script tags at the bottom of `public/index.html`. These are classic scripts sharing one game state. Keep their order when adding files. The standalone builder reads the same tags.
 
-To trace an Invisalign entry, follow the wear button in `events.js` to `setCare` in `care-view.js`. The saved number indexes `WEAR_RULES` in `rules.js`. Keep the order stable for old saves. In `care.js`, `carePoints` calculates Charisma and `careXPPreview` estimates XP without changing progress. When the day closes, `settleCare` applies the result. Backdated entries use the same scoring helpers in `past-logs.js`.
+### Invisalign scoring
+
+Edit [public/js/rules.js](public/js/rules.js) to change the calculation. `WEAR_XP_STEP` sets the size of one deduction in multiples of 0.25 XP. Both lower brackets deduct one step each. The 15 to under 20 bracket earns one step and 20+ earns two. Keep `WEAR_RULES` in order because saves store the selected index.
+
+From `WEAR_XP_START` onward, wear changes character XP directly at day close. The amount is fixed even during recovery. Unlogged or cleared wear gives zero XP. Earlier dates keep their original care credits. Charisma still applies separately.
+
+Follow a click from `events.js` to `setCare` in `care-view.js`. In `care.js`, `carePoints` calculates the entry and `settleCare` applies it. Late entries in `past-logs.js` use the logged date and settle immediately.
 
 ## Generate one portable HTML file
 

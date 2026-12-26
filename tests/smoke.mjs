@@ -79,13 +79,34 @@ function run(sources) {
       expected,
     );
   }
-  t("state.careXP.essentials.carry=45");
+  // Before the switch, positive wear still earns pooled essentials credit.
+  t('state.careXP.essentials.carry=45; state.care["2026-12-26"]={wear:3}');
   const preview = t(
-    'careXPPreview("2026-12-27",carePoints("2026-12-27").filter(p=>p.label.startsWith("Invisalign"))).essentials',
+    'careXPPreview("2026-12-26",carePoints("2026-12-26").filter(p=>p.label.startsWith("Invisalign"))).essentials',
   );
   assert.equal(preview.added, 1);
   assert.equal(preview.carry, 5);
   assert.equal(t("state.careXP.essentials.carry"), 45);
+  assert.equal(t("wearXP(carePoints(gameDay()))"), 0);
+  for (const [wear, xp] of [-0.25, -0.25, 0.25, 0.5].entries()) {
+    t('state=fresh("2026-12-27"); state.careXP.essentials.carry=45');
+    t(`setCare("wear",${wear})`);
+    assert.equal(t("xpTotal()"), 0);
+    assert.equal(t("wearXP(carePoints(gameDay()))"), xp);
+    t('advanceDay("2026-12-28")');
+    assert.equal(t("state.extraXP"), xp);
+    assert.equal(t("state.careXP.essentials.carry"), 45);
+    assert(t("validate(JSON.parse(localStorage.getItem(KEY)))"));
+
+    t('state=fresh("2026-12-27");advanceDay("2026-12-28")');
+    assert(t(`addPastCare("2026-12-27","wear",${wear})`));
+    assert(!t('addPastCare("2026-12-27","wear",0)'));
+    assert(t('addPastCare("2026-12-27","bath",1)'));
+    assert.equal(t("state.extraXP"), xp);
+    assert(t("validate(state)"));
+  }
+  t('state=fresh("2026-12-27");setCare("wear",3);setCare("wear",-1);advanceDay("2026-12-28")');
+  assert.equal(t("state.extraXP"), 0);
   t('state=fresh("2026-12-26");advanceDay("2026-12-28");');
   assert.equal(t('active().find(a=>a.schedule==="walking").xp'), -2);
   assert(t("validate(state)"));

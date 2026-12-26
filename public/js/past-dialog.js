@@ -60,7 +60,7 @@ function pastDialog(selected = dayAdd(gameDay(), -1)) {
     if (k === "bath") choices = c.bath ? [] : [[1, "Completed"]];
     else if (k === "brush")
       choices = [1, 2, 3].filter((n) => n > brushCount(date)).map((n) => [n, n + " total today"]);
-    else if (k === "wear") choices = c.wear >= 0 ? [] : WEAR_LABELS.map((x, i) => [i, x]);
+    else if (k === "wear") choices = c.wear >= 0 ? [] : wearLabels(date).map((x, i) => [i, x]);
     else if (k === "mirror")
       choices = c.mirror >= 0 ? [] : ["Negative", "Neutral", "Great"].map((x, i) => [i, x]);
     else if (item)

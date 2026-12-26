@@ -119,11 +119,28 @@ function carePoints(date) {
     add(careItemPoints(item), "Getting ready · " + careItemLabel(item));
   if (record.ready && !gettingReady.length) add(0.05, "Getting ready · previous entry");
 
-  if (record.wear !== undefined && record.wear >= 0)
-    add(WEAR_RULES[record.wear]?.charisma, "Invisalign · logged wear");
+  const wear = WEAR_RULES[record.wear];
+  if (wear) {
+    if (date < WEAR_XP_START) add(wear.charisma, WEAR_XP_LABEL);
+    else items.push({ p: wear.charisma, label: WEAR_XP_LABEL, directXP: wear.xp });
+  }
   if (record.mirror !== undefined && record.mirror >= 0)
     add([-0.1, 0.05, 0.1][record.mirror], "Self-perception · logged");
   return items.filter((x) => penaltiesActive || x.p > 0);
+}
+
+function signedXP(amount) {
+  return (amount > 0 ? "+" : "") + fmt(amount) + " XP";
+}
+
+function wearLabels(date) {
+  if (date < WEAR_XP_START)
+    return ["Under 8 hours", "8 to under 15 hours", "15–20 hours", "Over 20 hours"];
+  return WEAR_RULES.map(({ label, xp }) => label + " · " + signedXP(xp));
+}
+
+function wearXP(points) {
+  return points.find((point) => point.directXP !== undefined)?.directXP ?? 0;
 }
 
 function careXPGroup(label) {
@@ -137,7 +154,9 @@ function careXPGroup(label) {
 // Only positive care points earn XP. Accumulate hundredths to avoid rounding drift.
 function careCreditTotals(points) {
   const totals = Object.fromEntries(Object.keys(careXPNames).map((key) => [key, 0]));
-  for (const { label, p } of points) {
+  for (const { label, p, directXP } of points) {
+    // Direct XP replaces the old daily essentials credit for this entry.
+    if (directXP !== undefined) continue;
     const group = careXPGroup(label);
     if (group && p > 0) totals[group] += Math.round(p * 100);
   }
@@ -177,6 +196,7 @@ function careCHA(points) {
 function settleCare(date) {
   const points = carePoints(date),
     preview = careXPPreview(date, points);
+  adjust(date, WEAR_XP_LABEL, wearXP(points));
   const positive = carePositive(points);
   if (positive) addAttr(date, "CHA", positive, "Care · daily practice");
   for (const x of points) if (x.p < 0) addAttr(date, "CHA", x.p, x.label);
