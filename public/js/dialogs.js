@@ -1,0 +1,342 @@
+"use strict";
+// Manage activity, reward, milestone and care dialogs.
+function milestoneDialog(id) {
+  const m = state.milestones.find((x) => x.id === id);
+  openDialog(
+    "<h2>" +
+      (m ? "Edit milestone" : "New milestone") +
+      '</h2><form id="milestoneForm"><div class="field"><label for="mileName">Demonstrable achievement</label><input id="mileName" required maxlength="120" value="' +
+      esc(m?.name || "") +
+      '" placeholder="Pass an IGNOU exam"></div><div class="field"><label for="mileAttr">Attribute</label><select id="mileAttr">' +
+      ATTRS.slice(0, 5)
+        .map(([k, label]) => '<option value="' + k + '">' + label + "</option>")
+        .join("") +
+      '</select></div><div class="field"><label for="mileEvidence">Evidence / result</label><input id="mileEvidence" maxlength="500" value="' +
+      esc(m?.evidence || "") +
+      '" placeholder="What proves you achieved it?"></div><div class="checkline"><input id="mileDone" type="checkbox" ' +
+      (m?.completed ? "checked" : "") +
+      '><label for="mileDone">Milestone completed</label></div><button class="primary" type="submit">Save milestone</button></form>',
+  );
+  $("mileAttr").value = m?.attr || "INT";
+  $("milestoneForm").onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("mileName").value.trim();
+    if (!name) return;
+    if ($("mileDone").checked && !$("mileEvidence").value.trim())
+      return notify("Add evidence before marking mastery complete");
+    const data = {
+      name,
+      attr: $("mileAttr").value,
+      evidence: $("mileEvidence").value.trim(),
+      completed: $("mileDone").checked ? m?.completed || gameDay() : null,
+    };
+    if (m) Object.assign(m, data);
+    else state.milestones.push({ id: uid(), ...data });
+    save();
+    closeDialog();
+    render();
+  };
+}
+
+function careItemDialog(group) {
+  if (!Object.hasOwn(careGroupNames, group)) return;
+  openDialog(
+    "<h2>Add " +
+      esc(careGroupNames[group]) +
+      ' checkbox</h2><form id="careItemForm"><div class="field"><label for="careItemName">Action name</label><input id="careItemName" maxlength="80" required placeholder="e.g. Hair mask"></div><p class="muted">Each session contributes +0.05 CHA. Face and body care can be counted up to twice each day; other actions have one daily checkbox. It contributes toward the section’s character XP (0.50 CHA = 1 base XP).</p><button class="primary" type="submit">Add checkbox</button></form>',
+  );
+  $("careItemForm").onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("careItemName").value.trim();
+    if (!name) return;
+    if (state.careItems.some((x) => x.group === group && norm(x.name) === norm(name)))
+      return notify("This action already exists");
+    if (state.careItems.length >= 200) return notify("Maximum 200 care actions");
+    state.careItems.push({
+      id: "custom_" + uid(),
+      group,
+      name,
+      points: 0.05,
+      custom: true,
+      archived: false,
+    });
+    save();
+    closeDialog();
+    render();
+    notify("Checkbox added");
+  };
+}
+function skinDialog() {
+  careItemDialog("skin");
+}
+
+function openDialog(html) {
+  $("dialogBody").innerHTML = html;
+  if (!$("dialog").open) $("dialog").showModal();
+}
+function closeDialog() {
+  $("dialog").close();
+}
+
+function logDialog(id) {
+  const ent = id === ENT,
+    a = ent
+      ? { name: "Entertainment", icon: "🎮", step: 10, rate: 0, carry: 0 }
+      : state.activities.find((a) => a.id === id);
+  if (!a) return;
+  if (a.schedule === "walking") {
+    openDialog(
+      '<h2>🚶 Extra walking</h2><form id="stepsForm"><label for="stepTotal">Highest completed thousand steps</label><select id="stepTotal">' +
+        [0, ...walkingBands()]
+          .map(
+            (n) =>
+              '<option value="' +
+              n +
+              '">' +
+              (n ? fmt(n) + " steps" : "Target not reached") +
+              "</option>",
+          )
+          .join("") +
+        '</select><p class="muted">1 XP for ' +
+        fmt(walkingProgress(a, gameDay()).goal) +
+        ' steps today, +0.5 per extra 1K.</p><button class="primary" type="submit">Save step band</button></form>',
+    );
+    $("stepTotal").value = String(
+      Math.min(100000, Math.floor(stepTotal(a.id, gameDay()) / 1000) * 1000),
+    );
+    $("stepsForm").onsubmit = (e) => {
+      e.preventDefault();
+      if (logSteps(a, Number($("stepTotal").value))) closeDialog();
+    };
+    return;
+  }
+  const hours = a.step === 60,
+    choices = hours ? [0.5, 1, 2, 4, 6, 8] : [5, 10, 15, 20, 30, 60];
+  openDialog(
+    "<h2>" +
+      esc(a.icon) +
+      " " +
+      esc(a.name) +
+      '</h2><form id="logForm"><div class="field"><label for="minutes">' +
+      (hours ? "Hours completed" : "Minutes completed") +
+      '</label><input type="number" id="minutes" min="' +
+      (hours ? 0.5 : 1) +
+      '" max="' +
+      (hours ? 24 : 1440) +
+      '" step="' +
+      (hours ? 0.5 : 1) +
+      '" value="' +
+      (hours ? 1 : 10) +
+      '" required inputmode="decimal"></div><div class="grid3">' +
+      choices
+        .map(
+          (m) =>
+            '<button type="button" data-min="' +
+            m +
+            '">' +
+            m +
+            (hours ? " hr" : " min") +
+            "</button>",
+        )
+        .join("") +
+      '</div><p id="xpHint" class="muted"></p><div class="field"><label for="note">Note (optional)</label><input id="note" maxlength="300" placeholder="' +
+      (ent ? "Gaming, webtoons, TV…" : "What did you work on?") +
+      '"></div><div class="form-actions"><button type="submit" class="primary">Log session</button><button type="button" id="startTimer" ' +
+      (state.timer ? "disabled" : "") +
+      ">Start timer</button></div></form>",
+  );
+  const mins = () => Math.round(Number($("minutes").value) * (hours ? 60 : 1));
+  const hint = () => {
+    const m = mins() || 0;
+    $("xpHint").textContent = ent
+      ? "Uses your shared entertainment allowance."
+      : "Earn " +
+        fmt(Math.floor((a.carry + Math.max(0, m)) / a.step) * a.rate * xpFactor()) +
+        " XP · " +
+        ((a.carry + Math.max(0, m)) % a.step) +
+        " min carried forward";
+  };
+  $("minutes").addEventListener("input", hint);
+  hint();
+  $("logForm").onsubmit = (e) => {
+    e.preventDefault();
+    if (logActivity(id, mins(), $("note").value)) closeDialog();
+  };
+  $("startTimer").onclick = () => {
+    state.timer = { activity: id, started: Date.now() };
+    save();
+    closeDialog();
+    setTab("today");
+    notify("Timer started");
+  };
+}
+function activityDialog(id) {
+  const a = state.activities.find((a) => a.id === id);
+  if (!a && state.activities.length >= 40) return notify("Maximum 40 activities");
+  openDialog(
+    "<h2>" +
+      (a ? "Edit activity" : "New activity") +
+      '</h2><form id="activityForm"><div class="field"><label for="actName">Activity name</label><input id="actName" maxlength="60" required value="' +
+      esc(a?.name || "") +
+      '"></div><div class="field"><label for="actIcon">Icon or emoji</label><input id="actIcon" maxlength="12" value="' +
+      esc(a?.icon || "✦") +
+      '" required></div><div class="field"><label for="actRule">Consistency rule</label><select id="actRule"><option value="none">No penalty</option><option value="weekly">Adaptive exercise only</option><option value="gap">Inactive days per penalty</option></select></div><div class="field" id="targetField"><label for="actTarget">Target / allowed idle days</label><input id="actTarget" type="number" min="0" max="7" required value="' +
+      (a?.target ?? 1) +
+      '"></div><div class="field"><label for="actAttr">Character attribute</label><select id="actAttr">' +
+      ATTRS.slice(0, 5)
+        .map(([k, label]) => '<option value="' + k + '">' + label + "</option>")
+        .join("") +
+      '</select></div><div class="field"><label for="actSchedule">Minimum progression</label><select id="actSchedule"><option value="fixed">Fixed daily minimum</option><option value="walking">Walking step progression</option><option value="exercise">Exercise progression</option><option value="study">Study progression</option><option value="meditation">Meditation progression</option></select></div><div class="grid2"><div class="field"><label for="actMinimum">Fixed-schedule minimum (minutes)</label><input id="actMinimum" type="number" min="1" max="1440" required value="' +
+      Math.min(1440, a?.minimum ?? 10) +
+      '"></div><div class="field"><label for="actStretch">Fixed-schedule Willpower (min; 0 off)</label><input id="actStretch" type="number" min="0" max="1440" required value="' +
+      Math.min(1440, a?.stretch ?? 20) +
+      '"></div></div><div class="field"><label for="actActivation">Progression activation (blank = first log)</label><input type="date" id="actActivation" value="' +
+      esc(a?.activation || "") +
+      '"></div><div class="field"><label for="actStarts">Penalties start (blank = first log)</label><input type="date" id="actStarts" value="' +
+      esc(a?.starts || "") +
+      '"></div><div class="field"><label for="actRate">XP rate</label><select id="actRate"><option value="normal">1 XP / 10 minutes</option><option value="slow">0.5 XP / 10 minutes</option><option value="clean">1 XP / 15 minutes</option><option value="work">0.5 XP / hour</option></select></div><div class="form-actions"><button class="primary" type="submit">Save activity</button>' +
+      (a
+        ? '<button type="button" id="archiveActivity">' +
+          (a.archived ? "Restore" : "Archive") +
+          "</button>"
+        : "") +
+      '</div></form><p class="muted">Rules use continuous intervals; exercise uses a rolling window. Archiving pauses penalties without deleting progress.</p>',
+  );
+  $("actRule").value = a?.rule || "none";
+  $("actRate").value =
+    a?.step === 60 ? "work" : a?.step === 15 ? "clean" : a?.rate === 0.5 ? "slow" : "normal";
+  $("actAttr").value = a?.attr || guessAttr($("actName").value);
+  $("actSchedule").value = a?.schedule || "fixed";
+  if (!a)
+    $("actName").oninput = () => {
+      $("actAttr").value = guessAttr($("actName").value);
+    };
+  const change = () => {
+    const r = $("actRule").value;
+    $("targetField").hidden = r === "none";
+    $("actTarget").min = r === "none" ? 0 : 1;
+    $("actTarget").max = r === "weekly" ? 7 : 365;
+    if (r === "weekly" && Number($("actTarget").value) < 1) $("actTarget").value = 1;
+    if (r === "weekly" && Number($("actTarget").value) > 7) $("actTarget").value = 7;
+  };
+  $("actRule").onchange = change;
+  change();
+  $("activityForm").onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("actName").value.trim(),
+      icon = $("actIcon").value.trim(),
+      rule = $("actRule").value,
+      target = rule === "none" ? 0 : Number($("actTarget").value),
+      type = $("actRate").value,
+      step = type === "work" ? 60 : type === "clean" ? 15 : 10,
+      rate = ["work", "slow"].includes(type) ? 0.5 : 1;
+    if (!name || !icon) return;
+    const starts = $("actStarts").value || null,
+      activation = $("actActivation").value || null,
+      schedule = $("actSchedule").value,
+      attr = $("actAttr").value,
+      minimum = Number($("actMinimum").value),
+      stretch = Number($("actStretch").value);
+    if (
+      a?.schedule === "walking" &&
+      schedule !== "walking" &&
+      state.logs.some((l) => l.activity === a.id && l.steps !== undefined)
+    )
+      return notify("Create a separate minutes-based activity");
+    if (rule === "weekly" && schedule !== "exercise")
+      return notify("Choose continuous inactivity for this activity");
+    const extra = { attr, minimum, stretch, schedule, activation };
+    if (a) {
+      if (a.step !== step) a.carry = 0;
+      Object.assign(a, { name, icon, rule, target, step, rate, starts }, extra);
+    } else
+      state.activities.push({
+        ...mkActivity(name, icon, rule, target, step, rate, starts),
+        ...extra,
+      });
+    save();
+    closeDialog();
+    render();
+    notify("Activity saved");
+  };
+  if (a)
+    $("archiveActivity").onclick = () => {
+      if (state.timer?.activity === a.id) return notify("Finish or cancel the timer first");
+      a.archived = !a.archived;
+      if (!a.archived) a.starts = dayAdd(gameDay(), 1);
+      save();
+      closeDialog();
+      render();
+    };
+}
+
+function rewardDialog(id) {
+  const r = state.rewards.find((r) => r.id === id);
+  openDialog(
+    "<h2>" +
+      (r ? "Edit reward" : "New reward") +
+      '</h2><form id="rewardForm"><div class="field"><label for="rewardName">Reward name</label><input required id="rewardName" maxlength="100" value="' +
+      esc(r?.name || "") +
+      '"></div><div class="grid2"><div class="field"><label for="rewardEggs">Eggs required</label><input required type="number" id="rewardEggs" min="1" max="100000" value="' +
+      (r?.eggs || 5) +
+      '"></div><div class="field"><label for="rewardPrice">Budget (₹)</label><input required type="number" id="rewardPrice" min="0" max="1000000000" value="' +
+      (r?.price ?? 250) +
+      '"></div></div><div class="form-actions"><button class="primary">Save reward</button>' +
+      (r ? '<button type="button" class="danger" id="removeReward">Remove</button>' : "") +
+      "</div></form>",
+  );
+  $("rewardForm").onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("rewardName").value.trim();
+    if (!name) return;
+    const data = {
+      name,
+      eggs: Number($("rewardEggs").value),
+      price: Number($("rewardPrice").value),
+    };
+    if (r) Object.assign(r, data);
+    else if (state.rewards.length < 100) state.rewards.push({ id: uid(), ...data });
+    else return notify("Maximum 100 rewards");
+    save();
+    closeDialog();
+    render();
+    notify("Reward saved");
+  };
+  if (r)
+    $("removeReward").onclick = () => {
+      state.rewards = state.rewards.filter((x) => x.id !== r.id);
+      save();
+      closeDialog();
+      render();
+    };
+}
+function redeem(id) {
+  const r = state.rewards.find((r) => r.id === id);
+  if (!r || eggs() < r.eggs) return;
+  openDialog(
+    "<h2>Redeem reward?</h2><p>" +
+      esc(r.name) +
+      " · " +
+      r.eggs +
+      ' golden eggs</p><p class="muted">Your spending limit is ' +
+      money(r.price) +
+      '. This records a redemption only.</p><div class="form-actions"><button id="confirmRedeem" class="primary">Redeem ' +
+      r.eggs +
+      ' eggs</button><button id="cancelRedeem">Cancel</button></div>',
+  );
+  $("confirmRedeem").onclick = () => {
+    if (eggs() < r.eggs) return;
+    state.redemptions.push({
+      id: uid(),
+      name: r.name,
+      eggs: r.eggs,
+      price: r.price,
+      date: gameDay(),
+    });
+    save();
+    closeDialog();
+    render();
+    notify("Reward redeemed!");
+  };
+  $("cancelRedeem").onclick = closeDialog;
+}

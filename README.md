@@ -22,14 +22,43 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 
 - `public/index.html`: page structure, headings, sections and navigation.
 - `public/css/styles.css`: colors, typography, spacing, responsive desktop/mobile layout.
-- `public/js/state.js`: shared utility functions, default activities and reward settings, character attributes, care item definitions, data schema, migration and validation.
-- `public/js/game.js`: state loading and saving, XP, levels, decay, streaks, game-day reset, care scoring, walking, entertainment and exercise progression.
-- `public/js/past-logs.js`: backdated activity, walking and care logging.
-- `public/js/snapshot.js`: shareable progress PNG and copyable log.
-- `public/js/ui.js`: rendering, radar charts, activity and reward dialogs, settings and controls.
-- `public/js/events.js`: event handlers, timer, backup/import, initialization.
 
-The JavaScript files are classic scripts loaded in order at the bottom of the HTML. They share the existing game state, so no imports or framework build system are required. Keep the script order, and define new shared constants before they are used. Existing code is kept largely unchanged to preserve the game behavior. You can use VS Code’s Format Document command (Shift+Alt+F on Windows) to reformat the HTML or JavaScript while editing. The rules are still in more than one file (defaults in state.js and calculations in game.js). To experiment with gameplay, make a JSON backup first.
+### Finding your way around public/js
+
+| Where to look | What it does |
+| --- | --- |
+| helpers.js, rules.js | Date and formatting helpers, activity defaults, stages and wear brackets |
+| state.js, validation.js, storage.js | Create, migrate, validate and save progress |
+| game.js, activities.js | Levels, recovery, activity logging, targets and attributes |
+| care.js, day-cycle.js | Preview care points and settle each finished day |
+| past-dialog.js, past-logs.js | Collect late entries and credit the difference |
+| ui.js, care-view.js, dialogs.js | Render screens and edit entries |
+| snapshot.js | Generate a progress image and text summary |
+| events.js | Wire up buttons, backups and startup |
+
+Start with the script tags at the bottom of `public/index.html`. These are classic scripts sharing one game state. Keep their order when adding files. The standalone builder reads the same tags.
+
+### Catch up on a missed day
+
+Choose **Today → Past day** or select an earlier date on the calendar. Enter the day's totals in one form, then choose **Save day**. For example, if 20 study minutes are already recorded and you studied for 50 minutes in total, enter 50. The game adds a 30-minute session. You can increase previously saved totals. Closed penalties and the entertainment bank stay unchanged.
+
+### My garden
+
+The garden on Today counts from your saved start date through 31 December 2027, inclusive. Each day with an activity or care entry lights one star. The moon moves each game day. Roots grow with XP and days logged. Reaching Level 1 unlocks the sprout permanently, and higher levels add leaves. The garden uses existing save data and awards no extra points.
+
+The countdown stops at the finish date. You can still open your history, export progress and log entries afterward.
+
+### Score log
+
+Open **Today → Score log** to review daily XP and attribute changes. Expand a day for the individual entries. Use the date picker for an older day. The log reads saved sessions, XP adjustments and attribute changes without rescoring history. See [the scoring reference](SCORING.md) for the calculations.
+
+### Invisalign scoring
+
+Edit [public/js/rules.js](public/js/rules.js) to change the calculation. `WEAR_XP_STEP` sets the size of one deduction in multiples of 0.25 XP. Both lower brackets deduct one step each. The 15 to under 20 bracket earns one step and 20+ earns two. Keep `WEAR_RULES` in order because saves store the selected index.
+
+Wear changes character XP at day close for every game date. The amount is fixed even during recovery. Unlogged or cleared wear gives zero XP. Charisma applies separately. Settled records are preserved.
+
+Follow a click from `events.js` to `setCare` in `care-view.js`. In `care.js`, `carePoints` calculates the entry and `settleCare` applies it. Late entries in `past-logs.js` use the logged date and settle immediately.
 
 ## Generate one portable HTML file
 
@@ -49,7 +78,7 @@ The HTML file and a localhost page have different browser storage origins. They 
 2. On the localhost page, choose Settings > Import backup and select that JSON.
 3. Verify your level, logs and eggs before deleting or replacing anything.
 
-You only need to import once when moving to localhost, not after each code edit. When using the portable HTML on another device, use the same export/import workflow. A build contains the game code, not your private logged progress. The snapshot PNG is a visual log, not a restorable backup.
+Progress is stored under `lifeQuest.v1` in browser local storage. Use the same browser profile, address and port each time. A normal restart usually preserves saved entries. Unsaved form edits can be lost. Clearing site data or closing the last private window removes the corresponding save. Export a JSON backup before switching devices, clearing data or leaving private browsing. The standalone build and snapshot PNG cannot restore your saved progress.
 
 ## Tests
 

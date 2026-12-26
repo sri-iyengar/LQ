@@ -1,0 +1,289 @@
+"use strict";
+// Validate browser saves and imported backups before using them.
+function validateV2(s) {
+  const int = (n, min = 0, max = 1e12) => Number.isInteger(n) && n >= min && n <= max,
+    num = (n, min = -1e12, max = 1e12) =>
+      Number.isFinite(n) && n >= min && n <= max && Number.isInteger(n * 4),
+    str = (x, max = 200) => typeof x === "string" && x.length > 0 && x.length <= max,
+    dt = (x) =>
+      typeof x === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(x) &&
+      Number.isFinite(ordinal(x)) &&
+      dayAdd(x, 0) === x;
+  if (
+    !s ||
+    ![1, 2].includes(s.version) ||
+    !Array.isArray(s.activities) ||
+    !Array.isArray(s.rewards) ||
+    !Array.isArray(s.logs) ||
+    !Array.isArray(s.redemptions)
+  )
+    return false;
+  if (
+    s.activities.length < 1 ||
+    s.activities.length > 40 ||
+    s.rewards.length > 100 ||
+    !s.activities.every(
+      (a) =>
+        a &&
+        str(a.id) &&
+        str(a.name, 60) &&
+        str(a.icon, 12) &&
+        typeof a.archived === "boolean" &&
+        num(a.xp) &&
+        int(a.carry, 0, 59) &&
+        num(a.lifetimeXp, 0) &&
+        num(a.lost, 0) &&
+        a.xp + a.lost === a.lifetimeXp &&
+        (a.last === null || dt(a.last)),
+    )
+  )
+    return false;
+  const ids = new Set(s.activities.map((a) => a.id));
+  if (ids.size !== s.activities.length) return false;
+  if (
+    !s.logs.every(
+      (l) =>
+        l &&
+        str(l.id) &&
+        (ids.has(l.activity) || (s.version === 2 && l.activity === ENT)) &&
+        dt(l.date) &&
+        int(l.minutes, 1, 1440) &&
+        num(l.xp, 0) &&
+        typeof l.note === "string" &&
+        l.note.length <= 300,
+    )
+  )
+    return false;
+  if (
+    !s.rewards.every(
+      (r) => r && str(r.id) && str(r.name, 100) && int(r.eggs, 1, 100000) && int(r.price, 0, 1e9),
+    )
+  )
+    return false;
+  if (
+    !s.redemptions.every(
+      (r) =>
+        r &&
+        str(r.id) &&
+        str(r.name, 100) &&
+        int(r.eggs, 1, 100000) &&
+        int(r.price, 0, 1e9) &&
+        dt(r.date),
+    )
+  )
+    return false;
+  if (s.version === 1) {
+    if (!int(s.highest, -30, 970) || !s.activities.every((a) => a.xp >= 0 && a.carry < 10))
+      return false;
+  } else {
+    if (
+      !int(s.highest, START, 965) ||
+      !dt(s.gameDay) ||
+      !dt(s.penaltyStart) ||
+      ![240, 360].includes(s.allowance) ||
+      !int(s.bank, 0, 600) ||
+      !int(s.overflow, 0, 119) ||
+      !num(s.extraXP) ||
+      !Array.isArray(s.adjustments) ||
+      !s.adjustments.every((e) => e && dt(e.date) && str(e.label, 150) && num(e.xp))
+    )
+      return false;
+    if (
+      !s.activities.every(
+        (a) =>
+          ["none", "weekly", "gap"].includes(a.rule) &&
+          int(a.target, 0, 365) &&
+          [10, 15, 60].includes(a.step) &&
+          [0.5, 1].includes(a.rate) &&
+          a.carry < a.step &&
+          (a.starts === null || dt(a.starts)) &&
+          (a.rule !== "weekly" || (a.target >= 1 && a.target <= 7)),
+      )
+    )
+      return false;
+  }
+  if (s.redemptions.reduce((n, r) => n + r.eggs, 0) > s.highest + (s.version === 1 ? 30 : 35))
+    return false;
+  return (
+    s.timer === null ||
+    (s.timer &&
+      (ids.has(s.timer.activity) || (s.version === 2 && s.timer.activity === ENT)) &&
+      Number.isFinite(s.timer.started) &&
+      s.timer.started > 0)
+  );
+}
+
+function validate(s) {
+  if (!s || ![1, 2, 3].includes(s.version)) return false;
+  if (s.version !== 3) return validateV2(s);
+  const int = (n, min = 0, max = 1e9) => Number.isInteger(n) && n >= min && n <= max,
+    dt = (x) =>
+      typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) && Number.isFinite(ordinal(x)),
+    validString = (x, n = 200) => typeof x === "string" && x.length > 0 && x.length <= n;
+  if (!Array.isArray(s.logs) || !Array.isArray(s.activities)) return false;
+  const stepLogs = s.logs.filter((l) => l && l.steps !== undefined);
+  if (
+    !stepLogs.every(
+      (l) =>
+        int(l.steps, 0, 100000) &&
+        l.minutes === 0 &&
+        Number.isFinite(l.xp) &&
+        l.xp >= 0 &&
+        Number.isInteger(l.xp * 4) &&
+        l.xp <= 100 &&
+        dt(l.date) &&
+        s.activities.some((a) => a.id === l.activity && a.schedule === "walking"),
+    )
+  )
+    return false;
+  if (!validateV2({ ...s, version: 2, logs: s.logs.filter((l) => l.steps === undefined) }))
+    return false;
+  if (
+    !dt(s.attrStart) ||
+    !dt(s.careStart) ||
+    !s.attrScores ||
+    !ATTRS.every(([k]) => Number.isFinite(s.attrScores[k])) ||
+    !s.qualDays ||
+    !ACTIVE.every((k) => int(s.qualDays[k]))
+  )
+    return false;
+  if (
+    !s.activities.every(
+      (a) =>
+        ACTIVE.includes(a.attr) &&
+        int(a.minimum, 1, 100000) &&
+        int(a.stretch, 0, 100000) &&
+        ["walking", "exercise", "study", "meditation", "fixed"].includes(a.schedule) &&
+        (a.activation === null || dt(a.activation)),
+    )
+  )
+    return false;
+  if (
+    !Array.isArray(s.attrChanges) ||
+    !s.attrChanges.every(
+      (x) =>
+        x &&
+        dt(x.date) &&
+        ATTRS.some((y) => y[0] === x.attr) &&
+        validString(x.label) &&
+        Number.isFinite(x.points),
+    )
+  )
+    return false;
+  if (
+    !s.care ||
+    typeof s.care !== "object" ||
+    Array.isArray(s.care) ||
+    !Object.entries(s.care).every(
+      ([d, c]) =>
+        dt(d) &&
+        c &&
+        typeof c === "object" &&
+        Object.entries(c).every(([k, v]) =>
+          ["wear", "mirror"].includes(k)
+            ? int(v, -1, 3)
+            : k === "brushCount"
+              ? int(v, 0, 3)
+              : typeof v === "boolean",
+        ),
+    )
+  )
+    return false;
+  if (
+    !Array.isArray(s.skinLists) ||
+    s.skinLists.length !== 3 ||
+    !s.skinLists.every(
+      (list) =>
+        Array.isArray(list) &&
+        list.length >= 1 &&
+        list.length <= 12 &&
+        list.every((x) => validString(x, 80)),
+    )
+  )
+    return false;
+  if (
+    s.careItems !== undefined &&
+    (!Array.isArray(s.careItems) ||
+      s.careItems.length > 200 ||
+      new Set(s.careItems.map((x) => x?.id)).size !== s.careItems.length ||
+      !s.careItems.every(
+        (x) =>
+          x &&
+          validString(x.id, 100) &&
+          /^[a-zA-Z0-9_]+$/.test(x.id) &&
+          Object.hasOwn(careGroupNames, x.group) &&
+          validString(x.name, 80) &&
+          [0.05, 0.1, 0.2].includes(x.points) &&
+          typeof x.custom === "boolean" &&
+          typeof x.archived === "boolean",
+      ))
+  )
+    return false;
+  if (
+    s.careXP !== undefined &&
+    (!s.careXP ||
+      !Object.keys(careXPNames).every(
+        (k) =>
+          s.careXP[k] &&
+          Number.isFinite(s.careXP[k].xp) &&
+          s.careXP[k].xp >= 0 &&
+          Number.isInteger(s.careXP[k].xp * 4) &&
+          int(s.careXP[k].carry, 0, CARE_XP_COST - 1),
+      ))
+  )
+    return false;
+  if (s.journey !== undefined) {
+    const j = s.journey,
+      e = s.exercise,
+      c = s.collapse;
+    if (
+      !j ||
+      !dt(j.start) ||
+      !int(j.endDays) ||
+      !int(j.willDays) ||
+      !e ||
+      !int(e.stage, 0, 2) ||
+      !int(e.qualified) ||
+      !(e.start === null || dt(e.start)) ||
+      !Array.isArray(e.history) ||
+      !e.history.every((x) => x && dt(x.date) && int(x.stage, 0, 2)) ||
+      !Array.isArray(e.penalties) ||
+      !e.penalties.every(dt)
+    )
+      return false;
+    if (
+      !c ||
+      !Number.isFinite(c.peak) ||
+      !int(c.lostEggs) ||
+      c.lostEggs + s.redemptions.reduce((n, x) => n + x.eggs, 0) > s.highest - START ||
+      !int(c.stable, START, 965) ||
+      !int(c.candidate, START, 965) ||
+      !int(c.days) ||
+      !(c.until === null || dt(c.until)) ||
+      !Array.isArray(c.events) ||
+      !c.events.every(
+        (x) =>
+          x &&
+          dt(x.date) &&
+          int(x.lostEggs) &&
+          int(x.lostBank, 0, 600) &&
+          Number.isFinite(x.rollback),
+      )
+    )
+      return false;
+  }
+  return (
+    Array.isArray(s.milestones) &&
+    s.milestones.every(
+      (m) =>
+        m &&
+        validString(m.id) &&
+        validString(m.name, 120) &&
+        ACTIVE.includes(m.attr) &&
+        typeof m.evidence === "string" &&
+        m.evidence.length <= 500 &&
+        (m.completed === null || dt(m.completed)),
+    )
+  );
+}

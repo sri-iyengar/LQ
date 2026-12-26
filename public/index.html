@@ -1,32 +1,414 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#10151b">
-<title>Life Quest</title>
-<link rel="stylesheet" href="css/styles.css">
-</head>
-<body><main>
-<header class="top"><div><div class="wordmark">Life <span>Quest</span></div><div class="eyebrow" id="dateLabel"></div></div><button class="eggs quiet" data-tab="rewards" aria-label="View golden eggs and rewards"><i class="egg"></i><span id="headerEggs">0</span></button></header>
-<div id="storageWarning" class="banner" hidden>Browser storage is unavailable. Progress may disappear when you close this page. Export a backup from Settings before leaving.</div>
-<section class="page" id="today"><div class="dashboard-layout"><div class="dashboard-col">
-<div class="card hero"><div class="eyebrow">Character level</div><div class="level num" id="level">−35</div><div class="row between"><span class="muted" id="xpText">0 / 10 XP</span><span class="muted" id="nextText">Next: −34</span></div><div class="track"><div class="fill" id="xpFill"></div></div><div class="stats"><div class="stat"><strong class="num" id="dayMin">0m</strong><span class="muted">Today</span></div><div class="stat"><strong class="num" id="weekMin">0m</strong><span class="muted">Lifetime min</span></div><div class="stat"><strong class="num" id="dayCount">0/9</strong><span class="muted">Activities today</span></div></div></div>
-<div class="card"><div class="row between"><div class="grow"><div class="name" id="gameDay"></div><div class="muted" id="weekInfo"></div></div><div class="row" style="flex-wrap:wrap;justify-content:flex-end;gap:6px"><button id="pastLog" class="quiet">+ Past day</button><button id="newDay" class="primary">Start my day</button></div></div></div>
-<div class="card" id="timerCard" hidden><div class="row between"><div><div class="eyebrow">Active session</div><div class="name" id="timerName"></div></div><div class="timer num" id="timerTime">00:00</div></div><div class="form-actions"><button class="primary" id="finishTimer">Finish & log</button><button id="cancelTimer">Cancel</button></div></div>
-<div class="row between"><h2 class="section-title">Daily quests</h2><button class="quiet subtlebutton" id="addQuick">+ Activity</button></div><div class="card" id="tasks"></div>
-</div><div class="dashboard-col"><div class="card day-utility"><div class="row between"><div class="name">Stable checkpoint</div><strong id="stableLevel">−35</strong></div><p class="muted" id="collapseStatus"></p><div class="track"><div class="fill" id="collapseFill"></div></div></div><div class="card day-utility"><div class="row between"><div class="grow"><div class="eyebrow">Entertainment</div><div class="name" id="entToday" style="font-size:23px;color:var(--gold)">0h / 6h</div></div><button id="logEnt">+ Log</button></div><div class="track"><div class="fill" id="entFill"></div></div><div class="row between"><span class="muted" id="bankText"></span><span class="muted" id="entPenalty"></span></div><p class="muted" id="bankHint" style="margin:10px 0 0"></p></div>
-<div class="card"><div class="row between"><div><div class="eyebrow">Daily progress log</div><div class="name">Shareable snapshot</div></div></div><canvas class="snapshot-canvas" id="snapshotCanvas" width="800" height="534" role="img" aria-label="Life Quest progress snapshot"></canvas><div class="snapshot-actions"><button id="downloadSnapshot" class="primary">Save PNG</button><button id="copySnapshot">Copy log text</button></div><p class="muted" style="margin-bottom:0">A compact record of your current progress, ready to send or keep.</p></div><h2 class="section-title">XP adjustments</h2><div class="card" id="adjustments"></div><h2 class="section-title">Activity history</h2><div class="card"><div class="row between"><div class="name">Last 28 days</div><span class="muted">Any activity</span></div><div class="calendar" id="calendar"></div><div id="history"></div><button id="moreHistory" class="quiet" style="width:100%" hidden>Show more</button></div>
-</div></div>
-</section>
-<section class="page" id="skills" hidden><h1 class="section-title" style="margin-top:0">Character attributes</h1><div class="page-split"><div class="dashboard-col"><div class="card"><svg id="attrRadar" class="chart" viewBox="0 0 340 290" role="img" aria-label="Character attribute radar chart"></svg><p class="muted" id="attrCaption"></p><div id="attrTiles" class="attrgrid"></div><p class="muted">Points represent repeated practice and habits, not measured ability. Positive attribute points accumulate from qualified days; negative values remain visible below the chart.</p></div><div class="row between"><h2 class="section-title">Mastery milestones</h2><button id="addMilestone" class="quiet subtlebutton">+ Milestone</button></div><div id="milestones" class="card"></div></div><div class="dashboard-col"><h2 class="section-title">Individual skill map</h2><div class="card"><div class="tabs" id="chartModes"><button data-mode="current" class="active">Skill XP</button><button data-mode="month">30 days</button><button data-mode="lifetime">Lifetime</button></div><svg id="radar" class="chart" viewBox="0 0 340 290" role="img" aria-label="Radar chart showing skill development"></svg><div class="muted" id="radarCaption"></div></div><div class="card"><div class="stats" style="margin:0"><div class="stat"><strong id="currentXp">0</strong><span class="muted">Current XP</span></div><div class="stat"><strong id="lifetimeXp">0</strong><span class="muted">Lifetime skill XP</span></div><div class="stat"><strong id="lostXp">0</strong><span class="muted">XP deducted</span></div></div><div id="skillList"></div></div></div></div></section>
-<section class="page" id="care" hidden><h1 class="section-title" style="margin-top:0">Personal care</h1><div class="page-split"><div class="dashboard-col"><div class="card"><div class="row between"><div><div class="eyebrow">Charisma · self-care</div><div class="level" id="careScore" style="font-size:36px;margin:8px 0">0</div></div><div class="muted" id="careDate"></div></div><div class="muted" id="careHint"></div><div class="row between" style="margin-top:12px"><span class="name">Character XP from care</span><strong id="careXPValue">0 XP</strong></div><div class="muted" id="careXPNote"></div></div><div class="card" id="walkingCare"></div><div class="card" id="careChecks"></div></div><div class="dashboard-col"><div class="card"><div class="row between"><div class="name" id="skinTitle">Basic skincare</div><button id="editSkin" class="quiet subtlebutton">+ Checkbox</button></div><div class="muted" id="skinStage"></div><div id="skinChecks"></div></div><div class="card"><div class="row between"><div class="name">Getting ready</div><button data-addcare="extras" class="quiet subtlebutton">+ Checkbox</button></div><div class="muted" id="extraCareXP"></div><div id="extraCareChecks"></div></div><div class="card"><div class="name">Invisalign wear</div><div class="careselect" id="alignerChoices" style="margin-top:12px"></div><p class="muted">Personal wear log; these bands are game scores, not treatment targets.</p></div><div class="card"><div class="name">Self-perception</div><div class="muted">How you feel about your appearance today</div><div class="careselect" id="mirrorChoices" style="margin-top:12px"></div></div><h2 class="section-title">Attribute adjustments</h2><div class="card" id="careHistory"></div></div></div></section>
-<section class="page" id="rewards" hidden><h1 class="section-title" style="margin-top:0">Reward shop</h1><div class="card hero"><div class="eyebrow">Golden eggs available</div><div class="row"><i class="egg reward-egg"></i><div class="level" id="eggTotal" style="margin:7px 0">0</div></div><div class="muted" id="eggSummary"></div><div class="track"><div class="fill" id="eggProgress"></div></div><div class="muted" id="eggNext"></div></div><div class="row between"><h2 class="section-title">Redeem eggs</h2><button class="quiet subtlebutton" id="addReward">+ Reward</button></div><div class="card" id="rewardList"></div><div class="muted" style="padding:0 4px">A redemption records permission to buy a reward within your chosen budget. No actual purchase is made.</div><h2 class="section-title">Redemption history</h2><div class="card" id="redemptions"></div></section>
-<section class="page" id="settings" hidden><h1 class="section-title" style="margin-top:0">Settings</h1><div class="card"><div class="row between"><div class="name">Activities</div><button id="addActivity" class="quiet subtlebutton">+ Add</button></div><div id="activitySettings"></div></div><div class="card"><div class="name">Progression rules</div><p class="muted">Level −35, 5% increasing level requirements. No daily XP caps: study, reading and creation earn 0.5 XP/10 min; cleaning 1/15 min; exercise, meditation and journaling 1/10 min; office work 0.5/hour; walking 1 XP/6K plus 0.5 per additional 1K. Partial time carries forward. Activity inactivity intervals deduct 1 XP and 0.25 END; walking missed target deducts 1 XP and 0.25 STR. Exercise: rolling 2, 3, 4 workouts in 7 days; promotion after 10 then 15 qualified days; 3 penalties in 30 days demote a stage.</p><p class="muted">Each 10 qualifying days earns 1 active attribute point. Ten successful days with two commitments earn 1 END, ten days exceeding a commitment earn 1 WIL. Positive care CHA capped at 0.10/day; every 0.50 care credits in a section earns 1 XP. Entertainment: 6 hours/day before level 0, 4 after; 10-hour bank, overflow discarded. Excess costs 1 XP/hour before 0 then 2. Collapse: 15/10/5 XP drawdown thresholds for repeat collapses in 30 days; loss of unspent eggs and bank, half XP for next 3 days, checkpoint rollback from third collapse. Stable checkpoints every five levels secured after 14 days. Mastery is preserved.</p></div>
-<div class="card"><div class="name">Your data</div><p class="muted">Progress saves automatically in this browser when storage is supported. Download a JSON backup regularly. Import it to restore your progress on another browser or device.</p><div class="grid2"><button id="export" class="primary">Export backup</button><button id="import">Import backup</button></div><input id="fileInput" type="file" accept=".json,application/json" hidden></div><div class="card dangerzone"><div class="name">Reset game</div><p class="muted">Deletes all progress, rewards and custom activities from this browser.</p><button id="reset" class="danger">Reset everything</button></div></section>
-</main><nav class="nav" aria-label="Main navigation"><div class="desktop-brand">Life Quest</div><button class="active" data-tab="today"><span>⌂</span>Today</button><button data-tab="skills"><span>◇</span>Skills</button><button data-tab="care"><span>♡</span>Care</button><button data-tab="rewards"><span>✦</span>Rewards</button><button data-tab="settings"><span>⚙</span>Settings</button></nav>
-<dialog id="dialog"><button class="close quiet" id="closeDialog" aria-label="Close">✕</button><div id="dialogBody"></div></dialog><div class="toast" id="toast" role="status" hidden></div>
-<script src="js/state.js"></script>
-<script src="js/game.js"></script>
-<script src="js/past-logs.js"></script>
-<script src="js/snapshot.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/events.js"></script></body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#10151b" />
+    <title>Life Quest</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <main>
+      <header class="top">
+        <div>
+          <div class="wordmark">Life <span>Quest</span></div>
+          <div class="eyebrow" id="dateLabel"></div>
+        </div>
+        <button class="eggs quiet" data-tab="rewards" aria-label="View golden eggs and rewards">
+          <i class="egg"></i><span id="headerEggs">0</span>
+        </button>
+      </header>
+      <div id="storageWarning" class="banner" hidden>
+        Browser storage is unavailable. Progress may disappear when you close this page. Export a
+        backup from Settings before leaving.
+      </div>
+      <section class="page" id="today">
+        <div class="dashboard-layout">
+          <div class="dashboard-col">
+            <div class="card hero">
+              <div class="eyebrow">Character level</div>
+              <div class="level num" id="level">−35</div>
+              <div class="row between">
+                <span class="muted" id="xpText">0 / 10 XP</span
+                ><span class="muted" id="nextText">Next: −34</span>
+              </div>
+              <div class="track"><div class="fill" id="xpFill"></div></div>
+              <div class="stats">
+                <div class="stat">
+                  <strong class="num" id="dayMin">0m</strong><span class="muted">Today</span>
+                </div>
+                <div class="stat">
+                  <strong class="num" id="weekMin">0m</strong
+                  ><span class="muted">Lifetime min</span>
+                </div>
+                <div class="stat">
+                  <strong class="num" id="dayCount">0/9</strong
+                  ><span class="muted">Activities today</span>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="row between">
+                <div class="grow">
+                  <div class="name" id="gameDay"></div>
+                  <div class="muted" id="weekInfo"></div>
+                </div>
+                <div class="row" style="flex-wrap: wrap; justify-content: flex-end; gap: 6px">
+                  <button id="pastLog" class="quiet">+ Past day</button
+                  ><button id="newDay" class="primary">Start my day</button>
+                </div>
+              </div>
+            </div>
+            <div class="card" id="timerCard" hidden>
+              <div class="row between">
+                <div>
+                  <div class="eyebrow">Active session</div>
+                  <div class="name" id="timerName"></div>
+                </div>
+                <div class="timer num" id="timerTime">00:00</div>
+              </div>
+              <div class="form-actions">
+                <button class="primary" id="finishTimer">Finish & log</button
+                ><button id="cancelTimer">Cancel</button>
+              </div>
+            </div>
+            <div class="row between">
+              <h2 class="section-title">Daily quests</h2>
+              <button class="quiet subtlebutton" id="addQuick">+ Activity</button>
+            </div>
+            <div class="card">
+              <div class="task">
+                <div class="taskicon" aria-hidden="true">♡</div>
+                <div class="grow">
+                  <div class="name">Care</div>
+                  <div class="muted" id="careQuest"></div>
+                  <div class="muted tiny" id="careQuestScore"></div>
+                </div>
+                <button data-tab="care">Open care</button>
+              </div>
+              <div id="tasks"></div>
+            </div>
+          </div>
+          <div class="dashboard-col">
+            <section class="card garden" aria-labelledby="gardenTitle">
+              <div class="row between">
+                <div>
+                  <div class="eyebrow">My garden</div>
+                  <h2 id="gardenTitle"></h2>
+                </div>
+                <span id="gardenDays"></span>
+              </div>
+              <div id="gardenScene" aria-hidden="true"></div>
+              <div class="row between garden-caption">
+                <strong id="gardenMilestone"></strong>
+                <span id="gardenLevel"></span>
+              </div>
+              <div class="track"><div class="fill" id="gardenFill"></div></div>
+              <p id="gardenHint" class="muted"></p>
+              <div class="row between garden-footer">
+                <span id="gardenFinish"></span><span id="gardenRemaining"></span>
+              </div>
+            </section>
+            <div class="card day-utility">
+              <div class="row between">
+                <div class="name">Stable checkpoint</div>
+                <strong id="stableLevel">−35</strong>
+              </div>
+              <p class="muted" id="collapseStatus"></p>
+              <div class="track"><div class="fill" id="collapseFill"></div></div>
+            </div>
+            <div class="card day-utility">
+              <div class="row between">
+                <div class="grow">
+                  <div class="eyebrow">Entertainment</div>
+                  <div class="name" id="entToday" style="font-size: 23px; color: var(--gold)">
+                    0h / 6h
+                  </div>
+                </div>
+                <button id="logEnt">+ Log</button>
+              </div>
+              <div class="track"><div class="fill" id="entFill"></div></div>
+              <div class="row between">
+                <span class="muted" id="bankText"></span><span class="muted" id="entPenalty"></span>
+              </div>
+              <p class="muted" id="bankHint" style="margin: 10px 0 0"></p>
+            </div>
+            <div class="card">
+              <div class="row between">
+                <div>
+                  <div class="eyebrow">Daily progress log</div>
+                  <div class="name">Shareable snapshot</div>
+                </div>
+              </div>
+              <canvas
+                class="snapshot-canvas"
+                id="snapshotCanvas"
+                width="800"
+                height="534"
+                role="img"
+                aria-label="Life Quest progress snapshot"
+              ></canvas>
+              <div class="snapshot-actions">
+                <button id="downloadSnapshot" class="primary">Save PNG</button
+                ><button id="copySnapshot">Copy log text</button>
+              </div>
+              <p class="muted" style="margin-bottom: 0">
+                A compact record of your current progress, ready to send or keep.
+              </p>
+            </div>
+            <h2 class="section-title">Score log</h2>
+            <div class="card">
+              <div class="score-filters">
+                <label>Game date<input type="date" id="scoreDate" /></label>
+                <label
+                  >Show<select id="scoreType">
+                    <option value="">All scores</option>
+                    <option value="xp">XP only</option>
+                    <option value="attr">Attributes only</option>
+                  </select></label
+                >
+                <button class="quiet" id="resetScores">Reset filters</button>
+              </div>
+              <p class="muted">Recorded scores only. Care and daily penalties post at day close.</p>
+              <div id="scoreLog"></div>
+              <button id="moreScores" class="quiet" hidden>Show older days</button>
+            </div>
+            <h2 class="section-title">Activity history</h2>
+            <div class="card">
+              <div class="row between">
+                <div class="name">Last 28 days</div>
+                <span class="muted">Any activity</span>
+              </div>
+              <div class="calendar" id="calendar"></div>
+              <div id="history"></div>
+              <button id="moreHistory" class="quiet" style="width: 100%" hidden>Show more</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="page" id="skills" hidden>
+        <h1 class="section-title" style="margin-top: 0">Character attributes</h1>
+        <div class="page-split">
+          <div class="dashboard-col">
+            <div class="card">
+              <svg
+                id="attrRadar"
+                class="chart"
+                viewBox="0 0 340 290"
+                role="img"
+                aria-label="Character attribute radar chart"
+              ></svg>
+              <p class="muted" id="attrCaption"></p>
+              <div id="attrTiles" class="attrgrid"></div>
+              <p class="muted">
+                Points represent repeated practice and habits, not measured ability. Positive
+                attribute points accumulate from qualified days; negative values remain visible
+                below the chart.
+              </p>
+            </div>
+            <div class="row between">
+              <h2 class="section-title">Mastery milestones</h2>
+              <button id="addMilestone" class="quiet subtlebutton">+ Milestone</button>
+            </div>
+            <div id="milestones" class="card"></div>
+          </div>
+          <div class="dashboard-col">
+            <h2 class="section-title">Individual skill map</h2>
+            <div class="card">
+              <div class="tabs" id="chartModes">
+                <button data-mode="current" class="active">Skill XP</button
+                ><button data-mode="month">30 days</button
+                ><button data-mode="lifetime">Lifetime</button>
+              </div>
+              <svg
+                id="radar"
+                class="chart"
+                viewBox="0 0 340 290"
+                role="img"
+                aria-label="Radar chart showing skill development"
+              ></svg>
+              <div class="muted" id="radarCaption"></div>
+            </div>
+            <div class="card">
+              <div class="stats" style="margin: 0">
+                <div class="stat">
+                  <strong id="currentXp">0</strong><span class="muted">Current XP</span>
+                </div>
+                <div class="stat">
+                  <strong id="lifetimeXp">0</strong><span class="muted">Lifetime skill XP</span>
+                </div>
+                <div class="stat">
+                  <strong id="lostXp">0</strong><span class="muted">XP deducted</span>
+                </div>
+              </div>
+              <div id="skillList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="page" id="care" hidden>
+        <h1 class="section-title" style="margin-top: 0">Personal care</h1>
+        <div class="page-split">
+          <div class="dashboard-col">
+            <div class="card">
+              <div class="row between">
+                <div>
+                  <div class="eyebrow">Charisma · self-care</div>
+                  <div class="level" id="careScore" style="font-size: 36px; margin: 8px 0">0</div>
+                </div>
+                <div class="muted" id="careDate"></div>
+              </div>
+              <div class="muted" id="careHint"></div>
+              <div class="row between" style="margin-top: 12px">
+                <span class="name">Character XP from care</span
+                ><strong id="careXPValue">0 XP</strong>
+              </div>
+              <div class="muted" id="careXPNote"></div>
+            </div>
+            <div class="card" id="walkingCare"></div>
+            <div class="card" id="careChecks"></div>
+          </div>
+          <div class="dashboard-col">
+            <div class="card">
+              <div class="row between">
+                <div class="name" id="skinTitle">Basic skincare</div>
+                <button id="editSkin" class="quiet subtlebutton">+ Checkbox</button>
+              </div>
+              <div class="muted" id="skinStage"></div>
+              <div id="skinChecks"></div>
+            </div>
+            <div class="card">
+              <div class="row between">
+                <div class="name">Getting ready</div>
+                <button data-addcare="extras" class="quiet subtlebutton">+ Checkbox</button>
+              </div>
+              <div class="muted" id="extraCareXP"></div>
+              <div id="extraCareChecks"></div>
+            </div>
+            <div class="card">
+              <div class="name">Invisalign wear</div>
+              <div class="careselect" id="alignerChoices" style="margin-top: 12px"></div>
+              <p class="muted">
+                Personal wear log; these bands are game scores, not treatment targets.
+              </p>
+            </div>
+            <div class="card">
+              <div class="name">Self-perception</div>
+              <div class="muted">How you feel about your appearance today</div>
+              <div class="careselect" id="mirrorChoices" style="margin-top: 12px"></div>
+            </div>
+            <h2 class="section-title">Attribute adjustments</h2>
+            <div class="card" id="careHistory"></div>
+          </div>
+        </div>
+      </section>
+      <section class="page" id="rewards" hidden>
+        <h1 class="section-title" style="margin-top: 0">Reward shop</h1>
+        <div class="card hero">
+          <div class="eyebrow">Golden eggs available</div>
+          <div class="row">
+            <i class="egg reward-egg"></i>
+            <div class="level" id="eggTotal" style="margin: 7px 0">0</div>
+          </div>
+          <div class="muted" id="eggSummary"></div>
+          <div class="track"><div class="fill" id="eggProgress"></div></div>
+          <div class="muted" id="eggNext"></div>
+        </div>
+        <div class="row between">
+          <h2 class="section-title">Redeem eggs</h2>
+          <button class="quiet subtlebutton" id="addReward">+ Reward</button>
+        </div>
+        <div class="card" id="rewardList"></div>
+        <div class="muted" style="padding: 0 4px">
+          A redemption records permission to buy a reward within your chosen budget. No actual
+          purchase is made.
+        </div>
+        <h2 class="section-title">Redemption history</h2>
+        <div class="card" id="redemptions"></div>
+      </section>
+      <section class="page" id="settings" hidden>
+        <h1 class="section-title" style="margin-top: 0">Settings</h1>
+        <div class="card">
+          <div class="row between">
+            <div class="name">Activities</div>
+            <button id="addActivity" class="quiet subtlebutton">+ Add</button>
+          </div>
+          <div id="activitySettings"></div>
+        </div>
+        <div class="card">
+          <div class="name">Progression rules</div>
+          <p class="muted">
+            Level −35, 5% increasing level requirements. No daily XP caps: study, reading and
+            creation earn 0.5 XP/10 min; cleaning 1/15 min; exercise, meditation and journaling 1/10
+            min; office work 0.5/hour; walking 1 XP at the daily goal plus 0.5 per additional 1K.
+            The walking goal starts at 4K and rises by 1K after each 10-day streak, up to 6K.
+            Partial time carries forward. Activity inactivity intervals deduct 1 XP and 0.25 END;
+            walking missed target deducts 1 XP and 0.25 STR. Exercise: rolling 2, 3, 4 workouts in 7
+            days; promotion after 10 then 15 qualified days; 3 penalties in 30 days demote a stage.
+          </p>
+          <p class="muted">
+            Each 10 qualifying days earns 1 active attribute point. Ten successful days with two
+            commitments earn 1 END, ten days exceeding a commitment earn 1 WIL. Each care action
+            adds its full CHA value. Each section earns 1 base XP per 0.50 eligible CHA.
+            Entertainment: 6 hours/day before level 0, 4 after; 10-hour bank, overflow discarded.
+            Excess costs 1 XP/hour before 0 then 2. Collapse: 15/10/5 XP drawdown thresholds for
+            repeat collapses in 30 days; loss of unspent eggs and bank, half XP for next 3 days,
+            checkpoint rollback from third collapse. Stable checkpoints every five levels secured
+            after 14 days. Mastery is preserved.
+          </p>
+        </div>
+        <div class="card">
+          <div class="name">Your data</div>
+          <p class="muted">
+            Progress saves locally in this browser profile for this site. Clearing site data removes
+            it. Private browsing saves disappear when the last private window closes. Export a JSON
+            backup regularly and import it here to restore your progress.
+          </p>
+          <div class="grid2">
+            <button id="export" class="primary">Export backup</button
+            ><button id="import">Import backup</button>
+          </div>
+          <input id="fileInput" type="file" accept=".json,application/json" hidden />
+        </div>
+        <div class="card dangerzone">
+          <div class="name">Reset game</div>
+          <p class="muted">
+            Deletes all progress, rewards and custom activities from this browser.
+          </p>
+          <button id="reset" class="danger">Reset everything</button>
+        </div>
+      </section>
+    </main>
+    <nav class="nav" aria-label="Main navigation">
+      <div class="desktop-brand">Life Quest</div>
+      <button class="active" data-tab="today"><span>⌂</span>Today</button
+      ><button data-tab="skills"><span>◇</span>Skills</button
+      ><button data-tab="care"><span>♡</span>Care</button
+      ><button data-tab="rewards"><span>✦</span>Rewards</button
+      ><button data-tab="settings"><span>⚙</span>Settings</button>
+    </nav>
+    <dialog id="dialog">
+      <button class="close quiet" id="closeDialog" aria-label="Close">✕</button>
+      <div id="dialogBody"></div>
+    </dialog>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <script src="js/helpers.js"></script>
+    <script src="js/rules.js"></script>
+    <script src="js/state.js"></script>
+    <script src="js/validation.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/activities.js"></script>
+    <script src="js/care.js"></script>
+    <script src="js/day-cycle.js"></script>
+    <script src="js/past-logs.js"></script>
+    <script src="js/past-dialog.js"></script>
+    <script src="js/garden.js"></script>
+    <script src="js/snapshot.js"></script>
+    <script src="js/score-log.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/care-view.js"></script>
+    <script src="js/dialogs.js"></script>
+    <script src="js/events.js"></script>
+  </body>
+</html>
