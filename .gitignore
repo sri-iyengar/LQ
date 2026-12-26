@@ -1,0 +1,4 @@
+node_modules/
+dist/
+*.log
+Life_Quest_backup_*.json
