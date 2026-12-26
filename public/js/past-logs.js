@@ -49,7 +49,39 @@ function finishPast(d, message) {
   notify(message);
   return true;
 }
-function addPastSession(d, id, minutes, note = "") {
+// Apply a whole date to a draft. No partial XP, saves or notifications if a row fails.
+function savePastDay(date, entries) {
+  if (!validPast(date)) return "Choose a date before the current game day.";
+  if (!entries.length) return "Enter at least one new activity or care action.";
+  const original = state;
+  const deferSave = () => true;
+  let committed = false;
+  try {
+    state = JSON.parse(JSON.stringify(original));
+    for (const { kind, id, value, note, label } of entries) {
+      let ok = false;
+      if (kind === "time") ok = addPastSession(date, id, value, note, deferSave);
+      if (kind === "steps") ok = addPastSteps(date, id, value, deferSave);
+      if (kind === "care") ok = addPastCare(date, id, value, deferSave);
+      if (!ok) {
+        const hint = id.startsWith("skin_")
+          ? " Partial and full versions share a two-session limit."
+          : "";
+        return "Check " + label + ". No changes were saved." + hint;
+      }
+    }
+    syncHighest();
+    if (!validate(state)) return "Could not validate the day. No changes were saved.";
+    save();
+    if (!storageOK)
+      return "Browser storage failed. Your entries are still here. Free up space and retry.";
+    committed = true;
+    return "";
+  } finally {
+    if (!committed) state = original;
+  }
+}
+function addPastSession(d, id, minutes, note = "", finish = finishPast) {
   if (!validPast(d) || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return false;
   if (id === ENT) {
     state.logs.push({
@@ -60,7 +92,7 @@ function addPastSession(d, id, minutes, note = "") {
       xp: 0,
       note: note.slice(0, 300),
     });
-    return finishPast(d, "Past entertainment recorded; bank unchanged");
+    return finish(d, "Past entertainment recorded; bank unchanged");
   }
   const a = active().find((x) => x.id === id);
   if (!a || a.schedule === "walking") return false;
@@ -87,9 +119,9 @@ function addPastSession(d, id, minutes, note = "") {
     note: note.slice(0, 300),
   });
   creditPastQualification(d, before);
-  return finishPast(d, "Past session logged · +" + fmt(earned) + " XP");
+  return finish(d, "Past session logged · +" + fmt(earned) + " XP");
 }
-function addPastSteps(d, id, total) {
+function addPastSteps(d, id, total, finish = finishPast) {
   if (
     !validPast(d) ||
     !Number.isInteger(total) ||
@@ -137,9 +169,9 @@ function addPastSteps(d, id, total) {
       message += " · Today’s goal " + fmt(newGoal) + " steps (" + signedXP(change) + ")";
     }
   }
-  return finishPast(d, message);
+  return finish(d, message);
 }
-function addPastCare(d, key, value) {
+function addPastCare(d, key, value, finish = finishPast) {
   if (!validPast(d) || d < state.careStart) return false;
   const c = careRecord(d),
     before = carePoints(d),
@@ -211,5 +243,5 @@ function addPastCare(d, key, value) {
     if (added) adjust(d, careXPNames[k] + " · late care XP", added);
     xp += added;
   }
-  return finishPast(d, "Past care recorded · " + signedXP(xp));
+  return finish(d, "Past care recorded · " + signedXP(xp));
 }
