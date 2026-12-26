@@ -1,5 +1,9 @@
 "use strict";
 // Activity defaults, progression stages and care scoring.
+const JOURNEY_END = "2027-12-31";
+const SPROUT_LEVEL = 1;
+const WALKING_GOALS = [4000, 5000, 6000];
+const WALKING_STREAK_DAYS = 10;
 const definitions = [
   ["Walking", "🚶", "none", 0, 10, 1],
   ["Exercise", "🏋", "weekly", 4, 10, 1],
@@ -85,11 +89,11 @@ const STAGES = [
   { name: "Established", target: 4, min: 30, promote: 0 },
 ];
 // Saved wear values are indices. Keep this order compatible with existing backups.
+const WEAR_XP_STEP = 0.25;
 const WEAR_RULES = [
-  ["Under 8 hours", -0.25],
-  ["8 to under 15 hours", -0.1],
-  ["15–20 hours", 0.05],
-  ["Over 20 hours", 0.1],
-].map(([label, charisma]) => ({ label, charisma }));
-const WEAR_LABELS = WEAR_RULES.map((rule) => rule.label);
-const DAILY_CARE_CHA_CAP = 0.1;
+  { label: "Under 8 hours", charisma: -0.25, xp: -WEAR_XP_STEP },
+  { label: "8 to under 15 hours", charisma: -0.1, xp: -WEAR_XP_STEP },
+  { label: "15 to under 20 hours", charisma: 0.05, xp: WEAR_XP_STEP },
+  { label: "20+ hours", charisma: 0.1, xp: 2 * WEAR_XP_STEP },
+];
+const WEAR_XP_LABEL = "Invisalign · logged wear";

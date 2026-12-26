@@ -200,7 +200,7 @@ function upgradeJourney(s, d) {
       a.starts = today;
     }
     if (a.schedule === "walking") {
-      a.minimum = 6000;
+      a.minimum = WALKING_GOALS[0];
       a.stretch = 8000;
     }
   }

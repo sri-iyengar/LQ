@@ -37,11 +37,7 @@ function idleRun(date, test, start) {
   return n;
 }
 function careGap(date, test) {
-  return idleRun(
-    date,
-    test,
-    [state.careStart, state.penaltyStart, state.journey.start].sort().at(-1),
-  );
+  return idleRun(date, test, [state.careStart, state.journey.start].sort().at(-1));
 }
 
 const careKey = (id) => "careitem_" + id;
@@ -82,7 +78,6 @@ function careCount(date, key) {
 function carePoints(date) {
   if (date < state.careStart) return [];
   const record = careRecord(date),
-    penaltiesActive = date >= state.penaltyStart,
     items = [];
   const add = (p, label) => {
     if (p) items.push({ p, label });
@@ -93,7 +88,6 @@ function carePoints(date) {
       for (const item of checked) add(careItemPoints(item), name + " · " + careItemLabel(item));
     else if (record[key]) add(0.1, name + " · completed");
     else if (
-      penaltiesActive &&
       careGap(date, (x) => careDone(x, key)) >= gap + 1 &&
       careGap(date, (x) => careDone(x, key)) % (gap + 1) === 0
     )
@@ -101,12 +95,7 @@ function carePoints(date) {
   }
   const brushes = brushCount(date);
   if (brushes) add(0.05 * brushes, "Brushing · " + brushes + " completed");
-  if (
-    !brushed(date) &&
-    penaltiesActive &&
-    careGap(date, brushed) >= 2 &&
-    careGap(date, brushed) % 2 === 0
-  )
+  if (!brushed(date) && careGap(date, brushed) >= 2 && careGap(date, brushed) % 2 === 0)
     add(-0.2, "Brushing · missed 2-day interval");
 
   const skin = checkedItems(date, "skin");
@@ -119,11 +108,23 @@ function carePoints(date) {
     add(careItemPoints(item), "Getting ready · " + careItemLabel(item));
   if (record.ready && !gettingReady.length) add(0.05, "Getting ready · previous entry");
 
-  if (record.wear !== undefined && record.wear >= 0)
-    add(WEAR_RULES[record.wear]?.charisma, "Invisalign · logged wear");
+  const wear = WEAR_RULES[record.wear];
+  if (wear) items.push({ p: wear.charisma, label: WEAR_XP_LABEL, directXP: wear.xp });
   if (record.mirror !== undefined && record.mirror >= 0)
     add([-0.1, 0.05, 0.1][record.mirror], "Self-perception · logged");
-  return items.filter((x) => penaltiesActive || x.p > 0);
+  return items;
+}
+
+function signedXP(amount) {
+  return (amount > 0 ? "+" : "") + fmt(amount) + " XP";
+}
+
+function wearLabels() {
+  return WEAR_RULES.map(({ label, xp }) => label + " · " + signedXP(xp));
+}
+
+function wearXP(points) {
+  return points.find((point) => point.directXP !== undefined)?.directXP ?? 0;
 }
 
 function careXPGroup(label) {
@@ -137,18 +138,16 @@ function careXPGroup(label) {
 // Only positive care points earn XP. Accumulate hundredths to avoid rounding drift.
 function careCreditTotals(points) {
   const totals = Object.fromEntries(Object.keys(careXPNames).map((key) => [key, 0]));
-  for (const { label, p } of points) {
+  for (const { label, p, directXP } of points) {
+    // Direct XP replaces the old daily essentials credit for this entry.
+    if (directXP !== undefined) continue;
     const group = careXPGroup(label);
     if (group && p > 0) totals[group] += Math.round(p * 100);
   }
   return totals;
 }
 function carePositive(points) {
-  const positive = points.filter((point) => point.p > 0);
-  return Math.min(
-    DAILY_CARE_CHA_CAP,
-    positive.reduce((sum, point) => sum + point.p, 0),
-  );
+  return points.reduce((sum, point) => sum + Math.max(0, point.p), 0);
 }
 function previewCareCredit(group, points, multiplier) {
   const saved = state.careXP[group];
@@ -172,14 +171,13 @@ function careXPPreview(date, points = carePoints(date)) {
   );
 }
 function careCHA(points) {
-  return carePositive(points) + points.filter((x) => x.p < 0).reduce((n, x) => n + x.p, 0);
+  return Math.round(points.reduce((sum, point) => sum + point.p, 0) * 100) / 100;
 }
 function settleCare(date) {
   const points = carePoints(date),
     preview = careXPPreview(date, points);
-  const positive = carePositive(points);
-  if (positive) addAttr(date, "CHA", positive, "Care · daily practice");
-  for (const x of points) if (x.p < 0) addAttr(date, "CHA", x.p, x.label);
+  adjust(date, WEAR_XP_LABEL, wearXP(points));
+  for (const { p, label } of points) addAttr(date, "CHA", p, label);
   for (const [k, v] of Object.entries(preview)) {
     state.careXP[k].carry = v.carry;
     state.careXP[k].xp += v.added;

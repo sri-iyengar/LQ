@@ -6,7 +6,7 @@ function snapshotData() {
   return {
     d,
     lv,
-    day: Math.max(0, diff(d, state.journey.start)) + 1,
+    journey: journeyDates(),
     minutes: minutesFor(null, 1),
     lifetime: minutesFor(null),
     count: q.length,
@@ -27,9 +27,11 @@ function snapshotText() {
   return (
     "LIFE QUEST · " +
     x.d +
-    " · Day " +
-    x.day +
-    "/365\nLevel " +
+    " · " +
+    x.journey.label +
+    " · " +
+    x.journey.finish +
+    "\nLevel " +
     lvl(x.lv.level) +
     " | " +
     fmt(x.xp) +
@@ -75,7 +77,7 @@ function renderSnapshot() {
   fill("#121920", 0, 0, 800, 534);
   fill("#e4b66b", 0, 0, 800, 6);
   txt("LIFE QUEST", 28, 47, 21, "#e4b66b");
-  txt(x.d + "  /  DAY " + x.day + " OF 365", 28, 75, 17, "#a3aeb6");
+  txt(x.d + "  /  " + x.journey.label + "  /  " + x.journey.finish, 28, 75, 17, "#a3aeb6");
   txt("Level " + lvl(x.lv.level), 28, 142, 50, "#e4b66b", "Georgia");
   txt(fmt(x.eggs) + " golden eggs", 535, 115, 23, "#e4b66b");
   txt(fmt(x.xp) + " total XP", 535, 145, 21);

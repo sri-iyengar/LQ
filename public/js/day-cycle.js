@@ -1,7 +1,6 @@
 "use strict";
 // Settle each completed day before advancing the date.
 function closeDay(date, loggedDay) {
-  const penaltiesActive = date >= state.penaltyStart;
   let penalized = false;
   settleCare(date);
   if (loggedDay) {
@@ -25,19 +24,18 @@ function closeDay(date, loggedDay) {
       if (settleExercise(activity, date)) penalized = true;
       continue;
     }
-    if (!penaltiesActive) continue;
+
     if (activity.schedule === "walking") {
       if (!did(activity, date)) {
-        adjust(date, "Walking · 6K not reached", -1, activity);
+        const goal = walkingProgress(activity, date).goal;
+        adjust(date, "Walking · " + fmt(goal) + " steps not reached", -1, activity);
         addAttr(date, "STR", -0.25, "Walking · target missed");
         penalized = true;
       }
       continue;
     }
     if (activity.rule === "gap") {
-      const start = [activity.starts, activity.activation, state.penaltyStart, state.journey.start]
-          .sort()
-          .at(-1),
+      const start = [activity.starts, activity.activation, state.journey.start].sort().at(-1),
         interval = Math.max(1, activity.target),
         idle = idleRun(date, (x) => did(activity, x), start);
       if (idle >= interval && idle % interval === 0) {
