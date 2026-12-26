@@ -85,7 +85,6 @@ const STAGES = [
   { name: "Established", target: 4, min: 30, promote: 0 },
 ];
 // Saved wear values are indices. Keep this order compatible with existing backups.
-const WEAR_XP_START = "2026-12-27";
 const WEAR_XP_STEP = 0.25;
 const WEAR_RULES = [
   { label: "Under 8 hours", charisma: -0.25, xp: -WEAR_XP_STEP },

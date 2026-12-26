@@ -37,11 +37,7 @@ function idleRun(date, test, start) {
   return n;
 }
 function careGap(date, test) {
-  return idleRun(
-    date,
-    test,
-    [state.careStart, state.penaltyStart, state.journey.start].sort().at(-1),
-  );
+  return idleRun(date, test, [state.careStart, state.journey.start].sort().at(-1));
 }
 
 const careKey = (id) => "careitem_" + id;
@@ -82,7 +78,6 @@ function careCount(date, key) {
 function carePoints(date) {
   if (date < state.careStart) return [];
   const record = careRecord(date),
-    penaltiesActive = date >= state.penaltyStart,
     items = [];
   const add = (p, label) => {
     if (p) items.push({ p, label });
@@ -93,7 +88,6 @@ function carePoints(date) {
       for (const item of checked) add(careItemPoints(item), name + " · " + careItemLabel(item));
     else if (record[key]) add(0.1, name + " · completed");
     else if (
-      penaltiesActive &&
       careGap(date, (x) => careDone(x, key)) >= gap + 1 &&
       careGap(date, (x) => careDone(x, key)) % (gap + 1) === 0
     )
@@ -101,12 +95,7 @@ function carePoints(date) {
   }
   const brushes = brushCount(date);
   if (brushes) add(0.05 * brushes, "Brushing · " + brushes + " completed");
-  if (
-    !brushed(date) &&
-    penaltiesActive &&
-    careGap(date, brushed) >= 2 &&
-    careGap(date, brushed) % 2 === 0
-  )
+  if (!brushed(date) && careGap(date, brushed) >= 2 && careGap(date, brushed) % 2 === 0)
     add(-0.2, "Brushing · missed 2-day interval");
 
   const skin = checkedItems(date, "skin");
@@ -120,22 +109,17 @@ function carePoints(date) {
   if (record.ready && !gettingReady.length) add(0.05, "Getting ready · previous entry");
 
   const wear = WEAR_RULES[record.wear];
-  if (wear) {
-    if (date < WEAR_XP_START) add(wear.charisma, WEAR_XP_LABEL);
-    else items.push({ p: wear.charisma, label: WEAR_XP_LABEL, directXP: wear.xp });
-  }
+  if (wear) items.push({ p: wear.charisma, label: WEAR_XP_LABEL, directXP: wear.xp });
   if (record.mirror !== undefined && record.mirror >= 0)
     add([-0.1, 0.05, 0.1][record.mirror], "Self-perception · logged");
-  return items.filter((x) => penaltiesActive || x.p > 0);
+  return items;
 }
 
 function signedXP(amount) {
   return (amount > 0 ? "+" : "") + fmt(amount) + " XP";
 }
 
-function wearLabels(date) {
-  if (date < WEAR_XP_START)
-    return ["Under 8 hours", "8 to under 15 hours", "15–20 hours", "Over 20 hours"];
+function wearLabels() {
   return WEAR_RULES.map(({ label, xp }) => label + " · " + signedXP(xp));
 }
 

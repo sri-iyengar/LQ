@@ -539,7 +539,7 @@ function ruleStatus(a) {
       (stage.promote ? " · " + e.qualified + "/" + stage.promote + " to advance" : "")
     );
   }
-  const start = [a.starts, a.activation, state.penaltyStart, state.journey.start].sort().at(-1),
+  const start = [a.starts, a.activation, state.journey.start].sort().at(-1),
     idle = idleRun(gameDay(), (d) => did(a, d), start);
   return idle + " inactive · penalty every " + Math.max(1, a.target) + " days";
 }

@@ -155,7 +155,7 @@ function entSettlement() {
     excess,
     bank: Math.min(600, Math.max(0, available - used)),
     overflow: Math.max(0, available - used - 600),
-    penalty: gameDay() < state.penaltyStart ? 0 : Math.floor(excess / 60) * rate,
+    penalty: Math.floor(excess / 60) * rate,
   };
 }
 
@@ -182,7 +182,6 @@ function settleExercise(a, d) {
   const stage = STAGES[e.stage],
     last = e.penalties.at(-1);
   if (
-    d >= state.penaltyStart &&
     diff(d, e.start) >= 6 &&
     rollingExercise(a, d) < stage.target &&
     (!last || diff(d, last) >= 3)

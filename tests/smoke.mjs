@@ -79,15 +79,10 @@ function run(sources) {
       expected,
     );
   }
-  // Before the switch, positive wear still earns pooled essentials credit.
-  t('state.careXP.essentials.carry=45; state.care["2026-12-26"]={wear:3}');
-  const preview = t(
-    'careXPPreview("2026-12-26",carePoints("2026-12-26").filter(p=>p.label.startsWith("Invisalign"))).essentials',
-  );
-  assert.equal(preview.added, 1);
-  assert.equal(preview.carry, 5);
-  assert.equal(t("state.careXP.essentials.carry"), 45);
-  assert.equal(t("wearXP(carePoints(gameDay()))"), 0);
+  assert.equal(t("wearXP(carePoints(gameDay()))"), -0.25);
+  t('state=fresh("2025-02-10");advanceDay("2025-02-11");state.penaltyStart="2025-02-16"');
+  assert(t('addPastCare("2025-02-10","wear",0)'));
+  assert.equal(t("state.extraXP"), -0.25);
   for (const [wear, xp] of [-0.25, -0.25, 0.25, 0.5].entries()) {
     t('state=fresh("2026-12-27"); state.careXP.essentials.carry=45');
     t(`setCare("wear",${wear})`);

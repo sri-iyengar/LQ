@@ -42,7 +42,7 @@ Start with the script tags at the bottom of `public/index.html`. These are class
 
 Edit [public/js/rules.js](public/js/rules.js) to change the calculation. `WEAR_XP_STEP` sets the size of one deduction in multiples of 0.25 XP. Both lower brackets deduct one step each. The 15 to under 20 bracket earns one step and 20+ earns two. Keep `WEAR_RULES` in order because saves store the selected index.
 
-From `WEAR_XP_START` onward, wear changes character XP directly at day close. The amount is fixed even during recovery. Unlogged or cleared wear gives zero XP. Earlier dates keep their original care credits. Charisma still applies separately.
+Wear changes character XP at day close for every game date. The amount is fixed even during recovery. Unlogged or cleared wear gives zero XP. Charisma applies separately. Settled records are preserved.
 
 Follow a click from `events.js` to `setCare` in `care-view.js`. In `care.js`, `carePoints` calculates the entry and `settleCare` applies it. Late entries in `past-logs.js` use the logged date and settle immediately.
 
