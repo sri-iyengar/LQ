@@ -200,6 +200,32 @@ function entSettlement() {
   };
 }
 
+function usesMissPairs(a) {
+  return a.rule === "gap" && a.target === 2 && !["walking", "exercise"].includes(a.schedule);
+}
+
+// The open date occupies one slot in the window. Only the preceding six
+// completed dates can supply the first miss. A late qualifying log clears it.
+function pendingMiss(a, date) {
+  const start = [a.starts, a.activation, state.journey.start, dayAdd(date, 1 - MISS_PAIR_WINDOW)]
+    .sort()
+    .at(-1);
+  if (a.unpairedMiss !== undefined) {
+    const miss = a.unpairedMiss;
+    return miss && miss >= start && miss < date && !did(a, miss) ? miss : null;
+  }
+  // Older saves only recorded deductions. Carry forward the most recent
+  // unused miss without reopening or collecting charges for closed dates.
+  for (let d = dayAdd(date, -1); d >= start; d = dayAdd(d, -1)) {
+    if (
+      state.adjustments.some((e) => e.date === d && e.label === a.name + " · missed 2-day interval")
+    )
+      break;
+    if (!did(a, d)) return d;
+  }
+  return null;
+}
+
 function rollingExercise(a, d) {
   let n = 0;
   for (let i = 0; i < 7; i++) if (did(a, dayAdd(d, -i))) n++;

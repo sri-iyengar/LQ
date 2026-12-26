@@ -8,7 +8,8 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | --- | --- |
 | Timed activities | Add saved minutes to the session. Each complete step earns the activity rate. Carry leftover minutes forward. |
 | Walking | 1 XP at the current goal, then 0.5 XP per additional full 1,000 steps. Missing the daily target costs 1 XP and 0.25 STR. |
-| Consistency | Each completed inactivity interval costs 1 XP and 0.25 END. |
+| Two-day consistency targets | Each pair of missed minimums within seven game dates costs 1 XP and 0.25 END. Each activity tracks its own pair. |
+| Other inactivity intervals | Each completed interval of consecutive misses costs 1 XP and 0.25 END. |
 | Exercise | After seven days, missing the rolling stage target costs 1 XP and 0.25 END, at most once every three days. |
 | Entertainment | Each full hour beyond the allowance and bank costs 1 XP, or 2 XP with the four-hour allowance. |
 | Care actions | Each eligible action immediately earns 2 base XP per positive CHA. A +0.05 CHA action earns +0.10 XP, +0.10 earns +0.20 XP, and +0.20 earns +0.40 XP. Self-perception affects CHA only. |
@@ -16,6 +17,12 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Collapse | A third or later collapse within the rolling window can remove XP above the stable checkpoint. The recorded rollback appears once. |
 
 Recovery halves activity, walking and care action earnings. Direct wear adjustments and penalties stay fixed. Activity settings can override the defaults in [rules.js](public/js/rules.js). See [activities.js](public/js/activities.js), [day-cycle.js](public/js/day-cycle.js) and [game.js](public/js/game.js) for settlement.
+
+## Rolling seven-day rule
+
+Study, Meditate and Clean / Organize default to this rule. It also applies to custom timed activities with a two-day inactivity target. At day close the game checks the current date and the previous six dates. A qualifying day between misses does not erase the first miss. Skipping Tuesday, Thursday, Saturday and Sunday costs two penalties, on Thursday and Sunday. A lone Tuesday miss expires before the next Tuesday. Partial activity still earns XP.
+
+When upgrading, the most recent unused miss after the last recorded two-day deduction can count toward the next pair. No past penalties are added or recalculated. A late qualifying log can clear an outstanding miss before it is paired. Settled pairs stay closed.
 
 ## Care XP
 

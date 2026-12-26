@@ -109,6 +109,7 @@ function validateV2(s) {
         (a) =>
           ["none", "weekly", "gap"].includes(a.rule) &&
           int(a.target, 0, 365) &&
+          (a.unpairedMiss == null || dt(a.unpairedMiss)) &&
           [10, 15, 60].includes(a.step) &&
           [0.5, 1].includes(a.rate) &&
           a.carry < a.step &&

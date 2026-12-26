@@ -4,6 +4,7 @@ const JOURNEY_END = "2027-12-31";
 const SPROUT_LEVEL = 1;
 const WALKING_GOALS = [4000, 5000, 6000];
 const WALKING_STREAK_DAYS = 10;
+const MISS_PAIR_WINDOW = 7;
 const definitions = [
   ["Walking", "🚶", "none", 0, 10, 1],
   ["Exercise", "🏋", "weekly", 4, 10, 1],

@@ -219,7 +219,7 @@ function activityDialog(id) {
           (a.archived ? "Restore" : "Archive") +
           "</button>"
         : "") +
-      '</div></form><p class="muted">Rules use continuous intervals; exercise uses a rolling window. Archiving pauses penalties without deleting progress.</p>',
+      '</div></form><p class="muted">Set the inactivity target to 2 to charge once for every pair of misses within 7 days. Other inactivity targets count consecutive misses. Exercise follows its own rolling schedule.</p>',
   );
   $("actRule").value = a?.rule || "none";
   $("actRate").value =
@@ -266,6 +266,7 @@ function activityDialog(id) {
       return notify("Choose continuous inactivity for this activity");
     const extra = { attr, minimum, stretch, schedule, activation };
     if (a) {
+      if (a.rule !== rule || a.target !== target || a.schedule !== schedule) a.unpairedMiss = null;
       if (a.step !== step) a.carry = 0;
       Object.assign(a, { name, icon, rule, target, step, rate, starts }, extra);
     } else

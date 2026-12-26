@@ -64,6 +64,60 @@ function run(sources) {
   });
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });
   const t = (s) => vm.runInContext(s, ctx);
+  // Monday through Sunday. Qualifying days separate misses without resetting them.
+  t(
+    'state=fresh("2026-12-21");const study=()=>active().find(a=>a.schedule==="study");const studyCharges=()=>state.adjustments.filter(e=>e.label.startsWith("Study ·"))',
+  );
+  for (const [i, minutes] of [30, 0, 30, 10, 30, 0, 0].entries()) {
+    if (minutes) t(`logActivity(study().id,${minutes})`);
+    if (i === 3) {
+      assert(t('ruleStatus(study()).includes("−1 XP")'));
+      assert.equal(t("studyCharges().length"), 0);
+    }
+    t("advanceDay(dayAdd(gameDay(),1));state=migrate(JSON.parse(localStorage.getItem(KEY)))");
+    assert(t("validate(state)"));
+  }
+  assert.equal(t("studyCharges().map(e=>e.date).join()"), "2026-12-24,2026-12-27");
+  assert.equal(t("study().lost"), 2);
+  assert.equal(
+    t(
+      'state.attrChanges.filter(e=>e.label.startsWith("Study ·") && e.attr==="END").reduce((n,e)=>n+e.points,0)',
+    ),
+    -0.5,
+  );
+  assert.equal(t("pendingMiss(study(),gameDay())"), null);
+  assert.equal(t("active().filter(usesMissPairs).length"), 3);
+  assert(!t("advanceDay(gameDay())"));
+  assert.equal(t("studyCharges().length"), 2);
+  // The seventh date counts, the eighth does not.
+  for (const distance of [6, 7]) {
+    t('state=fresh("2026-12-21");advanceDay("2026-12-22")');
+    for (let i = 1; i < distance; i++)
+      t("logActivity(study().id,30);advanceDay(dayAdd(gameDay(),1))");
+    t("advanceDay(dayAdd(gameDay(),1))");
+    assert.equal(t("studyCharges().length"), distance === 6 ? 1 : 0);
+  }
+  // A late entry clears an unused miss. A multi-day jump still consumes pairs once.
+  t(
+    'state=fresh("2026-12-21");advanceDay("2026-12-22");addPastSession("2026-12-21",study().id,30);advanceDay("2026-12-23")',
+  );
+  assert.equal(t("studyCharges().length"), 0);
+  t('advanceDay("2026-12-26")');
+  assert.equal(t("studyCharges().length"), 2);
+  t(
+    'state=fresh("2026-12-21");state.gameDay="2026-12-23";adjust("2026-12-22","Study · missed 2-day interval",-1,study());advanceDay("2026-12-24")',
+  );
+  assert.equal(t("studyCharges().length"), 1);
+  assert.equal(t("study().unpairedMiss"), "2026-12-23");
+  t(
+    'state=fresh("2026-12-21");const custom={...study(),id:"custom",name:"Practice",schedule:"fixed",minimum:15,starts:"2026-12-22"};state.activities.push(custom);advanceDay("2026-12-23")',
+  );
+  assert.equal(t("custom.lost"), 0);
+  t(
+    'logActivity(custom.id,15);advanceDay("2026-12-24");logActivity(custom.id,14);advanceDay("2026-12-25")',
+  );
+  assert.equal(t("custom.lost"), 1);
+  assert.equal(t("custom.unpairedMiss"), null);
   t('state=fresh("2026-12-20");logDialog(ENT)');
   assert(t('$("timeChoices").innerHTML.includes(">60 min</button>")'));
   assert(!t('$("timeChoices").innerHTML.includes(" hr")'));

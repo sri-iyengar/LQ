@@ -34,6 +34,21 @@ function closeDay(date, loggedDay) {
       }
       continue;
     }
+    if (usesMissPairs(activity)) {
+      const first = pendingMiss(activity, date);
+      if (did(activity, date)) {
+        activity.unpairedMiss = first;
+      } else if (!first) {
+        activity.unpairedMiss = date;
+      } else {
+        activity.unpairedMiss = null;
+        const reason = activity.name + " · Missed minimum on " + first + " and " + date;
+        adjust(date, reason, -1, activity);
+        addAttr(date, "END", -0.25, reason);
+        penalized = true;
+      }
+      continue;
+    }
     if (activity.rule === "gap") {
       const start = [activity.starts, activity.activation, state.journey.start].sort().at(-1),
         interval = Math.max(1, activity.target),

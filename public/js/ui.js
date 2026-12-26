@@ -594,6 +594,12 @@ function ruleStatus(a) {
       (stage.promote ? " · " + e.qualified + "/" + stage.promote + " to advance" : "")
     );
   }
+  if (usesMissPairs(a)) {
+    const first = pendingMiss(a, gameDay());
+    if (!first) return "No pending miss · Penalty for 2 misses in 7 days";
+    const status = did(a, gameDay()) ? "Today complete" : "Miss today: −1 XP, −0.25 END";
+    return "1 miss · Expires " + dayAdd(first, MISS_PAIR_WINDOW) + " · " + status;
+  }
   const start = [a.starts, a.activation, state.journey.start].sort().at(-1),
     idle = idleRun(gameDay(), (d) => did(a, d), start);
   return idle + " inactive · penalty every " + Math.max(1, a.target) + " days";
