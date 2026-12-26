@@ -3,14 +3,16 @@
   "tasks": [
     {
       "label": "Life Quest: Start localhost",
-      "type": "npm",
-      "script": "dev",
+      "type": "process",
+      "command": "node",
+      "args": ["scripts/dev.mjs"],
       "problemMatcher": []
     },
     {
       "label": "Life Quest: Build standalone HTML",
-      "type": "npm",
-      "script": "build",
+      "type": "process",
+      "command": "node",
+      "args": ["scripts/build.mjs"],
       "group": "build",
       "problemMatcher": []
     }

@@ -9,12 +9,14 @@ This is the desktop-first Life Quest RPG, with the same XP, rewards, care routin
 3. Open the integrated terminal (Terminal > New Terminal) and run:
 
    ```sh
-   npm run dev
+   node scripts/dev.mjs
    ```
 
 4. Open **http://127.0.0.1:5173** in your regular browser. Save code edits and refresh the browser to see them. Press Ctrl+C in the terminal to stop the server. You can also use Terminal > Run Task > Life Quest: Start localhost.
 
 On Windows, you can also double-click **Start Life Quest.bat** to start the local server, and **Build Standalone HTML.bat** to generate the portable file. Both require Node.js to be installed.
+
+Both Life Quest tasks in VS Code run Node directly. If PowerShell blocks `npm.ps1`, you can also use `npm.cmd run dev` without changing your execution policy.
 
 You don't need `npm install`. The server only listens on your own computer. Keep using the same URL, browser profile, and port to retain the same localStorage data.
 
@@ -36,7 +38,7 @@ The JavaScript files are classic scripts loaded in order at the bottom of the HT
 In the same terminal, run:
 
 ```sh
-npm run build
+node scripts/build.mjs
 ```
 
 This bundles the HTML, CSS and JavaScript into **dist/Life_Quest.html**. It works as an offline file and can be copied anywhere, including to your phone. The generated file is included initially, but rebuild after changing source files. Do not edit the file in dist; your next build overwrites it. This is bundling, not lossy minification.
@@ -53,4 +55,4 @@ You only need to import once when moving to localhost, not after each code edit.
 
 ## Tests
 
-Run `npm test` to verify the browser script order, existing data format, historical logging, XP, and build compatibility. The tests use a simulated DOM and do not alter your real browser storage.
+Run `node tests/smoke.mjs` to verify the browser script order, existing data format, historical logging, XP, and build compatibility. The tests use a simulated DOM and do not alter your real browser storage.
