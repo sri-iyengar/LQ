@@ -1,0 +1,13 @@
+{
+  "name": "life-quest",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personal RPG habit tracker, local-first and dependency-free",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "start": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node tests/smoke.mjs"
+  },
+  "engines": { "node": ">=18" }
+}
