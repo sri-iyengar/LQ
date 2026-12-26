@@ -27,7 +27,8 @@ function closeDay(date, loggedDay) {
 
     if (activity.schedule === "walking") {
       if (!did(activity, date)) {
-        adjust(date, "Walking · 6K not reached", -1, activity);
+        const goal = walkingProgress(activity, date).goal;
+        adjust(date, "Walking · " + fmt(goal) + " steps not reached", -1, activity);
         addAttr(date, "STR", -0.25, "Walking · target missed");
         penalized = true;
       }

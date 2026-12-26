@@ -147,11 +147,7 @@ function careCreditTotals(points) {
   return totals;
 }
 function carePositive(points) {
-  const positive = points.filter((point) => point.p > 0);
-  return Math.min(
-    DAILY_CARE_CHA_CAP,
-    positive.reduce((sum, point) => sum + point.p, 0),
-  );
+  return points.reduce((sum, point) => sum + Math.max(0, point.p), 0);
 }
 function previewCareCredit(group, points, multiplier) {
   const saved = state.careXP[group];
@@ -175,15 +171,13 @@ function careXPPreview(date, points = carePoints(date)) {
   );
 }
 function careCHA(points) {
-  return carePositive(points) + points.filter((x) => x.p < 0).reduce((n, x) => n + x.p, 0);
+  return Math.round(points.reduce((sum, point) => sum + point.p, 0) * 100) / 100;
 }
 function settleCare(date) {
   const points = carePoints(date),
     preview = careXPPreview(date, points);
   adjust(date, WEAR_XP_LABEL, wearXP(points));
-  const positive = carePositive(points);
-  if (positive) addAttr(date, "CHA", positive, "Care · daily practice");
-  for (const x of points) if (x.p < 0) addAttr(date, "CHA", x.p, x.label);
+  for (const { p, label } of points) addAttr(date, "CHA", p, label);
   for (const [k, v] of Object.entries(preview)) {
     state.careXP[k].carry = v.carry;
     state.careXP[k].xp += v.added;

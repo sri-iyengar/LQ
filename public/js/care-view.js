@@ -23,7 +23,7 @@ function renderCare() {
     " XP earned · " +
     (preview[k].added ? "+" + preview[k].added + " XP pending · " : "") +
     (preview[k].carry / 100).toFixed(2) +
-    "/0.50 credits toward next XP";
+    "/0.50 CHA toward next XP";
   const settledWearXP = state.adjustments.reduce(
     (sum, entry) => (entry.label === WEAR_XP_LABEL ? sum + entry.xp : sum),
     0,
@@ -34,14 +34,28 @@ function renderCare() {
     wearXP(points),
   );
   $("careXPValue").textContent = fmt(earned) + " XP";
+  const logged =
+    Number(!!c.bath) +
+    brushCount(d) +
+    Number(c.wear >= 0) +
+    Number(c.mirror >= 0) +
+    state.careItems.reduce((sum, item) => sum + careItemCount(d, item), 0);
+  $("careQuest").textContent = logged
+    ? logged + (logged === 1 ? " entry today" : " entries today")
+    : "Not logged today";
+  $("careQuestScore").textContent =
+    signedXP(pendingXP) + " · " + (pending > 0 ? "+" : "") + fmt(pending) + " CHA pending";
   $("careXPNote").textContent =
-    signedXP(pendingXP) + " pending at day close · 0.50 care credits = 1 XP · +0.10 CHA/day max";
+    signedXP(pendingXP) +
+    " pending at day close. Each action adds its full CHA value. Each section earns 1 base XP per 0.50 eligible CHA.";
   const walking = active().find((a) => a.schedule === "walking");
   $("walkingCare").hidden = !walking;
   $("walkingCare").innerHTML = walking
     ? '<label class="carecheck"><input type="checkbox" id="walkGoal" ' +
       (did(walking, d) ? "checked" : "") +
-      '><div class="grow"><div class="name">6K steps reached</div><div class="muted">Daily target · ' +
+      '><div class="grow"><div class="name">' +
+      minLabel(walking, d) +
+      ' reached</div><div class="muted">Daily target · ' +
       fmt(stepTotal(walking.id, d)) +
       " recorded · extra bands in Today</div></div></label>"
     : "";
@@ -55,7 +69,7 @@ function renderCare() {
     "</div>" +
     (detail ? '<div class="muted">' + esc(detail) + "</div>" : "") +
     "</div>" +
-    (points === null ? "" : '<span class="carepoints">+' + points.toFixed(2) + " credits</span>") +
+    (points === null ? "" : '<span class="carepoints">+' + points.toFixed(2) + " CHA</span>") +
     "</label>";
 
   const groupChecks = (group) => {
@@ -70,7 +84,7 @@ function renderCare() {
           esc(item.name) +
           '</div><span class="carepoints">+' +
           item.points.toFixed(2) +
-          ' credits/session</span></div><button class="quiet" data-careminus="' +
+          ' CHA per session</span></div><button class="quiet" data-careminus="' +
           esc(item.id) +
           '" aria-label="Remove one ' +
           esc(item.name) +
@@ -118,7 +132,7 @@ function renderCare() {
     grouped("face", "Face care", 5, 2) +
     '<div class="caregroup"><div class="dualcare"><div><div class="name">Brush teeth</div><div class="muted">Target: ' +
     brushTarget(d) +
-    ' per day</div><span class="carepoints">+0.05 credits/session</span></div><button class="quiet" data-brushminus="1" aria-label="Remove one brushing" ' +
+    ' per day</div><span class="carepoints">+0.05 CHA per session</span></div><button class="quiet" data-brushminus="1" aria-label="Remove one brushing" ' +
     (brushCount(d) === 0 ? "disabled" : "") +
     '>−</button><span class="counter">' +
     brushCount(d) +
