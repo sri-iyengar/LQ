@@ -87,7 +87,7 @@ function logDialog(id) {
   if (a.schedule === "walking") {
     openDialog(
       '<h2>🚶 Extra walking</h2><form id="stepsForm"><label for="stepTotal">Highest completed thousand steps</label><select id="stepTotal">' +
-        [0, 6000, 7000, 8000, 9000, 10000, ...Array.from({ length: 90 }, (_, i) => (i + 11) * 1000)]
+        [0, ...walkingBands()]
           .map(
             (n) =>
               '<option value="' +
@@ -97,7 +97,9 @@ function logDialog(id) {
               "</option>",
           )
           .join("") +
-        '</select><p class="muted">6K checkbox in Care. 1 XP for 6K, +0.5 per extra 1K.</p><button class="primary" type="submit">Save step band</button></form>',
+        '</select><p class="muted">1 XP for ' +
+        fmt(walkingProgress(a, gameDay()).goal) +
+        ' steps today, +0.5 per extra 1K.</p><button class="primary" type="submit">Save step band</button></form>',
     );
     $("stepTotal").value = String(
       Math.min(100000, Math.floor(stepTotal(a.id, gameDay()) / 1000) * 1000),

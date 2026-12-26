@@ -34,6 +34,17 @@ function renderCare() {
     wearXP(points),
   );
   $("careXPValue").textContent = fmt(earned) + " XP";
+  const logged =
+    Number(!!c.bath) +
+    brushCount(d) +
+    Number(c.wear >= 0) +
+    Number(c.mirror >= 0) +
+    state.careItems.reduce((sum, item) => sum + careItemCount(d, item), 0);
+  $("careQuest").textContent = logged
+    ? logged + (logged === 1 ? " entry today" : " entries today")
+    : "Not logged today";
+  $("careQuestScore").textContent =
+    signedXP(pendingXP) + " · " + (pending > 0 ? "+" : "") + fmt(pending) + " CHA pending";
   $("careXPNote").textContent =
     signedXP(pendingXP) + " pending at day close · 0.50 care credits = 1 XP · +0.10 CHA/day max";
   const walking = active().find((a) => a.schedule === "walking");
@@ -41,7 +52,9 @@ function renderCare() {
   $("walkingCare").innerHTML = walking
     ? '<label class="carecheck"><input type="checkbox" id="walkGoal" ' +
       (did(walking, d) ? "checked" : "") +
-      '><div class="grow"><div class="name">6K steps reached</div><div class="muted">Daily target · ' +
+      '><div class="grow"><div class="name">' +
+      minLabel(walking, d) +
+      ' reached</div><div class="muted">Daily target · ' +
       fmt(stepTotal(walking.id, d)) +
       " recorded · extra bands in Today</div></div></label>"
     : "";

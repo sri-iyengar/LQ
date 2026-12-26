@@ -95,11 +95,13 @@ function pastDialog(selected = dayAdd(gameDay(), -1)) {
     } else if (a?.schedule === "walking") {
       $("pastFields").innerHTML =
         '<div class="field"><label for="pastValue">Daily step total (completed thousands)</label><select id="pastValue">' +
-        Array.from({ length: 95 }, (_, i) => (i + 6) * 1000)
+        walkingBands()
           .filter((n) => n > stepTotal(id, date))
           .map((n) => '<option value="' + n + '">' + fmt(n) + " steps</option>")
           .join("") +
-        '</select></div><p class="muted">Only the increase over any previously saved step band earns XP.</p>';
+        '</select></div><p class="muted">Goal for this day · ' +
+        fmt(walkingProgress(a, date).goal) +
+        " steps. Only the increase over a saved band earns XP.</p>";
     } else {
       const hrs = a?.step === 60;
       $("pastFields").innerHTML =

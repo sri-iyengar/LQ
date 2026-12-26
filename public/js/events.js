@@ -80,7 +80,13 @@ $("editSkin").onclick = skinDialog;
 document.addEventListener("change", (e) => {
   if (e.target.id === "walkGoal") {
     const a = active().find((x) => x.schedule === "walking");
-    if (a) logSteps(a, e.target.checked ? Math.max(6000, stepTotal(a.id, gameDay())) : 0);
+    if (a)
+      logSteps(
+        a,
+        e.target.checked
+          ? Math.max(walkingProgress(a, gameDay()).goal, stepTotal(a.id, gameDay()))
+          : 0,
+      );
   } else if (e.target.dataset?.care) setCare(e.target.dataset.care, e.target.checked);
 });
 $("newDay").onclick = () => {

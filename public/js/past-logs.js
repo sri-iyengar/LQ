@@ -90,19 +90,30 @@ function addPastSession(d, id, minutes, note = "") {
   return finishPast(d, "Past session logged · +" + fmt(earned) + " XP");
 }
 function addPastSteps(d, id, total) {
-  if (!validPast(d) || !Number.isInteger(total) || total < 6000 || total > 100000 || total % 1000)
+  if (
+    !validPast(d) ||
+    !Number.isInteger(total) ||
+    total < WALKING_GOALS[0] ||
+    total > 100000 ||
+    total % 1000
+  )
     return false;
   const a = active().find((x) => x.id === id && x.schedule === "walking");
   if (!a) return false;
   const old = state.logs.find((l) => l.activity === id && l.date === d && l.steps !== undefined);
   if (total <= stepTotal(id, d)) return false;
-  const before = pastQual(d),
-    newXP = walkingXP(total) * pastFactor(d),
-    earned = newXP - (old?.xp || 0);
-  if (earned < 0) return false;
+  const before = pastQual(d);
+  const goal = walkingProgress(a, d).goal;
+  const today = state.logs.find(
+    (log) => log.activity === id && log.date === gameDay() && log.steps !== undefined,
+  );
+  const previousGoal = today && walkingProgress(a, gameDay()).goal;
+  // Preserve previously awarded XP, even when an older date was filled in later.
+  const earned = (walkingXP(total, goal) - walkingXP(old?.steps || 0, goal)) * pastFactor(d);
+  const newXP = (old?.xp || 0) + earned;
   a.xp += earned;
   a.lifetimeXp += earned;
-  if (!a.last || d > a.last) a.last = d;
+  if (total >= goal && (!a.last || d > a.last)) a.last = d;
   if (a.activation === null) a.activation = d >= state.journey.start ? d : gameDay();
   if (old) {
     old.steps = total;
@@ -118,7 +129,15 @@ function addPastSteps(d, id, total) {
       note: "Daily step band",
     });
   creditPastQualification(d, before);
-  return finishPast(d, "Past walking updated · +" + fmt(earned) + " XP");
+  let message = "Past walking updated · " + signedXP(earned);
+  if (today) {
+    const newGoal = walkingProgress(a, gameDay()).goal;
+    if (previousGoal !== newGoal) {
+      const change = updateOpenWalk(a, today, today.steps, newGoal);
+      message += " · Today’s goal " + fmt(newGoal) + " steps (" + signedXP(change) + ")";
+    }
+  }
+  return finishPast(d, message);
 }
 function addPastCare(d, key, value) {
   if (!validPast(d) || d < state.careStart) return false;

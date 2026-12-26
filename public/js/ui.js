@@ -113,7 +113,7 @@ function render() {
             '" aria-label="Log ' +
             esc(a.name) +
             '">' +
-            (a.schedule === "walking" ? "Extra steps" : "+ Log") +
+            (a.schedule === "walking" ? "Log steps" : "+ Log") +
             "</button></div>"
           );
         })
@@ -513,7 +513,22 @@ function ruleStatus(a) {
   if (a.activation === null || a.starts === null) return "Starts after activation";
   if (gameDay() < a.starts || gameDay() < a.activation)
     return "Starts " + (a.starts > a.activation ? a.starts : a.activation);
-  if (a.schedule === "walking") return did(a, gameDay()) ? "Target reached" : "6K target pending";
+  if (a.schedule === "walking") {
+    const { next, consecutive } = walkingProgress(a, gameDay());
+    const reached = did(a, gameDay());
+    const status = reached ? "Target reached" : "Target pending";
+    if (!next) return status + " · Final goal";
+    return (
+      status +
+      " · " +
+      (consecutive + Number(reached)) +
+      "/" +
+      WALKING_STREAK_DAYS +
+      " days toward " +
+      fmt(next) +
+      " steps"
+    );
+  }
   if (a.schedule === "exercise") {
     const e = state.exercise,
       stage = STAGES[e.stage];

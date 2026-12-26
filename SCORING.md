@@ -7,7 +7,7 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Source | Calculation |
 | --- | --- |
 | Timed activities | Add saved minutes to the session. Each complete step earns the activity rate. Carry leftover minutes forward. |
-| Walking | 1 XP at 6,000 steps, then 0.5 XP per additional full 1,000 steps. Missing the daily target costs 1 XP and 0.25 STR. |
+| Walking | 1 XP at the current goal, then 0.5 XP per additional full 1,000 steps. Missing the daily target costs 1 XP and 0.25 STR. |
 | Consistency | Each completed inactivity interval costs 1 XP and 0.25 END. |
 | Exercise | After seven days, missing the rolling stage target costs 1 XP and 0.25 END, at most once every three days. |
 | Entertainment | Each full hour beyond the allowance and bank costs 1 XP, or 2 XP with the four-hour allowance. |
@@ -16,6 +16,10 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Collapse | A third or later collapse within the rolling window can remove XP above the stable checkpoint. The recorded rollback appears once. |
 
 Recovery halves activity, walking and pooled care earnings. Direct wear adjustments and penalties stay fixed. Activity settings can override the defaults in [rules.js](public/js/rules.js). See [activities.js](public/js/activities.js), [day-cycle.js](public/js/day-cycle.js) and [game.js](public/js/game.js) for settlement.
+
+## Walking progression
+
+Start at 4,000 steps. Hit that goal on 10 consecutive game days to unlock 5,000 the following day. A fresh streak of 10 days at 5,000 unlocks 6,000, the permanent maximum. Missing a day resets only the current streak. Extra steps cannot skip a stage. A late entry can fill a gap, but closed days keep their recorded XP and penalties. The stretch target stays at 8,000.
 
 ## Attributes
 

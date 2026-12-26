@@ -76,7 +76,18 @@
               <h2 class="section-title">Daily quests</h2>
               <button class="quiet subtlebutton" id="addQuick">+ Activity</button>
             </div>
-            <div class="card" id="tasks"></div>
+            <div class="card">
+              <div class="task">
+                <div class="taskicon" aria-hidden="true">♡</div>
+                <div class="grow">
+                  <div class="name">Care</div>
+                  <div class="muted" id="careQuest"></div>
+                  <div class="muted tiny" id="careQuestScore"></div>
+                </div>
+                <button data-tab="care">Open care</button>
+              </div>
+              <div id="tasks"></div>
+            </div>
           </div>
           <div class="dashboard-col">
             <div class="card day-utility">
@@ -310,10 +321,11 @@
           <p class="muted">
             Level −35, 5% increasing level requirements. No daily XP caps: study, reading and
             creation earn 0.5 XP/10 min; cleaning 1/15 min; exercise, meditation and journaling 1/10
-            min; office work 0.5/hour; walking 1 XP/6K plus 0.5 per additional 1K. Partial time
-            carries forward. Activity inactivity intervals deduct 1 XP and 0.25 END; walking missed
-            target deducts 1 XP and 0.25 STR. Exercise: rolling 2, 3, 4 workouts in 7 days;
-            promotion after 10 then 15 qualified days; 3 penalties in 30 days demote a stage.
+            min; office work 0.5/hour; walking 1 XP at the daily goal plus 0.5 per additional 1K.
+            The walking goal starts at 4K and rises by 1K after each 10-day streak, up to 6K.
+            Partial time carries forward. Activity inactivity intervals deduct 1 XP and 0.25 END;
+            walking missed target deducts 1 XP and 0.25 STR. Exercise: rolling 2, 3, 4 workouts in 7
+            days; promotion after 10 then 15 qualified days; 3 penalties in 30 days demote a stage.
           </p>
           <p class="muted">
             Each 10 qualifying days earns 1 active attribute point. Ten successful days with two
