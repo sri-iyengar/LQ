@@ -57,6 +57,10 @@ $("moreScores").onclick = () => {
   scoreDayLimit += 10;
   renderScoreLog();
 };
+$("historyFilter").onchange = () => {
+  historyLimit = 8;
+  render();
+};
 $("moreHistory").onclick = () => {
   historyLimit += 20;
   render();

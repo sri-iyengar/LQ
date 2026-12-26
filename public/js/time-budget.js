@@ -94,7 +94,16 @@ function renderTimeBudget(date) {
   $("budgetRemaining").textContent = budgetRemainingText(budget);
   $("budgetUsed").textContent = duration(budget.used) + " / 16h accounted · 8h reserved for rest";
   $("budgetFill").style.width = (100 * budget.remaining) / ACCOUNTABLE_MINUTES + "%";
-  $("lifeTime").textContent = "Life · " + duration(timeFor(LIFE, date)) + " · Time only";
+  const sessions = state.logs.filter((log) => log.date === date && log.activity === LIFE);
+  $("lifeTime").textContent =
+    "Life sessions (" +
+    sessions.length +
+    ") · " +
+    duration(timeFor(LIFE, date)) +
+    (sessions.length ? " · View & edit" : " · Time only");
+  $("lifeSessions").innerHTML = sessions.length
+    ? sessions.reverse().map(sessionRow).join("")
+    : '<p class="muted">No Life sessions for this date. Choose + Life to add one.</p>';
 }
 
 function canEditTime(log) {

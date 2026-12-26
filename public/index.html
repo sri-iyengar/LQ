@@ -42,7 +42,10 @@
             <button id="logLife">+ Life</button>
           </div>
           <div class="track"><div class="fill" id="budgetFill"></div></div>
-          <div class="muted" id="lifeTime"></div>
+          <details class="life-sessions">
+            <summary id="lifeTime"></summary>
+            <div id="lifeSessions"></div>
+          </details>
         </div>
         <div class="dashboard-layout">
           <div class="dashboard-col">
@@ -109,6 +112,19 @@
                 <button data-tab="care">Open care</button>
               </div>
               <div id="tasks"></div>
+            </div>
+            <h2 class="section-title">Activity history</h2>
+            <div class="card">
+              <div class="row between">
+                <div class="name">Last 28 days</div>
+                <select id="historyFilter" aria-label="Filter activity history" style="width: auto">
+                  <option value="all">All sessions</option>
+                  <option value="life">Life only</option>
+                </select>
+              </div>
+              <div class="calendar" id="calendar"></div>
+              <div id="history"></div>
+              <button id="moreHistory" class="quiet" style="width: 100%" hidden>Show more</button>
             </div>
           </div>
           <div class="dashboard-col">
@@ -213,16 +229,6 @@
                 <button id="prevPenalty">Previous</button>
                 <button id="nextPenalty">Next</button>
               </div>
-            </div>
-            <h2 class="section-title">Activity history</h2>
-            <div class="card">
-              <div class="row between">
-                <div class="name">Last 28 days</div>
-                <span class="muted">Any activity</span>
-              </div>
-              <div class="calendar" id="calendar"></div>
-              <div id="history"></div>
-              <button id="moreHistory" class="quiet" style="width: 100%" hidden>Show more</button>
             </div>
           </div>
         </div>

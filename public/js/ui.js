@@ -170,14 +170,15 @@ function render() {
           : state.activities.find((a) => a.id === state.timer.activity)?.name || "Session";
     tick();
   }
+  const lifeOnly = $("historyFilter").value === "life";
   $("calendar").innerHTML = Array.from({ length: 28 }, (_, i) => {
     const d = dayAdd(gameDay(), i - 27),
       count = state.logs
-        .filter((l) => l.date === d && isProductive(l.activity))
+        .filter((l) => l.date === d && (!lifeOnly || l.activity === LIFE))
         .reduce((sum, l) => sum + l.minutes, 0);
     return (
       '<button class="day ' +
-      (journey.logged.has(d) ? "hit " : "") +
+      ((lifeOnly ? count > 0 : journey.logged.has(d)) ? "hit " : "") +
       (d === date ? "now" : "") +
       '" data-pastdate="' +
       d +
@@ -195,48 +196,14 @@ function render() {
     );
   }).join("");
   const logs = state.logs
-    .filter((log) => !past || log.date === date)
+    .filter((log) => (!past || log.date === date) && (!lifeOnly || log.activity === LIFE))
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date));
   $("history").innerHTML = logs.length
-    ? logs
-        .slice(0, historyLimit)
-        .map((l) => {
-          const a = state.activities.find((a) => a.id === l.activity);
-          return (
-            '<div class="history"><div class="grow"><div class="name">' +
-            esc(
-              l.activity === LIFE
-                ? "Life"
-                : l.activity === ENT
-                  ? "Entertainment"
-                  : a?.name || "Activity",
-            ) +
-            '</div><div class="muted">' +
-            '<button class="history-date" data-pastdate="' +
-            esc(l.date) +
-            '">' +
-            esc(l.date) +
-            "</button>" +
-            (l.note ? " · " + esc(l.note) : "") +
-            '</div></div><div style="text-align:right"><div>' +
-            (l.steps !== undefined ? fmt(l.steps) + " steps" : l.minutes + " min") +
-            '</div><div class="muted">' +
-            (l.activity === LIFE
-              ? "Time only"
-              : l.activity === ENT
-                ? "Allowance"
-                : "+" + fmt(l.xp) + " XP") +
-            (canEditTime(l)
-              ? '<button class="quiet session-edit" data-editminutes="' +
-                esc(l.id) +
-                '">Edit</button>'
-              : "") +
-            "</div></div></div>"
-          );
-        })
-        .join("")
-    : '<div class="empty">Your first session will appear here.</div>';
+    ? logs.slice(0, historyLimit).map(sessionRow).join("")
+    : lifeOnly
+      ? '<div class="empty">No Life sessions here. Use + Life above to log one.</div>'
+      : '<div class="empty">No sessions logged.</div>';
   $("moreHistory").hidden = logs.length <= historyLimit;
   renderAttributes();
   renderCare();
@@ -244,6 +211,34 @@ function render() {
   renderRewards();
   renderSettings();
   renderSnapshot();
+}
+function sessionRow(l) {
+  const a = state.activities.find((a) => a.id === l.activity);
+  return (
+    '<div class="history"><div class="grow"><div class="name">' +
+    esc(
+      l.activity === LIFE ? "Life" : l.activity === ENT ? "Entertainment" : a?.name || "Activity",
+    ) +
+    '</div><div class="muted">' +
+    '<button class="history-date" data-pastdate="' +
+    esc(l.date) +
+    '">' +
+    esc(l.date) +
+    "</button>" +
+    (l.note ? " · " + esc(l.note) : "") +
+    '</div></div><div style="text-align:right"><div>' +
+    (l.steps !== undefined ? fmt(l.steps) + " steps" : l.minutes + " min") +
+    '</div><div class="muted">' +
+    (l.activity === LIFE
+      ? "Time only"
+      : l.activity === ENT
+        ? "Allowance"
+        : "+" + fmt(l.xp) + " XP") +
+    (canEditTime(l)
+      ? '<button class="quiet session-edit" data-editminutes="' + esc(l.id) + '">Edit</button>'
+      : "") +
+    "</div></div></div>"
+  );
 }
 function renderSkills() {
   const act = active(),

@@ -5,7 +5,16 @@
   background: var(--mint);
 }
 .time-budget #lifeTime {
-  font-size: 13px;
+  color: var(--mint);
+  font-size: 14px;
+  padding: 5px 0;
+  cursor: pointer;
+}
+.life-sessions[open] summary {
+  border-bottom: 1px solid var(--line);
+}
+.history .grow {
+  overflow-wrap: anywhere;
 }
 .penalty-amount {
   text-align: right;
