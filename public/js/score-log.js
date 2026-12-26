@@ -18,8 +18,11 @@ function scoreDays(dateFilter = "", type = "") {
     for (const session of state.logs) {
       if (!session.xp) continue;
       const activity = names.get(session.activity) || "Activity";
-      const effort =
-        session.steps === undefined ? duration(session.minutes) : fmt(session.steps) + " steps";
+      const effort = session.journal
+        ? "Completed"
+        : session.steps === undefined
+          ? duration(session.minutes)
+          : fmt(session.steps) + " steps";
       record(session.date, "XP", session.xp, activity + " · " + effort);
     }
     for (const { date, label, xp, wearReason } of state.adjustments) {

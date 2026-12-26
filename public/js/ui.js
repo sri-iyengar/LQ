@@ -125,6 +125,22 @@ function render() {
   $("tasks").innerHTML = act.length
     ? act
         .map((a) => {
+          if (a.schedule === "journal") {
+            const award = journalAward(a, date);
+            const minutes = timeFor(a.id, date);
+            const info = award
+              ? award.journal
+                ? signedXP(award.xp) + " earned"
+                : "Previously credited"
+              : signedXP(journalXP(date)) + " once per day";
+            return `<div class="task"><label class="grow row">
+              <input type="checkbox" data-journal="${esc(a.id)}" ${award ? "checked" : ""} ${award && (past || !award.journal) ? "disabled" : ""}>
+              <span><span class="name">${esc(a.icon)} ${esc(a.name)}</span>
+              <span class="muted journal-info">${info} · ${minutes ? duration(minutes) : "Time optional"}</span>
+              ${a.stretch ? '<span class="muted tiny journal-info">' + (exceeded(a, date) ? "WIL threshold reached" : a.stretch + " min for WIL progress") + "</span>" : ""}
+              ${past ? "" : '<span class="muted tiny journal-info">' + esc(ruleStatus(a)) + "</span>"}</span>
+            </label><button data-log="${esc(a.id)}">+ Time</button></div>`;
+          }
           let m = a.schedule === "walking" ? stepTotal(a.id, date) : timeFor(a.id, date);
           return (
             '<div class="task"><div class="taskicon">' +
@@ -227,9 +243,13 @@ function sessionRow(l) {
     "</button>" +
     (l.note ? " · " + esc(l.note) : "") +
     '</div></div><div style="text-align:right"><div>' +
-    (l.steps !== undefined ? fmt(l.steps) + " steps" : l.minutes + " min") +
+    (l.journal
+      ? "Completed"
+      : l.steps !== undefined
+        ? fmt(l.steps) + " steps"
+        : l.minutes + " min") +
     '</div><div class="muted">' +
-    (l.activity === LIFE
+    (l.activity === LIFE || l.journalTime
       ? "Time only"
       : l.activity === ENT
         ? "Allowance"
@@ -402,10 +422,8 @@ function renderSkills() {
         '%;background:#83d5bd"></div></div><div class="row between"><span class="status">' +
         esc(status) +
         '</span><span class="muted">' +
-        a.carry +
-        "/" +
-        a.step +
-        " min to XP</span></div></div>"
+        (a.schedule === "journal" ? "1 base XP per day" : a.carry + "/" + a.step + " min to XP") +
+        "</span></div></div>"
       );
     })
     .join("");

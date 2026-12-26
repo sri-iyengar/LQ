@@ -31,8 +31,81 @@ function requirements(a, d) {
   }
   return { min, stretch, sessions };
 }
+// Keep completions separate from optional time. A paid legacy session already
+// occupies this date's award, even if it earned more than one XP.
+function journalAward(a, date) {
+  return state.logs.find((l) => l.activity === a.id && l.date === date && l.xp > 0);
+}
+function journalXP(date) {
+  return date === gameDay() ? xpFactor() : pastFactor(date);
+}
+function setJournal(id, date, checked, finish = finishLog) {
+  const a = active().find((x) => x.id === id && x.schedule === "journal");
+  const past = date !== gameDay();
+  if (!a || (past && !validPast(date))) return false;
+  const existing = journalAward(a, date);
+  if (checked === !!existing || (!checked && (past || !existing?.journal))) return false;
+  const before = past && pastQual(date);
+  const delta = checked ? journalXP(date) : -existing.xp;
+  if (checked) {
+    if (a.activation === null) a.activation = date >= state.journey.start ? date : gameDay();
+    if (a.starts === null) a.starts = gameDay();
+    if (!a.last || date > a.last) a.last = date;
+    state.logs.push({
+      id: uid(),
+      activity: id,
+      date,
+      minutes: 0,
+      journal: true,
+      xp: delta,
+      note: "",
+    });
+  } else {
+    state.logs.splice(state.logs.indexOf(existing), 1);
+    a.last =
+      state.logs
+        .filter((l) => l.activity === id && !l.journalTime)
+        .map((l) => l.date)
+        .sort()
+        .at(-1) ?? null;
+  }
+  a.xp += delta;
+  a.lifetimeXp += delta;
+  if (past) creditPastQualification(date, before);
+  return finish(date, a.name + " · " + signedXP(delta));
+}
+function logJournalTime(a, date, minutes, note, started, finish = finishLog) {
+  const paid = journalAward(a, date);
+  if (!paid && !setJournal(a.id, date, true, () => true)) return false;
+  // Completion handles WIS. A later session can independently cross the WIL threshold.
+  const before = date !== gameDay() && pastQual(date);
+  state.logs.push({
+    id: uid(),
+    activity: a.id,
+    date,
+    minutes,
+    started,
+    journalTime: true,
+    xp: 0,
+    note: note.slice(0, 300),
+  });
+  if (before) creditPastQualification(date, before);
+  return finish(
+    date,
+    duration(minutes) + " logged · " + (paid ? "Already credited" : signedXP(journalXP(date))),
+  );
+}
 function did(a, d) {
   if (a.activation === null || d < a.activation) return false;
+  if (a.schedule === "journal") {
+    return (
+      !!journalAward(a, d) ||
+      state.logs.reduce(
+        (sum, l) => sum + (l.activity === a.id && l.date === d && !l.journalTime ? l.minutes : 0),
+        0,
+      ) >= a.minimum
+    );
+  }
   const r = requirements(a, d);
   if (a.schedule === "walking") return stepTotal(a.id, d) >= r.min;
   if (r.sessions > 1)
@@ -288,6 +361,7 @@ function logActivity(id, minutes, note = "", started) {
   }
   const a = state.activities.find((a) => a.id === id);
   if (!a || a.archived || a.schedule === "walking") return false;
+  if (a.schedule === "journal") return logJournalTime(a, gameDay(), minutes, note, started);
   if (a.activation === null) a.activation = gameDay();
   const combined = a.carry + minutes,
     earned = Math.floor(combined / a.step) * a.rate * xpFactor();

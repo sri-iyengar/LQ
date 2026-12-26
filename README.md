@@ -45,6 +45,8 @@ Start with the script tags at the bottom of `public/index.html`. These are class
 
 To clear test data, select a past date on Today or Care and choose **Delete day**. Review the sessions and score changes before confirming. This removes the date's logs, Care entries and directly awarded scores. Settled deductions, ten-day credits, bank balances, Collapse, rewards and pooled care conversions remain. A deletion can affect future streaks and drawdown. Earlier backup files are retained.
 
+Check **Journaling** in Daily quests to record a completion without entering minutes. **+ Time** lets you add actual minutes or use a timer and checks the day automatically. A second session adds time only. On the open date, unchecking reverses the checkbox award and keeps any minutes. Editing or deleting a time entry leaves the checkbox unchanged. Previously credited sessions keep their original XP and minutes.
+
 The game date stays open across midnight. Once your computer's date moves ahead, finish or cancel any active timer and confirm **Start my day** to close it. This settles care, entertainment, consistency, attributes and Collapse. The new date starts with a fresh time budget. The app does not count hours elapsed since you pressed Start.
 
 After a trip, finish logging the open date first. Choose **Start my day** and open the next date to catch up one day at a time. **Jump** closes all skipped dates immediately. Filling an already closed date does not undo a Collapse.

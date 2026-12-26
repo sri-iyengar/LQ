@@ -111,6 +111,12 @@ function renderTimeBudget(date) {
 }
 
 function canEditTime(log) {
+  if (log.journalTime) return log.date === gameDay();
+  if (
+    log.journal ||
+    state.activities.some((a) => a.id === log.activity && a.schedule === "journal")
+  )
+    return false;
   return log.steps === undefined && (!isProductive(log.activity) || log.date === gameDay());
 }
 
@@ -118,7 +124,7 @@ function editTime(id, minutes, note) {
   const log = state.logs.find((entry) => entry.id === id);
   if (!log || !canEditTime(log) || !Number.isInteger(minutes) || minutes < 0 || minutes > 1440)
     return false;
-  if (isProductive(log.activity)) {
+  if (isProductive(log.activity) && !log.journalTime) {
     // Reconstruct the open day's starting carry. Never rewrite a settled session.
     const activity = state.activities.find((a) => a.id === log.activity);
     if (!activity || activity.archived || !activity.rate) return false;
@@ -142,7 +148,7 @@ function editTime(id, minutes, note) {
     log.minutes = minutes;
     if (log.activity === LIFE && typeof note === "string") log.note = note.slice(0, 300);
   } else state.logs.splice(state.logs.indexOf(log), 1);
-  if (isProductive(log.activity)) {
+  if (isProductive(log.activity) && !log.journalTime) {
     const activity = state.activities.find((a) => a.id === log.activity);
     activity.last =
       state.logs
@@ -169,7 +175,7 @@ function timeDialog(id) {
   openDialog(`<h2>Edit ${life ? "Life" : "session"} · ${esc(log.date)}</h2>
     <form id="editTimeForm">${durationField("editMinutes", "Duration")}
     ${life ? '<div class="field"><label for="editLifeNote">Note (optional)</label><input id="editLifeNote" maxlength="300" placeholder="Add a note"></div>' : ""}
-    <p class="muted" id="timeEditHint">${life ? "Life counts toward your time budget only." : isProductive(log.activity) ? "This updates today's activity XP and minutes." : "Closed penalties and the entertainment bank stay unchanged."}</p>
+    <p class="muted" id="timeEditHint">${log.journalTime ? "Changing or deleting time leaves the Journaling checkbox unchanged." : life ? "Life counts toward your time budget only." : isProductive(log.activity) ? "This updates today's activity XP and minutes." : "Closed penalties and the entertainment bank stay unchanged."}</p>
     <div class="form-actions"><button class="primary" type="submit">Save</button>
     <button class="danger" id="removeSession" type="button">Delete</button></div></form>`);
   bindDuration("editMinutes", log.minutes);

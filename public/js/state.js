@@ -233,6 +233,10 @@ function migrate(s, d = day()) {
     s.version === 3 ? addCareSchema(s) : extendState(migrateV2(s, d), d),
     d,
   );
+  // Retain legacy timed entries, balances and custom settings.
+  for (const a of updated.activities) {
+    if (a.schedule === "fixed" && norm(a.name) === "journaling") a.schedule = "journal";
+  }
   // End the old Sunday delay at the first open game day. Keep settled history intact.
   if (updated.penaltyStart > updated.gameDay) updated.penaltyStart = updated.gameDay;
   return updated;

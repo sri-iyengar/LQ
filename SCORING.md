@@ -7,6 +7,7 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Source | Calculation |
 | --- | --- |
 | Timed activities | Add saved minutes to the session. Each complete step earns the activity rate. Carry leftover minutes forward. |
+| Journaling | One completion per game day earns 1 XP (0.5 in recovery) and qualifies for Wisdom. At 15 logged minutes the day also counts toward passive Willpower. The default inactivity interval remains four consecutive missed days. |
 | Walking | 1 XP at the current goal, then 0.5 XP per additional full 1,000 steps. Missing the daily target costs 1 XP and 0.25 STR. |
 | Two-day consistency targets | Each pair of missed minimums within seven game dates costs 1 XP and 0.25 END. Each activity tracks its own pair. |
 | Other inactivity intervals | Each completed interval of consecutive misses costs 1 XP and 0.25 END. |

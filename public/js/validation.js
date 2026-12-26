@@ -53,7 +53,9 @@ function validateV2(s) {
         str(l.id) &&
         (ids.has(l.activity) || (s.version === 2 && !isProductive(l.activity))) &&
         dt(l.date) &&
-        int(l.minutes, 1, 1440) &&
+        (l.journal === true
+          ? l.minutes === 0 && [0.5, 1].includes(l.xp) && l.started === undefined
+          : int(l.minutes, 1, 1440)) &&
         num(l.xp, 0) &&
         (l.activity !== LIFE || l.xp === 0) &&
         (l.started === undefined || (Number.isSafeInteger(l.started) && l.started >= 0)) &&
@@ -138,6 +140,22 @@ function validate(s) {
       typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) && Number.isFinite(ordinal(x)),
     validString = (x, n = 200) => typeof x === "string" && x.length > 0 && x.length <= n;
   if (!Array.isArray(s.logs) || !Array.isArray(s.activities)) return false;
+  const journalDates = new Map();
+  const journals = new Set(s.activities.filter((a) => a?.schedule === "journal").map((a) => a.id));
+  for (const log of s.logs) {
+    if (!log) return false;
+    if (log.journal !== undefined || log.journalTime !== undefined) {
+      if (!journals.has(log.activity) || log.steps !== undefined) return false;
+      if (log.journalTime !== undefined && (log.journalTime !== true || log.xp !== 0)) return false;
+      if (log.journal !== undefined && log.journal !== true) return false;
+    }
+    if (journals.has(log.activity) && log.xp > 0) {
+      const key = log.activity + "|" + log.date;
+      // Old saves may have several paid timed sessions. Never mix those with a new daily award.
+      if (journalDates.has(key) && (log.journal || journalDates.get(key))) return false;
+      journalDates.set(key, !!log.journal);
+    }
+  }
   if (
     s.retainedQualifications !== undefined &&
     (!s.retainedQualifications ||
@@ -184,7 +202,7 @@ function validate(s) {
         ACTIVE.includes(a.attr) &&
         int(a.minimum, 1, 100000) &&
         int(a.stretch, 0, 100000) &&
-        ["walking", "exercise", "study", "meditation", "fixed"].includes(a.schedule) &&
+        ["walking", "exercise", "study", "meditation", "fixed", "journal"].includes(a.schedule) &&
         (a.activation === null || dt(a.activation)),
     )
   )

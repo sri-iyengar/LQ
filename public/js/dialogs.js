@@ -139,6 +139,14 @@ function logDialog(id) {
   );
   const mins = () => durationMinutes("minutes");
   const hint = () => {
+    if (a.schedule === "journal") {
+      $("xpHint").textContent =
+        (journalAward(a, date)
+          ? "Already credited. Extra time earns no additional XP."
+          : "Logging time also checks off Journaling for " + signedXP(journalXP(date)) + ".") +
+        (a.stretch ? " " + a.stretch + " total minutes count toward Willpower." : "");
+      return;
+    }
     const m = mins() || 0;
     const detail =
       id === LIFE
@@ -225,6 +233,13 @@ function activityDialog(id) {
   $("actRate").value =
     a?.step === 60 ? "work" : a?.step === 15 ? "clean" : a?.rate === 0.5 ? "slow" : "normal";
   $("actAttr").value = a?.attr || guessAttr($("actName").value);
+  if (a?.schedule === "journal") {
+    $("actSchedule").innerHTML = '<option value="journal">Daily checkbox · 1 base XP</option>';
+    $("actSchedule").disabled = true;
+    $("actMinimum").closest(".field").hidden = true;
+    $("actStretch").previousElementSibling.textContent = "Journaling Willpower (min, 0 off)";
+    $("actRate").closest(".field").hidden = true;
+  }
   $("actSchedule").value = a?.schedule || "fixed";
   if (!a)
     $("actName").oninput = () => {

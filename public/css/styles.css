@@ -1,3 +1,6 @@
+.journal-info {
+  display: block;
+}
 .time-budget > .row,
 .time-budget .life-actions {
   flex-wrap: wrap;

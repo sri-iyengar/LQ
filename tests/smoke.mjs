@@ -64,6 +64,71 @@ function run(sources) {
   });
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });
   const t = (s) => vm.runInContext(s, ctx);
+  t('state=fresh("2026-12-20");render();const journal=()=>active().find(a=>a.name==="Journaling")');
+  assert(t('$("tasks").innerHTML.includes("data-journal")'));
+  assert(t("setJournal(journal().id,gameDay(),true)"));
+  assert(!t("setJournal(journal().id,gameDay(),true)"));
+  assert.equal(t("timeBudget(gameDay()).used"), 0);
+  assert.equal(t("xpTotal()"), 1);
+  assert(t("did(journal(),gameDay()) && journeyProgress().logged.has(gameDay())"));
+  assert(!t("exceeded(journal(),gameDay())"));
+  assert(!t("validate({...state,logs:[...state.logs,...state.logs]})"));
+  assert(t("setJournal(journal().id,gameDay(),false)"));
+  assert.equal(t("xpTotal()"), 0);
+  t(
+    "logActivity(journal().id,60);logActivity(journal().id,10);state=migrate(JSON.parse(localStorage.getItem(KEY)))",
+  );
+  assert.equal(t("journal().xp"), 1);
+  assert.equal(t("timeBudget(gameDay()).used"), 70);
+  assert(t("editTime(state.logs.at(-1).id,5)"));
+  assert.equal(t("timeBudget(gameDay()).used"), 65);
+  assert.equal(t("snapshotData().earned"), 1);
+  t('advanceDay("2026-12-21")');
+  assert.equal(t("state.qualDays.WIS"), 1);
+  assert.equal(t("state.journey.willDays"), 1);
+  assert(!t('setJournal(journal().id,"2026-12-20",true)'));
+  t(
+    'setJournal(journal().id,gameDay(),true);state.timer={activity:journal().id,started:Date.now()-60001};$("finishTimer").onclick()',
+  );
+  assert.equal(t("journal().xp"), 2);
+  assert.equal(t("timeBudget(gameDay()).used"), 1);
+  t(
+    'state=fresh("2026-12-20");state.gameDay="2026-12-22";const journalRows=pastDayFields("2026-12-21").rows.filter(r=>r.id===journal().id)',
+  );
+  assert.equal(
+    t('savePastDay("2026-12-21",journalRows.map(r=>({...r,value:r.kind==="time"?60:1})))'),
+    "",
+  );
+  assert.equal(t("journal().xp"), 1);
+  assert.equal(t('timeBudget("2026-12-21").used'), 60);
+  assert.equal(t("state.journey.willDays"), 1);
+  t('addPastSession("2026-12-20",journal().id,10)');
+  assert.equal(t("state.journey.willDays"), 1);
+  t('addPastSession("2026-12-20",journal().id,5);addPastSession("2026-12-20",journal().id,20)');
+  assert.equal(t("state.journey.willDays"), 2);
+  assert.equal(t("state.qualDays.WIS"), 2);
+  assert.equal(t("journal().xp"), 2);
+  assert.equal(
+    t('previewDayDeletion("2026-12-21").draft.activities.find(a=>a.id===journal().id).xp'),
+    1,
+  );
+  t(
+    'state=fresh("2026-12-20");journal().schedule="fixed";logActivity(journal().id,25);logActivity(journal().id,10);state=migrate(JSON.parse(localStorage.getItem(KEY)))',
+  );
+  assert(t("validate(state)"));
+  assert(!t("setJournal(journal().id,gameDay(),true)"));
+  t("logActivity(journal().id,30)");
+  assert.equal(t("journal().xp"), 3);
+  assert.equal(t("journal().carry"), 5);
+  assert.equal(t("timeBudget(gameDay()).used"), 65);
+  t('state=fresh("2026-12-20");advanceDay("2026-12-24")');
+  assert.equal(t("journal().lost"), 1);
+  t(
+    'state=fresh("2026-12-26");state.collapse.events.push({date:"2026-12-25",lostBank:0,lostEggs:0,rollback:0});state.collapse.until="2026-12-28";logActivity(journal().id,10);logActivity(journal().id,5)',
+  );
+  assert.equal(t("journal().xp"), 0.5);
+  assert(t("exceeded(journal(),gameDay())"));
+  assert(t("validate(state)"));
   // Monday through Sunday. Qualifying days separate misses without resetting them.
   t(
     'state=fresh("2026-12-21");const study=()=>active().find(a=>a.schedule==="study");const studyCharges=()=>state.adjustments.filter(e=>e.label.startsWith("Study ·"))',

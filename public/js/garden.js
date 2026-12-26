@@ -18,7 +18,7 @@ function journeyDates() {
 function journeyProgress() {
   const dates = journeyDates();
   const logged = new Set(
-    state.logs.filter((log) => log.minutes || log.steps).map((log) => log.date),
+    state.logs.filter((log) => log.minutes || log.steps || log.journal).map((log) => log.date),
   );
   for (const [date, record] of Object.entries(state.care)) {
     if (

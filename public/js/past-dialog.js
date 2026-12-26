@@ -37,6 +37,11 @@ function pastDayFields(date) {
   }
   const activities = active().map((activity) => {
     const { id, name } = activity;
+    if (activity.schedule === "journal")
+      return (
+        field("journal", id, name, Number(!!journalAward(activity, date)), null, true) +
+        field("time", id, name + " time (optional)", timeFor(id, date))
+      );
     if (activity.schedule !== "walking") return field("time", id, name, timeFor(id, date));
     const saved = stepTotal(id, date);
     const bands = [...new Set([0, saved, ...walkingBands()])].sort((a, b) => a - b);

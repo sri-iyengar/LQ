@@ -28,7 +28,7 @@ function removeDaySessions(date) {
     activity.xp -= xp;
     activity.lifetimeXp -= xp;
     // Undo only unspent fractional minutes. Never rescore another day's sessions.
-    if (activity.schedule !== "walking" && activity.rate) {
+    if (activity.schedule !== "walking" && activity.schedule !== "journal" && activity.rate) {
       const minutes = sessions.reduce((sum, log) => sum + log.minutes, 0);
       const earnedMinutes = (xp / (activity.rate * pastFactor(date))) * activity.step;
       const carry = activity.carry + earnedMinutes - minutes;
@@ -133,7 +133,11 @@ function deleteDayDialog(date) {
       return (
         esc(name) +
         " · " +
-        (log.steps === undefined ? duration(log.minutes) : fmt(log.steps) + " steps")
+        (log.journal
+          ? "Completed"
+          : log.steps === undefined
+            ? duration(log.minutes)
+            : fmt(log.steps) + " steps")
       );
     });
   if (state.care[date]) {

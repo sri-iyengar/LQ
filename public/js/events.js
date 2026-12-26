@@ -115,7 +115,9 @@ $("logEnt").onclick = () => logDialog(ENT);
 $("addMilestone").onclick = () => milestoneDialog();
 $("editSkin").onclick = skinDialog;
 document.addEventListener("change", (e) => {
-  if (e.target.id === "walkGoal") {
+  if (e.target.dataset?.journal) {
+    if (!setJournal(e.target.dataset.journal, viewDate(), e.target.checked)) render();
+  } else if (e.target.id === "walkGoal") {
     const a = active().find((x) => x.schedule === "walking");
     if (a && selectedDate) {
       if (!addPastSteps(viewDate(), a.id, walkingProgress(a, viewDate()).goal)) render();

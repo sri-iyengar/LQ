@@ -43,7 +43,7 @@ function creditPastQualification(d, before) {
       addAttr(d, "WIL", 1, "10 days beyond commitment · late entry");
   }
 }
-function finishPast(d, message) {
+function finishLog(d, message) {
   syncHighest();
   save();
   render();
@@ -61,6 +61,7 @@ function savePastDay(date, entries) {
     state = JSON.parse(JSON.stringify(original));
     for (const { kind, id, value, note, label } of entries) {
       let ok = false;
+      if (kind === "journal" && value === 1) ok = setJournal(id, date, true, deferSave);
       if (kind === "time") ok = addPastSession(date, id, value, note, deferSave);
       if (kind === "steps") ok = addPastSteps(date, id, value, deferSave);
       if (kind === "care") ok = addPastCare(date, id, value, deferSave);
@@ -82,7 +83,7 @@ function savePastDay(date, entries) {
     if (!committed) state = original;
   }
 }
-function addPastSession(d, id, minutes, note = "", finish = finishPast) {
+function addPastSession(d, id, minutes, note = "", finish = finishLog) {
   if (!validPast(d) || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return false;
   if (!isProductive(id)) {
     state.logs.push({
@@ -100,6 +101,7 @@ function addPastSession(d, id, minutes, note = "", finish = finishPast) {
   }
   const a = active().find((x) => x.id === id);
   if (!a || a.schedule === "walking") return false;
+  if (a.schedule === "journal") return logJournalTime(a, d, minutes, note, undefined, finish);
   const before = pastQual(d),
     combined = a.carry + minutes,
     earned = Math.floor(combined / a.step) * a.rate * pastFactor(d);
@@ -125,7 +127,7 @@ function addPastSession(d, id, minutes, note = "", finish = finishPast) {
   creditPastQualification(d, before);
   return finish(d, "Past session logged · +" + fmt(earned) + " XP");
 }
-function addPastSteps(d, id, total, finish = finishPast) {
+function addPastSteps(d, id, total, finish = finishLog) {
   if (
     !validPast(d) ||
     !Number.isInteger(total) ||
@@ -175,7 +177,7 @@ function addPastSteps(d, id, total, finish = finishPast) {
   }
   return finish(d, message);
 }
-function addPastCare(d, key, value, finish = finishPast) {
+function addPastCare(d, key, value, finish = finishLog) {
   if (!validPast(d)) return false;
   const c = careRecord(d),
     before = carePoints(d),

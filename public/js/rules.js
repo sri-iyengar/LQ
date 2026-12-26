@@ -85,7 +85,7 @@ const attrDefaults = {
   create: ["CRE", 20, 40, "fixed"],
   readlearn: ["INT", 15, 30, "fixed"],
   cleanorganize: ["CRE", 15, 30, "fixed"],
-  journaling: ["WIS", 5, 15, "fixed"],
+  journaling: ["WIS", 5, 15, "journal"],
   officework: ["INT", 60, 0, "fixed"],
 };
 const PLAN = {
