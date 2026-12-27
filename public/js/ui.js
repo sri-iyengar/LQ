@@ -101,6 +101,7 @@ function render() {
       c.days +
       "/14 checkpoint days";
   $("collapseFill").style.width = Math.min(100, (loss / limit) * 100) + "%";
+  if (frozen(gameDay())) $("collapseStatus").textContent += " · Collapse protected today";
   $("newDay").disabled = day() <= date || !!state.timer;
   $("entToday").textContent = duration(e.used) + " / " + duration(e.available);
   $("entFill").style.width = Math.min(100, (e.used / e.available) * 100) + "%";
@@ -112,6 +113,8 @@ function render() {
     " banked" +
     (e.overflow ? " · " + duration(e.overflow) + " overflow discarded" : "") +
     (e.excess ? " · " + duration(e.excess) + " over allowance" : "");
+  if (frozen(gameDay()))
+    $("bankHint").textContent = "Day frozen · No entertainment deduction or bank change.";
   if (past) {
     $("entToday").textContent = duration(timeFor(ENT, date));
     $("bankText").textContent = "Recorded on " + date;
@@ -430,6 +433,7 @@ function renderSkills() {
     .join("");
 }
 function renderRewards() {
+  renderFreezes();
   let e = eggs(),
     next = state.rewards
       .map((r) => r.eggs)
@@ -484,11 +488,11 @@ function renderRewards() {
             esc(r.name) +
             '</div><div class="muted">' +
             r.date +
-            " · limit " +
-            money(r.price) +
+            (r.freeze ? " · Freeze exchange" : " · limit " + money(r.price)) +
             '</div></div><span class="pill">−' +
             r.eggs +
-            " eggs</span></div>",
+            (r.eggs === 1 ? " egg" : " eggs") +
+            "</span></div>",
         )
         .join("")
     : '<div class="empty">No rewards redeemed yet.</div>';
@@ -584,6 +588,8 @@ function renderAttributes() {
     : '<div class="empty">Add a real-world milestone, such as passing an exam or completing a project. Record evidence when achieved. No automatic XP is awarded.</div>';
 }
 function ruleStatus(a) {
+  if (questFrozen(gameDay(), a.id))
+    return did(a, gameDay()) ? "Frozen · Completed" : "Frozen · Streak protected";
   if (a.rule === "none") return "No consistency penalty";
   if (a.activation === null || a.starts === null) return "Starts after activation";
   if (gameDay() < a.starts || gameDay() < a.activation)
@@ -624,7 +630,12 @@ function ruleStatus(a) {
     return "1 miss · Expires " + dayAdd(first, MISS_PAIR_WINDOW) + " · " + status;
   }
   const start = [a.starts, a.activation, state.journey.start].sort().at(-1),
-    idle = idleRun(gameDay(), (d) => did(a, d), start);
+    idle = idleRun(
+      gameDay(),
+      (d) => did(a, d),
+      start,
+      (d) => questFrozen(d, a.id),
+    );
   return idle + " inactive · penalty every " + Math.max(1, a.target) + " days";
 }
 

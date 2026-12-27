@@ -34,6 +34,7 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 | care.js, day-cycle.js | Preview care points and settle each finished day |
 | past-dialog.js, past-logs.js | Collect late entries and credit the difference |
 | continuity.js | Calculate overall and per-quest Willpower streaks and late corrections |
+| freezes.js | Exchange eggs, track freeze balances and manage protection on the open day |
 | time-budget.js | Merge timer intervals and edit sessions |
 | penalties.js | Pair XP and attribute deductions in the penalty history |
 | ui.js, care-view.js, dialogs.js | Render screens and edit entries |
@@ -57,6 +58,12 @@ The bar above Today starts with 16 hours each game day. It shrinks as you log ti
 Click a calendar day or an activity history date, or use the date picker above Today and Care. The two tabs share the selected date. Each new entry saves immediately. Use **Back to today** to return without moving the game clock. Selecting a date before your first day lets you log care without creating an extra penalty period.
 
 Choose **Today → Past day** or select an earlier date on the calendar. Enter the day's totals in one form, then choose **Save day**. For example, if 20 study minutes are already recorded and you studied for 50 minutes in total, enter 50. The game adds a 30-minute session. You can increase previously saved totals. Closed penalties and the entertainment bank stay unchanged.
+
+### Take a break
+
+In **Rewards → Freezes**, keep your eggs for purchases or exchange one egg for three task freezes or one full-day freeze. Confirming the exchange spends the egg permanently. Unused freezes stay available after Collapse.
+
+Use **Today → Freezes** to protect one task or the whole open date. You can undo a use until you close that date. Undo returns the freeze to your inventory. To switch from individual tasks to a full day, undo those tasks first. When catching up, open each date in turn before freezing it. **Jump** does not automatically spend freezes. Review past uses under **Rewards → Freeze history**.
 
 ### My garden
 

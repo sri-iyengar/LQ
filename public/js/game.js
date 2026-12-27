@@ -45,6 +45,9 @@ function settleCollapse(d) {
     }
     return;
   }
+  // Recovery still expires on schedule. A frozen day cannot trigger a new
+  // Collapse or count as a free checkpoint day.
+  if (frozen(d)) return;
   const repeat = recentCollapses(d);
   if (roundXP(c.peak - xpTotal()) >= collapseLimit(d)) {
     const lostEggs = eggs(),

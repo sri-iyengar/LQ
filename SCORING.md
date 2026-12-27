@@ -53,6 +53,13 @@ Start at 4,000 steps. Hit that goal on 10 consecutive game days to unlock 5,000 
 - Late entries from the switch date onward can reconnect streaks. The [continuity calculation](public/js/continuity.js) credits only newly completed blocks. Deleting a past day retains settled qualification credit under the existing deletion rule. It cannot pay twice when re-entered.
 - See [rules.js](public/js/rules.js) for the block length and rates. The Skills screen shows overall progress on the WIL tile and individual progress beside each skill.
 
+## Freezes
+
+- Earning a level still awards a golden egg at each new highest level. Exchanging one egg buys either three separate task freezes or one full-day freeze. The redemption ledger records the cost once. Collapse only takes unspent eggs.
+- A task freeze protects the selected quest or Care category. A missed frozen quest pauses its own Willpower streak, walking streak, inactivity count or exercise window. It does not protect the overall Willpower streak or other tasks. A protected miss cannot form a penalty pair. The seven-day pairing window still uses calendar dates.
+- A full-day freeze protects all tasks and both Willpower streaks. It blocks negative XP and attribute entries, including recorded wear and entertainment penalties. It keeps the entertainment bank unchanged, prevents Collapse and pauses checkpoint progress. Earlier losses remain. An existing recovery period keeps its original dates.
+- Logging real work still earns credit at the applicable rate. A frozen rest date gives no automatic completion or XP. Late entries on protected dates can count toward a streak without awarding a block twice. Freeze uses become final when the game date closes.
+
 ## Time accounting and penalty history
 
 The [daily budget](public/js/time-budget.js) reserves eight hours for sleep and rest. Logged productive time, office work, entertainment and Life count toward the remaining 16 hours. Overlapping timer minutes count once. Manual entries and older sessions without timestamps count in full. Steps and checkboxes add no minutes. Life, unused time and time beyond the budget have no effect on scores, commitments or entertainment allowance.

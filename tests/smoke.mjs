@@ -64,6 +64,124 @@ function run(sources) {
   });
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });
   const t = (s) => vm.runInContext(s, ctx);
+  // Eggs stay spendable until explicitly exchanged. Old saves have no freeze fields.
+  t(`function freezeGame(n=2) {
+    state=fresh("2026-12-27");
+    state.extraXP=threshold(n);
+    syncHighest();
+    save();
+    render();
+  }
+  const questId=name=>active().find(a=>a.name===name).id;
+  const freezeQuest=name=>changeFreeze(gameDay(),"quest:"+questId(name));
+  const nextFreezeDay=()=>advanceDay(dayAdd(gameDay(),1));
+  freezeGame(6)`);
+  assert.equal(t("eggs()"), 6);
+  assert.equal(t("freezeBalance().task"), 0);
+  t('redeem(state.rewards[0].id);$("confirmRedeem").onclick()');
+  assert.equal(t("eggs()"), 1);
+  assert(t('buyFreeze("task")'));
+  assert(!t('buyFreeze("day")'));
+  assert.equal(t("freezeBalance().task"), 3);
+  assert(t('freezeQuest("Study")'));
+  assert(!t('freezeQuest("Study")'));
+  assert(!t('changeFreeze("2026-12-26","day")'));
+  assert(t('changeFreeze(gameDay(),"quest:"+questId("Study"),true)'));
+  assert.equal(t("freezeBalance().task"), 3);
+  assert(!t('changeFreeze(gameDay(),"quest:"+questId("Study"),true)'));
+  assert(!t('validate({...state,freezes:{[gameDay()]:["day"]}})'));
+  assert(!t('validate({...state,freezes:{[gameDay()]:["care:bath","care:bath"]}})'));
+  assert(!t('validate({...state,freezes:{"2026-12-26":["care:bath"]}})'));
+  t(
+    'freezeGame(3);buyFreeze("day");buyFreeze("task");state.bank=135;state.collapse.peak=xpTotal()+20;changeFreeze(gameDay(),"day")',
+  );
+  assert(!t('freezeQuest("Study")'));
+  t(
+    'logActivity(ENT,900);setCare("wear",0);setCare("mirror",0);setCare("bath",true);logActivity(questId("Study"),30)',
+  );
+  assert.equal(t("entSettlement().penalty"), 0);
+  assert.equal(t("wearXP(carePoints(gameDay()))"), 0);
+  assert(t('changeFreeze(gameDay(),"day",true)'));
+  assert.equal(t("wearXP(carePoints(gameDay()))"), -0.5);
+  assert(t("entSettlement().penalty>0"));
+  assert(t('changeFreeze(gameDay(),"day")'));
+  t("state=migrate(JSON.parse(localStorage.getItem(KEY)));nextFreezeDay()");
+  assert.equal(t("state.adjustments.filter(x=>x.xp<0).length"), 0);
+  assert.equal(t("state.attrChanges.filter(x=>x.points<0).length"), 0);
+  assert.equal(t("state.attrScores.CHA"), 0.1);
+  assert.equal(t("state.qualDays.INT"), 1);
+  assert.equal(t("xpTotal()"), t("threshold(3)+1.7"));
+  assert.equal(t("state.bank"), 135);
+  assert.equal(t("state.collapse.events.length"), 0);
+  assert(!t('changeFreeze("2026-12-27","day",true)'));
+  t("nextFreezeDay()");
+  assert.equal(t("state.collapse.events.length"), 1);
+  assert.equal(t("eggs()"), 0);
+  assert.equal(t("freezeBalance().task"), 3);
+  assert(t("validate(state)"));
+  // A task freeze protects only that commitment, including its streak.
+  t(
+    'freezeGame();buyFreeze("task");freezeQuest("Walking");changeFreeze(gameDay(),"care:wear");setCare("wear",0);nextFreezeDay()',
+  );
+  assert.equal(t('active().find(a=>a.name==="Walking").lost'), 0);
+  assert.equal(t("state.attrScores.CHA"), 0);
+  assert.equal(t("freezeBalance().task"), 1);
+  assert(t('freezeQuest("Study")'));
+  assert(!t('freezeQuest("Journaling")'));
+  t("nextFreezeDay()");
+  assert.equal(t('active().find(a=>a.name==="Study").lost'), 0);
+  assert.equal(t('active().find(a=>a.name==="Walking").lost'), 1);
+  t("nextFreezeDay()");
+  assert.equal(t('active().find(a=>a.name==="Study").lost'), 1);
+  assert(t("validate(state)"));
+  t(
+    'freezeGame();buyFreeze("task");buyFreeze("day");const freezeWalk=()=>active().find(a=>a.schedule==="walking");logSteps(freezeWalk(),4000);nextFreezeDay();freezeQuest("Walking");nextFreezeDay();changeFreeze(gameDay(),"day");nextFreezeDay()',
+  );
+  assert.equal(t("walkingProgress(freezeWalk(),gameDay()).consecutive"), 1);
+  assert.equal(t("adjacentDays(gameDay(),-1,freezeWalk().id)"), 1);
+  assert.equal(t("adjacentDays(gameDay(),-1)"), 0);
+  assert.equal(t('careGap(gameDay(),"bath")'), 3);
+  t("logSteps(freezeWalk(),4000);nextFreezeDay()");
+  assert.equal(t("walkingProgress(freezeWalk(),gameDay()).consecutive"), 2);
+  assert.equal(t("adjacentDays(gameDay(),-1,freezeWalk().id)"), 2);
+  // A frozen date bridges the days on both sides but doesn't count as a completion.
+  t(`freezeGame();buyFreeze("day");
+    const frozenJournal=()=>setJournal(questId("Journaling"),gameDay(),true,()=>true);
+    for(let i=0;i<11;i++){
+      if(i===5)changeFreeze(gameDay(),"day");
+      else frozenJournal();
+      closeDay(gameDay(),true);
+      state.gameDay=dayAdd(gameDay(),1);
+    }`);
+  assert.equal(t("state.attrScores.WIL"), 1.5);
+  assert.equal(t("state.qualDays.WIS"), 10);
+  assert(t('setJournal(questId("Journaling"),"2027-01-01",true)'));
+  assert.equal(t("state.attrScores.WIL"), 1.5);
+  assert.equal(t("state.qualDays.WIS"), 11);
+  assert(t("validate(state)"));
+  t(`freezeGame();buyFreeze("task");logActivity(questId("Exercise"),10);nextFreezeDay();
+    freezeQuest("Exercise");advanceDay("2027-01-03")`);
+  assert.equal(t("state.exercise.penalties.length"), 0);
+  t("nextFreezeDay()");
+  assert.equal(t("state.exercise.penalties.length"), 1);
+  t(
+    `freezeGame();buyFreeze("day");nextFreezeDay();changeFreeze(gameDay(),"day");advanceDay("2026-12-31")`,
+  );
+  assert.equal(t("active().find(a=>a.name==='Journaling').lost"), 0);
+  t("nextFreezeDay()");
+  assert.equal(t("active().find(a=>a.name==='Journaling').lost"), 1);
+  t(
+    "freezeGame(1);const originalWrite=localStorage.setItem;localStorage.setItem=()=>{throw Error()}",
+  );
+  assert(!t('buyFreeze("task")'));
+  assert.equal(t("eggs()"), 1);
+  assert.equal(t("freezeBalance().task"), 0);
+  t(
+    'localStorage.setItem=originalWrite;save();$("buyTasks").onclick();$("manageFreeze").onclick();$("freezeTarget").value="quest:"+questId("Study");$("applyTask").onclick()',
+  );
+  assert(t('$("freezeStatus").textContent.includes("Study")'));
+  assert(t('$("dialogBody").innerHTML.includes("Undo")'));
+  t("closeDialog()");
   t('state=fresh("2026-12-20");render();const journal=()=>active().find(a=>a.name==="Journaling")');
   assert(t('$("tasks").innerHTML.includes("data-journal")'));
   assert(t("setJournal(journal().id,gameDay(),true)"));

@@ -155,6 +155,12 @@ function settleAttributes(d, penalized) {
 
 // Only earlier dates can raise today's goal. A gap resets the count, never the stage.
 function walkingProgress(activity, date) {
+  function hasMissBetween(from, to) {
+    if (!from || diff(to, from) <= 1) return false;
+    for (let d = dayAdd(from, 1); d < to; d = dayAdd(d, 1))
+      if (!questFrozen(d, activity.id)) return true;
+    return false;
+  }
   const records = state.logs
     .filter(
       (log) =>
@@ -168,8 +174,9 @@ function walkingProgress(activity, date) {
     consecutive = 0,
     previous;
   for (const log of records) {
-    if (previous && diff(log.date, previous) !== 1) consecutive = 0;
-    consecutive = log.steps >= WALKING_GOALS[stage] ? consecutive + 1 : 0;
+    if (hasMissBetween(previous, log.date)) consecutive = 0;
+    if (log.steps >= WALKING_GOALS[stage]) consecutive++;
+    else if (!questFrozen(log.date, activity.id)) consecutive = 0;
     previous = log.date;
     if (consecutive === WALKING_STREAK_DAYS) {
       stage++;
@@ -177,7 +184,7 @@ function walkingProgress(activity, date) {
       if (stage === WALKING_GOALS.length - 1) break;
     }
   }
-  if (previous && diff(date, previous) !== 1) consecutive = 0;
+  if (hasMissBetween(previous, date)) consecutive = 0;
   return { goal: WALKING_GOALS[stage], next: WALKING_GOALS[stage + 1], consecutive };
 }
 
@@ -246,6 +253,8 @@ function entSettlement() {
     available = limit + state.bank,
     excess = Math.max(0, used - available),
     rate = limit === 240 ? 2 : 1;
+  if (frozen(gameDay()))
+    return { used, available, excess: 0, bank: state.bank, overflow: 0, penalty: 0 };
   return {
     used,
     available,
@@ -277,15 +286,25 @@ function pendingMiss(a, date) {
       state.adjustments.some((e) => e.date === d && e.label === a.name + " · missed 2-day interval")
     )
       break;
-    if (!did(a, d)) return d;
+    if (!questFrozen(d, a.id) && !did(a, d)) return d;
   }
   return null;
 }
 
+// A protected rest date occupies no slot in the exercise window. Actual
+// workouts still count, including on a day the player has protected.
+function exerciseWindow(a, d) {
+  const dates = [];
+  let workouts = 0;
+  for (let date = d; dates.length < 7; date = dayAdd(date, -1)) {
+    if (did(a, date)) workouts++;
+    else if (questFrozen(date, a.id)) continue;
+    dates.push(date);
+  }
+  return { workouts, dates };
+}
 function rollingExercise(a, d) {
-  let n = 0;
-  for (let i = 0; i < 7; i++) if (did(a, dayAdd(d, -i))) n++;
-  return n;
+  return exerciseWindow(a, d).workouts;
 }
 function changeStage(stage, date) {
   const e = state.exercise;
@@ -303,11 +322,13 @@ function settleExercise(a, d) {
     e.history.push({ date: a.activation, stage: e.stage });
   }
   const stage = STAGES[e.stage],
-    last = e.penalties.at(-1);
+    last = e.penalties.at(-1),
+    windowDays = exerciseWindow(a, d);
   if (
-    diff(d, e.start) >= 6 &&
-    rollingExercise(a, d) < stage.target &&
-    (!last || diff(d, last) >= 3)
+    !questFrozen(d, a.id) &&
+    windowDays.dates[6] >= e.start &&
+    windowDays.workouts < stage.target &&
+    (!last || windowDays.dates[3] >= last)
   ) {
     adjust(d, a.name + " · rolling shortfall", -1, a);
     addAttr(d, "END", -0.25, a.name + " · consistency missed");

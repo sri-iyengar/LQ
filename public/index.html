@@ -82,11 +82,13 @@
                   <div class="muted" id="weekInfo"></div>
                 </div>
                 <div class="row" style="flex-wrap: wrap; justify-content: flex-end; gap: 6px">
+                  <button id="manageFreeze" class="quiet">Freezes</button>
                   <button id="pastLog" class="quiet">+ Past day</button
                   ><button id="newDay" class="primary">Start my day</button>
                 </div>
               </div>
             </div>
+            <div id="freezeStatus" class="muted" hidden></div>
             <div class="card" id="timerCard" hidden>
               <div class="row between">
                 <div>
@@ -365,6 +367,25 @@
           <div class="track"><div class="fill" id="eggProgress"></div></div>
           <div class="muted" id="eggNext"></div>
         </div>
+        <h2 class="section-title">Freezes</h2>
+        <div class="card">
+          <div class="row between">
+            <strong id="freezeStock"></strong>
+            <button id="useFreeze">Manage freezes</button>
+          </div>
+          <p class="muted">
+            Spend one egg on either pack, or keep it for a purchase. Unused freezes survive
+            Collapse.
+          </p>
+          <div class="form-actions">
+            <button id="buyTasks">3 task freezes · 1 egg</button>
+            <button id="buyDay">1 full-day freeze · 1 egg</button>
+          </div>
+          <details id="freezeHistory">
+            <summary>Freeze history</summary>
+            <div id="freezeUses"></div>
+          </details>
+        </div>
         <div class="row between">
           <h2 class="section-title">Redeem eggs</h2>
           <button class="quiet subtlebutton" id="addReward">+ Reward</button>
@@ -389,27 +410,26 @@
         <div class="card">
           <div class="name">Progression rules</div>
           <p class="muted">
-            Level −35, 5% increasing level requirements. Study, reading and creation earn 0.5 XP/10 min.
-            Cleaning earns 1 XP/15 min, exercise and meditation 1 XP/10 min, office work 0.5 XP/hour.
-            Journaling earns 1 XP once per game day. Recording time is optional.
-            Walking earns 1 XP at the daily goal plus 0.5 per additional 1K.
-            The walking goal starts at 4K and rises by 1K after each 10-day streak, up to 6K.
-            Partial time carries forward. A two-day inactivity target costs 1 XP and 0.25 END
-            per pair of misses within 7 days. Other inactivity targets count consecutive misses.
-            Missing the walking target costs 1 XP and 0.25 STR. Exercise: rolling 2, 3, 4 workouts in 7
-            days; promotion after 10 then 15 qualified days; 3 penalties in 30 days demote a stage.
+            Level −35, 5% increasing level requirements. Study, reading and creation earn 0.5 XP/10
+            min. Cleaning earns 1 XP/15 min, exercise and meditation 1 XP/10 min, office work 0.5
+            XP/hour. Journaling earns 1 XP once per game day. Recording time is optional. Walking
+            earns 1 XP at the daily goal plus 0.5 per additional 1K. The walking goal starts at 4K
+            and rises by 1K after each 10-day streak, up to 6K. Partial time carries forward. A
+            two-day inactivity target costs 1 XP and 0.25 END per pair of misses within 7 days.
+            Other inactivity targets count consecutive misses. Missing the walking target costs 1 XP
+            and 0.25 STR. Exercise: rolling 2, 3, 4 workouts in 7 days; promotion after 10 then 15
+            qualified days; 3 penalties in 30 days demote a stage.
           </p>
           <p class="muted">
             Each 10 qualifying days earns 1 active attribute point. Ten successful days with two
             commitments earn 1 END. Every 10 consecutive days with a qualifying quest earn 0.5 WIL.
-            Each quest completed 10 days in a row adds 1 WIL. Each step outside
-            your comfort zone adds 0.05 WIL and 0.10 base XP. Each in-person meetup adds 0.20 CHA
-            and 0.40 base XP. Both counters are optional and unlimited.
-            Entertainment: 6 hours/day before level 0, 4 after; 10-hour bank, overflow discarded.
-            Excess costs 1 XP/hour before 0 then 2. Collapse: 15/10/5 XP drawdown thresholds for
-            repeat collapses in 30 days; loss of unspent eggs and bank, half XP for next 3 days,
-            checkpoint rollback from third collapse. Stable checkpoints every five levels secured
-            after 14 days. Mastery is preserved.
+            Each quest completed 10 days in a row adds 1 WIL. Each step outside your comfort zone
+            adds 0.05 WIL and 0.10 base XP. Each in-person meetup adds 0.20 CHA and 0.40 base XP.
+            Both counters are optional and unlimited. Entertainment: 6 hours/day before level 0, 4
+            after; 10-hour bank, overflow discarded. Excess costs 1 XP/hour before 0 then 2.
+            Collapse: 15/10/5 XP drawdown thresholds for repeat collapses in 30 days; loss of
+            unspent eggs and bank, half XP for next 3 days, checkpoint rollback from third collapse.
+            Stable checkpoints every five levels secured after 14 days. Mastery is preserved.
           </p>
         </div>
         <div class="card">
@@ -453,6 +473,7 @@
     <script src="js/helpers.js"></script>
     <script src="js/rules.js"></script>
     <script src="js/state.js"></script>
+    <script src="js/freezes.js"></script>
     <script src="js/validation.js"></script>
     <script src="js/backups.js"></script>
     <script src="js/storage.js"></script>

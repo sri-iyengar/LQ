@@ -149,10 +149,10 @@ function renderCare() {
     '<div class="caregroup"><div class="row between"><div class="grow"><div class="name">' +
     esc(name) +
     '</div><div class="muted">' +
-    careGap(d, (x) => careDone(x, key)) +
-    " inactive days · penalty every " +
-    (gap + 1) +
-    ' days</div><div class="muted">' +
+    (careFrozen(d, key)
+      ? "Frozen"
+      : careGap(d, key) + " inactive days · penalty every " + (gap + 1) + " days") +
+    '</div><div class="muted">' +
     esc(xpLine(key)) +
     '</div></div><button data-addcare="' +
     key +
@@ -166,7 +166,9 @@ function renderCare() {
     check(
       "bath",
       "Bathing",
-      careGap(d, (x) => careDone(x, "bath")) + " inactive days · penalty every 3 days",
+      careFrozen(d, "bath")
+        ? "Frozen"
+        : careGap(d, "bath") + " inactive days · penalty every 3 days",
       0.1,
     ) +
     Object.entries(repeatableCare)
@@ -188,8 +190,8 @@ function renderCare() {
     grouped("hair", "Hair", 3, 2) +
     grouped("face", "Face care", 5, 2) +
     '<div class="caregroup"><div class="dualcare"><div><div class="name">Brush teeth</div><div class="muted">Target: ' +
-    brushTarget(d) +
-    ' per day</div><span class="carepoints">' +
+    (careFrozen(d, "brush") ? "Frozen" : brushTarget(d) + " per day") +
+    '</div><span class="carepoints">' +
     reward(0.05) +
     ' per session</span></div><button class="quiet" data-brushminus="1" aria-label="Remove one brushing" ' +
     (brushCount(d) === 0 ? "disabled" : "") +

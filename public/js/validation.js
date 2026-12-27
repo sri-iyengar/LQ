@@ -187,6 +187,7 @@ function validate(s) {
     return false;
   if (!validateV2({ ...s, version: 2, logs: s.logs.filter((l) => l.steps === undefined) }))
     return false;
+  if (!validFreezes(s)) return false;
   if (
     !dt(s.attrStart) ||
     !dt(s.careStart) ||

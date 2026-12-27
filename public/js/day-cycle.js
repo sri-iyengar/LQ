@@ -8,7 +8,7 @@ function closeDay(date, loggedDay) {
     state.bank = entertainment.bank;
     adjust(date, "Entertainment exceeded allowance", -entertainment.penalty);
     if (entertainment.penalty) penalized = true;
-    state.overflow = 0;
+    if (!frozen(date)) state.overflow = 0;
   }
   for (const activity of state.activities) {
     if (
@@ -20,6 +20,7 @@ function closeDay(date, loggedDay) {
       date < activity.activation
     )
       continue;
+    if (questFrozen(date, activity.id) && !did(activity, date)) continue;
     if (activity.schedule === "exercise") {
       if (settleExercise(activity, date)) penalized = true;
       continue;
@@ -52,7 +53,12 @@ function closeDay(date, loggedDay) {
     if (activity.rule === "gap") {
       const start = [activity.starts, activity.activation, state.journey.start].sort().at(-1),
         interval = Math.max(1, activity.target),
-        idle = idleRun(date, (x) => did(activity, x), start);
+        idle = idleRun(
+          date,
+          (x) => did(activity, x),
+          start,
+          (d) => questFrozen(d, activity.id),
+        );
       if (idle >= interval && idle % interval === 0) {
         adjust(date, activity.name + " · missed " + interval + "-day interval", -1, activity);
         addAttr(date, "END", -0.25, activity.name + " · consistency missed");

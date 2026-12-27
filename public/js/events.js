@@ -5,7 +5,9 @@ document.addEventListener("click", function handleButtonClick(event) {
   if (!button) return;
   const action = button.dataset;
   if (action.tab) setTab(action.tab);
-  else if (action.editminutes) timeDialog(action.editminutes);
+  else if (action.thaw) {
+    if (changeFreeze(gameDay(), action.thaw, true)) freezeDialog();
+  } else if (action.editminutes) timeDialog(action.editminutes);
   else if (action.pastdate) selectDate(action.pastdate);
   else if (action.repeatplus) changeRepeatCount(action.repeatplus, 1);
   else if (action.repeatminus) changeRepeatCount(action.repeatminus, -1);
@@ -41,6 +43,9 @@ $("copySnapshot").onclick = copySnapshot;
 $("closeDialog").onclick = closeDialog;
 $("addQuick").onclick = $("addActivity").onclick = () => activityDialog();
 $("addReward").onclick = () => rewardDialog();
+$("manageFreeze").onclick = $("useFreeze").onclick = freezeDialog;
+$("buyTasks").onclick = () => buyFreeze("task");
+$("buyDay").onclick = () => buyFreeze("day");
 $("scoreDate").onchange = () => {
   scoreDayLimit = 5;
   selectDate($("scoreDate").value);
@@ -162,7 +167,12 @@ function confirmDayChange(target) {
         target +
         "?\n" +
         budgetText(timeBudget(gameDay())) +
-        "\nUnaccounted time has no penalty. Care, entertainment, commitments and Collapse settle when you confirm." +
+        (frozen(gameDay())
+          ? "\nFull day frozen. No deductions or Collapse."
+          : "\nUnaccounted time has no penalty. Care, entertainment, commitments and Collapse settle when you confirm.") +
+        (state.freezes?.[gameDay()]
+          ? "\n" + freezeSummary(gameDay()) + ". Closing makes this final."
+          : "") +
         "\nBank after closing: " +
         duration(e.bank) +
         "." +

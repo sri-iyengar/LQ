@@ -39,17 +39,21 @@ function changeBrushCount(delta) {
   saveCareChange();
 }
 
-function idleRun(date, test, start) {
+function idleRun(date, test, start, paused) {
   let n = 0;
   for (let i = 0; i < 36500; i++) {
     let prev = dayAdd(date, -i);
     if (prev < start || test(prev)) break;
+    if (paused?.(prev)) continue;
     n++;
   }
   return n;
 }
-function careGap(date, test) {
-  return idleRun(date, test, [state.careStart, state.journey.start].sort().at(-1));
+function careGap(date, key) {
+  const test = key === "brush" ? brushed : (d) => careDone(d, key);
+  return idleRun(date, test, [state.careStart, state.journey.start].sort().at(-1), (d) =>
+    careFrozen(d, key),
+  );
 }
 
 const careKey = (id) => "careitem_" + id;
@@ -100,8 +104,9 @@ function carePoints(date) {
       for (const item of checked) add(careItemPoints(item), name + " · " + careItemLabel(item));
     else if (record[key]) add(0.1, name + " · completed");
     else if (
-      careGap(date, (x) => careDone(x, key)) >= gap + 1 &&
-      careGap(date, (x) => careDone(x, key)) % (gap + 1) === 0
+      !careFrozen(date, key) &&
+      careGap(date, key) >= gap + 1 &&
+      careGap(date, key) % (gap + 1) === 0
     )
       add(-0.2, name + " · missed " + (gap + 1) + "-day interval");
   }
@@ -116,7 +121,12 @@ function carePoints(date) {
   }
   const brushes = brushCount(date);
   if (brushes) add(0.05 * brushes, "Brushing · " + brushes + " completed");
-  if (!brushed(date) && careGap(date, brushed) >= 2 && careGap(date, brushed) % 2 === 0)
+  if (
+    !careFrozen(date, "brush") &&
+    !brushed(date) &&
+    careGap(date, "brush") >= 2 &&
+    careGap(date, "brush") % 2 === 0
+  )
     add(-0.2, "Brushing · missed 2-day interval");
 
   const skin = checkedItems(date, "skin");
@@ -130,8 +140,17 @@ function carePoints(date) {
   if (record.ready && !gettingReady.length) add(0.05, "Getting ready · previous entry");
 
   const wear = WEAR_RULES[record.wear];
-  if (wear) items.push({ p: wear.charisma, label: WEAR_XP_LABEL, directXP: wearRate(wear, date) });
-  if (record.mirror !== undefined && record.mirror >= 0)
+  if (wear)
+    items.push({
+      p: careFrozen(date, "wear") ? Math.max(0, wear.charisma) : wear.charisma,
+      label: WEAR_XP_LABEL,
+      directXP: wearRate(wear, date),
+    });
+  if (
+    record.mirror !== undefined &&
+    record.mirror >= 0 &&
+    !(record.mirror === 0 && careFrozen(date, "mirror"))
+  )
     add([-0.1, 0.05, 0.1][record.mirror], "Self-perception · logged");
   return items;
 }
@@ -141,7 +160,8 @@ function signedXP(amount) {
 }
 
 function wearRate(rule, date) {
-  return rule.since && date < rule.since ? rule.previousXP : rule.xp;
+  const xp = rule.since && date < rule.since ? rule.previousXP : rule.xp;
+  return careFrozen(date, "wear") ? Math.max(0, xp) : xp;
 }
 
 function wearLabels(date) {

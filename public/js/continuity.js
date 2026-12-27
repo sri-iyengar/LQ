@@ -11,7 +11,10 @@ function adjacentDays(date, direction, id) {
       break;
     }
     const saved = days[d];
-    if (!saved || (id !== undefined && !saved.includes(id))) break;
+    if (!saved || (id !== undefined && !saved.includes(id))) {
+      if (id === undefined ? frozen(d) : questFrozen(d, id)) continue;
+      break;
+    }
     count++;
   }
   return count;
@@ -21,6 +24,9 @@ function adjacentDays(date, direction, id) {
 function completesBlock(date, id) {
   const left = adjacentDays(date, -1, id) % WILLPOWER.days;
   const right = adjacentDays(date, 1, id) % WILLPOWER.days;
+  // A frozen gap already joined both sides. Filling it adds one day, not a second bridge.
+  if (id === undefined ? frozen(date) : questFrozen(date, id))
+    return (left + 1 + right) % WILLPOWER.days === 0;
   return left + 1 + right >= WILLPOWER.days;
 }
 
