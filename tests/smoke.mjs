@@ -218,6 +218,50 @@ function run(sources) {
   );
   assert.equal(t("xpTotal()"), 1.1);
   assert(t("validate(state)"));
+  // Export all sessions in the range, with overlaps merged only for the budget.
+  assert.equal(
+    t('historyRanges.map(([key])=>historyStart("2027-01-15",key)).join()'),
+    "2027-01-15,2027-01-09,2026-12-16,2026-11-16,2026-10-16,2026-07-16",
+  );
+  assert.equal(t('historyStart("2028-03-31","1")'), "2028-03-01");
+  t(`state=fresh("2026-12-20");state.gameDay="2026-12-27";
+    state.logs=[
+      {date:gameDay(),activity:LIFE,minutes:60,started:60000,xp:0,note:"=2+2"},
+      {date:"2026-12-20",activity:LIFE,minutes:25,xp:0},
+      {date:"2026-12-21",activity:questId("Study"),minutes:30,xp:1.5,note:'a,"b"\\nc'},
+      {date:gameDay(),activity:ENT,minutes:60,started:31*60000,xp:0},
+      {date:gameDay(),activity:questId("Walking"),minutes:0,steps:4000,xp:1},
+      {date:gameDay(),activity:questId("Journaling"),minutes:0,journal:true,xp:1}
+    ];
+    const beforeExport=JSON.stringify(state), exportWeek=historyReport("week");
+    const exportDays=historyRows(exportWeek,true), exportText=historyCSV(historyRows(exportWeek,false))`);
+  assert.equal(t("exportDays.length"), 8);
+  assert.equal(t("exportDays[1].join()"), "2026-12-21,30,930,0,0,0,30");
+  assert.equal(t("exportDays.at(-1).join()"), "2026-12-27,90,870,0,60,60,0");
+  assert.equal(t("exportWeek.logs.length"), 5);
+  assert(t("exportText").includes('"a,""b""\nc"'));
+  assert(t("exportText").includes('"\'=2+2"'));
+  assert(t("exportText").includes('"Steps","",4000'));
+  let downloaded;
+  ctx.Blob = Blob;
+  ctx.URL = { createObjectURL: () => "blob:test" };
+  ctx.document.createElement = () => ({
+    click() {
+      downloaded = this.download;
+    },
+    remove() {},
+  });
+  ctx.document.body = { appendChild() {} };
+  t('$("exportHistory").onclick();$("historyRange").value="today";$("historyRange").onchange()');
+  assert.match(t('$("historySummary").innerHTML'), /4 entries/);
+  for (const [button, file] of [
+    ["saveSessions", "sessions"],
+    ["saveDaily", "daily"],
+  ]) {
+    t(`$("${button}").onclick()`);
+    assert.equal(downloaded, `Life_Quest_${file}_2026-12-27_to_2026-12-27.csv`);
+  }
+  assert(t("beforeExport===JSON.stringify(state)"));
   // A daily quest must not pair today's minutes with the accumulated XP balance.
   t(
     'state=fresh("2026-12-26");logActivity(questId("Create"),60);nextFreezeDay();logActivity(questId("Create"),30)',

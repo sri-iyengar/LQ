@@ -56,10 +56,10 @@ function bindDuration(
 
 // Timer sessions have absolute start times, even if the game day spans midnight.
 // Manual entries have no known interval and can only be added as durations.
-function timeBudget(date) {
+function timeBudget(date, logs = state.logs) {
   let manual = 0;
   const intervals = [];
-  for (const log of state.logs) {
+  for (const log of logs) {
     if (log.date !== date || !log.minutes || log.steps !== undefined) continue;
     if (log.started === undefined) manual += log.minutes;
     else intervals.push([log.started, log.started + log.minutes * 60000]);
