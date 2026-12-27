@@ -67,7 +67,7 @@ Use **Today → Freezes** to protect one task or the whole open date. You can un
 
 ### My garden
 
-The tree on Today follows your highest earned level. Every new level changes the artwork until full bloom. Losing XP leaves the tree intact. The progress bar shows current XP toward the next checkpoint. Previewing levels with the slider never changes your save.
+The tree on Today follows your highest earned level. Every new level changes the artwork until full bloom. Losing XP leaves the tree intact. The progress bar shows current XP toward the next checkpoint. The slider only shows earned levels. Exploring earlier stages never changes your save.
 
 | Level | Visual checkpoint |
 | --- | --- |

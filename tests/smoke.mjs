@@ -956,15 +956,14 @@ function run(sources) {
   assert.equal(t('$("gardenTitle").textContent'), "Seed in the soil");
   assert(!t("journeyProgress().sprouted"));
   t("state=beforeYear;render()");
+  assert(t('$("gardenSlider").disabled && $("gardenSlider").max === START'));
   for (const level of [-34, -32, -30, -28, -20, -10, 0, 1, 10, 20, 25, 35, 39, 42, 45]) {
     t(`$("gardenSlider").value=${level};$("gardenSlider").oninput()`);
     assert.equal(t(`gardenStage(${level})[0]`), level);
-    assert(!/NaN|undefined/.test(t('$("gardenScene").innerHTML')));
-    assert.notEqual(t('$("gardenScene").innerHTML'), actualGarden);
+    assert.equal(t('$("gardenScene").innerHTML'), actualGarden);
   }
-  assert(t('$("gardenPreview").textContent.includes("Future preview")'));
-  assert(t('$("gardenHint").textContent.includes(fmt(9712))'));
-  assert(t('$("gardenScene").innerHTML.includes(\'href="#gardenBlossom"\')'));
+  assert(t('$("gardenPreview").textContent.includes("Current")'));
+  assert(!t('$("gardenMilestone").textContent.includes("Swelling seed")'));
   t('$("gardenReset").onclick()');
   assert.equal(t('$("gardenScene").innerHTML'), actualGarden);
   assert.equal(t("JSON.stringify(state)"), beforePreview);
@@ -976,6 +975,16 @@ function run(sources) {
   t("state.extraXP=threshold(1);syncHighest();render()");
   assert.equal(t('$("gardenTitle").textContent'), "Swelling seed");
   assert.equal(t('$("gardenSlider").value'), -34);
+  assert(t('!$("gardenSlider").disabled && $("gardenSlider").max === -34'));
+  const earnedState = t("JSON.stringify(state)");
+  t('$("gardenSlider").value=-35;$("gardenSlider").oninput()');
+  assert(t('$("gardenPreview").textContent.includes("Earlier preview")'));
+  assert.equal(t('$("gardenScene").innerHTML'), actualGarden);
+  t('$("gardenReset").onclick()');
+  assert.equal(t('$("gardenSlider").value'), -34);
+  t('$("gardenSlider").value=45;$("gardenSlider").oninput()');
+  assert.equal(t('$("gardenSlider").value'), -34);
+  assert.equal(t("JSON.stringify(state)"), earnedState);
   assert.equal(
     t('$("gardenLevel").textContent'),
     t("fmt(roundXP(threshold(3)-xpTotal()))+' XP to go'"),
