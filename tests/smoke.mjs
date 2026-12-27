@@ -693,21 +693,43 @@ function run(sources) {
   t("render()");
   const beforePreview = t("JSON.stringify(state)");
   const actualGarden = t('$("gardenScene").innerHTML');
-  for (const d of [0, 1, 3, 5, 7, 14, 21, 30, 50, 80, 120, 180, 240, 300, 365]) {
-    t(`$("gardenSlider").value=${d};$("gardenSlider").oninput()`);
-    assert.equal(t(`gardenStage(${d})[0]`), d);
+  assert.equal(t('$("gardenSlider").value'), -35);
+  assert.equal(t("journeyProgress().best"), -35);
+  // Even a full year of neutral logs can only add stars.
+  t(`const beforeYear = state;
+    state = fresh("2027-01-01");
+    state.gameDay = "2027-12-31";
+    state.logs = Array.from({length:365}, (_,i)=>({
+      date:dayAdd("2027-01-01",i), activity:LIFE, minutes:60
+    }));
+    render()`);
+  assert.equal(t("journeyProgress().stars.length"), 365);
+  assert.equal(t('$("gardenTitle").textContent'), "Seed in the soil");
+  assert(!t("journeyProgress().sprouted"));
+  t("state=beforeYear;render()");
+  for (const level of [-34, -32, -30, -28, -20, -10, 0, 1, 10, 20, 25, 35, 39, 42, 45]) {
+    t(`$("gardenSlider").value=${level};$("gardenSlider").oninput()`);
+    assert.equal(t(`gardenStage(${level})[0]`), level);
     assert(!/NaN|undefined/.test(t('$("gardenScene").innerHTML')));
     assert.notEqual(t('$("gardenScene").innerHTML'), actualGarden);
   }
   assert(t('$("gardenPreview").textContent.includes("Future preview")'));
+  assert(t('$("gardenHint").textContent.includes(fmt(9712))'));
   assert(t('$("gardenScene").innerHTML.includes(\'href="#gardenBlossom"\')'));
   t('$("gardenReset").onclick()');
   assert.equal(t('$("gardenScene").innerHTML'), actualGarden);
   assert.equal(t("JSON.stringify(state)"), beforePreview);
   assert(
     t(
-      "Array.from({length:365},(_,d)=>gardenScene(journeyProgress(),d)!==gardenScene(journeyProgress(),d+1)).every(Boolean)",
+      "Array.from({length:45-START},(_,i)=>gardenScene(journeyProgress(),START+i)!==gardenScene(journeyProgress(),START+i+1)).every(Boolean)",
     ),
+  );
+  t("state.extraXP=threshold(1);syncHighest();render()");
+  assert.equal(t('$("gardenTitle").textContent'), "Swelling seed");
+  assert.equal(t('$("gardenSlider").value'), -34);
+  assert.equal(
+    t('$("gardenLevel").textContent'),
+    t("fmt(roundXP(threshold(3)-xpTotal()))+' XP to go'"),
   );
   t("state.extraXP=threshold(1-START)-1");
   assert(!t("journeyProgress().sprouted"));
@@ -715,6 +737,8 @@ function run(sources) {
   assert(t("journeyProgress().sprouted"));
   t("state.extraXP-=10");
   assert(t("journeyProgress().sprouted"));
+  t("render()");
+  assert.equal(t('$("gardenSlider").value'), 1);
   t('state.gameDay="2027-12-31";render()');
   assert.equal(t('$("gardenRemaining").textContent'), "Final day");
   assert(t('snapshotText().includes("Day 371 of 371 · 31 Dec 2027")'));

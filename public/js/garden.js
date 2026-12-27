@@ -32,18 +32,7 @@ function journeyProgress() {
     .filter((date) => date >= dates.start && date <= gameDay() && date <= JOURNEY_END)
     .map((date) => diff(date, dates.start));
   const best = Math.max(getLevel(xpTotal()).level, state.highest);
-  // Keep the permanent Level 1 unlock and its extra leaves on older saves.
-  const levelLeaves =
-    best < SPROUT_LEVEL ? 0 : Math.min(8, 2 + Math.floor((best - SPROUT_LEVEL) / 2));
-  const growthDays = stars.length;
-  return {
-    ...dates,
-    logged,
-    stars,
-    growthDays,
-    levelLeaves,
-    sprouted: !!levelLeaves || growthDays >= 21,
-  };
+  return { ...dates, logged, stars, best, sprouted: best >= SPROUT_LEVEL };
 }
 
 // Stable positions keep every star in place when an earlier day is filled in.
@@ -80,11 +69,11 @@ function gardenRoots(growth) {
     .join("");
 }
 
-function gardenScene(journey, days = journey.growthDays, leaves = journey.levelLeaves || 0) {
+function gardenScene(journey, level = journey.best) {
   const { stars, elapsed } = journey;
-  const growth = leaves
-    ? 1
-    : 0.35 * growthBetween(days, 6, 14) + 0.65 * growthBetween(days, 14, 60);
+  const frame = gardenFrame(level);
+  // The first root must extend past the seed shell before side roots appear.
+  const growth = level < -28 ? 0 : 0.09 + 0.91 * growthBetween(level, -28, SPROUT_LEVEL);
   const moon = 38 + Math.round((400 * ((elapsed - 1) % 29)) / 28);
   return `<svg viewBox="0 0 480 260" xmlns="http://www.w3.org/2000/svg">
     <defs>
@@ -126,74 +115,81 @@ function gardenScene(journey, days = journey.growthDays, leaves = journey.levelL
     <path d="M0 119Q97 104 187 125T480 112" fill="none" stroke="#7ca775" stroke-width="5"/>
     <rect y="140" width="480" height="120" fill="url(#gardenGrain)"/>
     ${growth ? gardenRoots(growth) : ""}
-    ${gardenTree(days, leaves)}
-    ${gardenKernel(leaves ? Math.max(30, days) : days)}
+    ${gardenTree(frame)}
+    ${gardenKernel(frame)}
   </svg>`;
 }
 
+// Each checkpoint pairs an earned level with a keyframe in the illustration.
 const gardenStages = [
-  [0, "Seed in the soil"],
-  [1, "Swelling seed"],
-  [3, "First crack"],
-  [5, "Opening seed"],
-  [7, "First root"],
-  [14, "Spreading roots"],
-  [21, "First shoot"],
-  [30, "First leaves"],
-  [50, "Sapling"],
-  [80, "First branches"],
-  [120, "Young tree"],
-  [180, "Full canopy"],
-  [240, "Flower buds"],
-  [300, "First flowers"],
-  [365, "Full bloom"],
+  [START, "Seed in the soil", 0],
+  [-34, "Swelling seed", 1],
+  [-32, "First crack", 3],
+  [-30, "Opening seed", 5],
+  [-28, "First root", 7],
+  [-20, "Spreading roots", 14],
+  [-10, "Deep roots", 17],
+  [0, "Ready to sprout", 20],
+  [SPROUT_LEVEL, "First leaves", 43],
+  [10, "Sapling", 50],
+  [20, "First branches", 80],
+  [25, "Young tree", 120],
+  [35, "Full canopy", 180],
+  [39, "Flower buds", 240],
+  [42, "First flowers", 300],
+  [45, "Full bloom", 365],
 ];
-function gardenStage(days) {
-  return gardenStages.findLast(([start]) => days >= start);
+function gardenStage(level) {
+  return gardenStages.findLast(([start]) => level >= start);
+}
+
+function gardenFrame(level) {
+  const [start, , frame] = gardenStage(level);
+  const next = gardenStages.find(([target]) => target > level);
+  return next ? frame + (next[2] - frame) * growthBetween(level, start, next[0]) : frame;
 }
 
 function renderGarden(journey) {
-  const { stars, elapsed, total, finish, growthDays } = journey;
-  const count = stars.length;
-  const earlyLeaves = journey.levelLeaves && count < 30;
-  const [start, title] = gardenStage(earlyLeaves ? 30 : count);
-  const next = gardenStages.find(([day]) => day > start);
+  const { stars, elapsed, total, finish, best } = journey;
+  const [start, title] = gardenStage(best);
+  const next = gardenStages.find(([target]) => target > best);
   $("gardenTitle").textContent = title;
-  $("gardenDays").textContent = count + (count === 1 ? " day logged" : " days logged");
+  $("gardenDays").textContent = "Best level " + lvl(best);
   const slider = $("gardenSlider");
-  const current = Math.min(365, growthDays);
-  const fraction = current / 365;
+  const end = Math.max(best, gardenStages.at(-1)[0]);
+  slider.min = START;
+  slider.max = end;
+  const fraction = (best - START) / (end - START);
   $("gardenMarker").style.left = `calc(${fraction * 100}% + ${7 - 14 * fraction}px)`;
-  function preview(days) {
-    const actual = days === current;
-    const label = actual ? "Current" : days < current ? "Earlier preview" : "Future preview";
-    const leaves = days >= current ? journey.levelLeaves : 0;
-    const stage = gardenStage(leaves ? Math.max(30, days) : days);
-    $("gardenPreview").textContent = `${label} · Day ${days} · ${stage[1]}`;
+  function preview(level) {
+    const actual = level === best;
+    const label = actual ? "Current" : level < best ? "Earlier preview" : "Future preview";
+    $("gardenPreview").textContent = `${label} · Level ${lvl(level)} · ${gardenStage(level)[1]}`;
+    $("gardenHint").textContent = actual
+      ? "Your highest level sets tree growth. " +
+        stars.length +
+        (stars.length === 1 ? " star" : " stars") +
+        " for logged dates."
+      : "Level " + lvl(level) + " requires " + fmt(threshold(level - START)) + " total XP.";
     slider.ariaValueText = $("gardenPreview").textContent;
     $("gardenReset").disabled = actual;
-    $("gardenScene").innerHTML = gardenScene(journey, actual ? growthDays : days, leaves);
+    $("gardenScene").innerHTML = gardenScene(journey, level);
   }
   slider.oninput = () => preview(Number(slider.value));
   $("gardenReset").onclick = () => {
-    slider.value = current;
-    preview(current);
+    slider.value = best;
+    preview(best);
   };
   $("gardenReset").onclick();
-  $("gardenMilestone").textContent = next ? "Next · " + next[1] : "Full bloom";
-  const left = next ? next[0] - count : 0;
+  $("gardenMilestone").textContent = next
+    ? "Next · " + next[1] + " at Level " + lvl(next[0])
+    : "Full bloom";
+  const targetXP = next ? threshold(next[0] - START) : 0;
   $("gardenLevel").textContent = next
-    ? left + (left === 1 ? " more logged day" : " more logged days")
+    ? fmt(roundXP(targetXP - xpTotal())) + " XP to go"
     : "All stages reached";
-  const base = earlyLeaves ? 0 : start;
-  $("gardenFill").style.width = (next ? ((count - base) / (next[0] - base)) * 100 : 100) + "%";
-  $("gardenHint").textContent =
-    "One star per date with activity or Care. " +
-    (earlyLeaves
-      ? "Your level unlocked early leaves."
-      : growthDays < 30
-        ? "Level 1 also unlocks leaves early."
-        : "The green mark shows your current stage.");
+  $("gardenFill").style.width =
+    (next ? growthBetween(xpTotal(), threshold(start - START), targetXP) * 100 : 100) + "%";
   $("gardenFinish").textContent = "Finish · " + finish;
   const remaining = total - elapsed;
   $("gardenRemaining").textContent = remaining
