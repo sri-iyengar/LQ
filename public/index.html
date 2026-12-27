@@ -29,14 +29,34 @@
         <button class="quiet" id="nextDate" aria-label="Next day">›</button>
         <button class="primary" id="backToday" hidden>Back to today</button>
         <button id="editFullDay" hidden>Fill full day</button>
+        <button id="deleteDay" class="danger" hidden>Delete day</button>
         <span id="dateMode" class="muted"></span>
       </div>
       <section class="page" id="today">
+        <div class="card time-budget">
+          <div class="row between">
+            <div class="grow">
+              <div class="name" id="budgetRemaining"></div>
+              <div class="muted" id="budgetUsed"></div>
+            </div>
+            <div class="row life-actions">
+              <button id="fillLife">Add remaining time to Life</button>
+              <button id="logLife">+ Life</button>
+            </div>
+          </div>
+          <div class="track"><div class="fill" id="budgetFill"></div></div>
+          <details class="life-sessions" id="lifeDetails">
+            <summary id="lifeTime"></summary>
+            <div id="lifeSessions"></div>
+          </details>
+        </div>
         <div class="dashboard-layout">
           <div class="dashboard-col">
             <div class="card hero">
               <div class="eyebrow">Character level</div>
-              <div class="level num" id="level">−35</div>
+              <div class="level num">
+                <span id="level">−35</span><span id="newLevel" hidden>NEW</span>
+              </div>
               <div class="row between">
                 <span class="muted" id="xpText">0 / 10 XP</span
                 ><span class="muted" id="nextText">Next: −34</span>
@@ -64,11 +84,13 @@
                   <div class="muted" id="weekInfo"></div>
                 </div>
                 <div class="row" style="flex-wrap: wrap; justify-content: flex-end; gap: 6px">
+                  <button id="manageFreeze" class="quiet">Freezes</button>
                   <button id="pastLog" class="quiet">+ Past day</button
                   ><button id="newDay" class="primary">Start my day</button>
                 </div>
               </div>
             </div>
+            <div id="freezeStatus" class="muted" hidden></div>
             <div class="card" id="timerCard" hidden>
               <div class="row between">
                 <div>
@@ -98,6 +120,19 @@
               </div>
               <div id="tasks"></div>
             </div>
+            <h2 class="section-title">Activity history</h2>
+            <div class="card">
+              <div class="row between">
+                <div class="name">Last 28 days</div>
+                <select id="historyFilter" aria-label="Filter activity history" style="width: auto">
+                  <option value="all">All sessions</option>
+                  <option value="life">Life only</option>
+                </select>
+              </div>
+              <div class="calendar" id="calendar"></div>
+              <div id="history"></div>
+              <button id="moreHistory" class="quiet" style="width: 100%" hidden>Show more</button>
+            </div>
           </div>
           <div class="dashboard-col">
             <section class="card garden" aria-labelledby="gardenTitle">
@@ -109,6 +144,19 @@
                 <span id="gardenDays"></span>
               </div>
               <div id="gardenScene" aria-hidden="true"></div>
+              <div class="row between garden-caption">
+                <label for="gardenSlider" id="gardenPreview"></label>
+                <button type="button" id="gardenReset" class="quiet">Back to current</button>
+              </div>
+              <div class="garden-timeline">
+                <div id="gardenMarker"></div>
+                <input
+                  type="range"
+                  step="1"
+                  id="gardenSlider"
+                  aria-label="Preview garden growth by level"
+                />
+              </div>
               <div class="row between garden-caption">
                 <strong id="gardenMilestone"></strong>
                 <span id="gardenLevel"></span>
@@ -179,19 +227,28 @@
                 >
                 <button class="quiet" id="resetScores">Reset filters</button>
               </div>
-              <p class="muted">Recorded scores only. Care and daily penalties post at day close.</p>
+              <p class="muted">
+                Recorded scores only. Care actions earn XP immediately. Wear XP and daily penalties
+                post at day close.
+              </p>
               <div id="scoreLog"></div>
               <button id="moreScores" class="quiet" hidden>Show older days</button>
             </div>
-            <h2 class="section-title">Activity history</h2>
+            <h2 class="section-title">Penalty history</h2>
             <div class="card">
               <div class="row between">
-                <div class="name">Last 28 days</div>
-                <span class="muted">Any activity</span>
+                <span id="penaltyRange" class="muted"></span>
+                <select id="penaltySize" aria-label="Penalties per page" style="width: auto">
+                  <option value="10">10 per page</option>
+                  <option value="20">20 per page</option>
+                  <option value="50">50 per page</option>
+                </select>
               </div>
-              <div class="calendar" id="calendar"></div>
-              <div id="history"></div>
-              <button id="moreHistory" class="quiet" style="width: 100%" hidden>Show more</button>
+              <div id="penalties"></div>
+              <div class="row between" id="penaltyNav">
+                <button id="prevPenalty">Previous</button>
+                <button id="nextPenalty">Next</button>
+              </div>
             </div>
           </div>
         </div>
@@ -245,12 +302,13 @@
                   <strong id="currentXp">0</strong><span class="muted">Current XP</span>
                 </div>
                 <div class="stat">
-                  <strong id="lifetimeXp">0</strong><span class="muted">Lifetime skill XP</span>
+                  <strong id="lifetimeXp">0</strong><span class="muted">Lifetime XP earned</span>
                 </div>
                 <div class="stat">
                   <strong id="lostXp">0</strong><span class="muted">XP deducted</span>
                 </div>
               </div>
+              <p class="muted" id="xpBreakdown"></p>
               <div id="skillList"></div>
             </div>
           </div>
@@ -271,7 +329,7 @@
               <div class="muted" id="careHint"></div>
               <div class="row between" style="margin-top: 12px">
                 <span class="name">Character XP from care</span
-                ><strong id="careXPValue">0 XP</strong>
+                ><strong id="careXPValue" aria-live="polite">0 XP</strong>
               </div>
               <div class="muted" id="careXPNote"></div>
             </div>
@@ -304,6 +362,7 @@
             </div>
             <div class="card">
               <div class="name">Self-perception</div>
+              <div class="muted">Personal reflection · CHA only</div>
               <div class="muted">How you feel about your appearance today</div>
               <div class="careselect" id="mirrorChoices" style="margin-top: 12px"></div>
             </div>
@@ -323,6 +382,25 @@
           <div class="muted" id="eggSummary"></div>
           <div class="track"><div class="fill" id="eggProgress"></div></div>
           <div class="muted" id="eggNext"></div>
+        </div>
+        <h2 class="section-title">Freezes</h2>
+        <div class="card">
+          <div class="row between">
+            <strong id="freezeStock"></strong>
+            <button id="useFreeze">Manage freezes</button>
+          </div>
+          <p class="muted">
+            Spend one egg on either pack, or keep it for a purchase. Unused freezes survive
+            Collapse.
+          </p>
+          <div class="form-actions">
+            <button id="buyTasks">3 task freezes · 1 egg</button>
+            <button id="buyDay">1 full-day freeze · 1 egg</button>
+          </div>
+          <details id="freezeHistory">
+            <summary>Freeze history</summary>
+            <div id="freezeUses"></div>
+          </details>
         </div>
         <div class="row between">
           <h2 class="section-title">Redeem eggs</h2>
@@ -348,18 +426,26 @@
         <div class="card">
           <div class="name">Progression rules</div>
           <p class="muted">
-            Level −35, 5% increasing level requirements. No daily XP caps: study, reading and
-            creation earn 0.5 XP/10 min; cleaning 1/15 min; exercise, meditation and journaling 1/10
-            min; office work 0.5/hour; walking 1 XP at the daily goal plus 0.5 per additional 1K.
-            The walking goal starts at 4K and rises by 1K after each 10-day streak, up to 6K.
-            Partial time carries forward. Activity inactivity intervals deduct 1 XP and 0.25 END;
-            walking missed target deducts 1 XP and 0.25 STR. Exercise: rolling 2, 3, 4 workouts in 7
-            days; promotion after 10 then 15 qualified days; 3 penalties in 30 days demote a stage.
+            Level −35, 5% increasing level requirements. Meet each timed quest’s daily minimum to
+            unlock XP for that date. Study, reading and creation earn 0.5 XP per 10 min. Create caps
+            at 9 base XP per game day. Exercise earns 1 XP per 10 min, meditation 0.1 XP per minute
+            and cleaning 1 XP per 15 min in 5-minute steps. Office work keeps its 0.5 XP per
+            accumulated hour. Journaling earns 1 XP once per game day. Recording time is optional.
+            Walking earns 1 XP at the daily goal plus 0.5 per additional 1K. The walking goal starts
+            at 4K and rises by 1K after each 10-day streak, up to 6K. Only unused minutes from
+            qualifying timed quests carry forward. A two-day inactivity target costs 1 XP and 0.25
+            END per pair of misses within 7 days. Other inactivity targets count consecutive misses.
+            Missing the walking target costs 1 XP and 0.25 STR. Exercise: rolling 2, 3, 4 workouts
+            in 7 days; promotion after 10 then 15 qualified days; 3 penalties in 30 days demote a
+            stage.
           </p>
           <p class="muted">
             Each 10 qualifying days earns 1 active attribute point. Ten successful days with two
-            commitments earn 1 END, ten days exceeding a commitment earn 1 WIL. Each care action
-            adds its full CHA value. Each section earns 1 base XP per 0.50 eligible CHA.
+            commitments earn 1 END. Every 10 consecutive days with a qualifying quest earn 0.5 WIL.
+            Each quest completed 10 days in a row adds 1 WIL. Each step outside your comfort zone
+            adds 0.05 WIL and 0.10 base XP. Each in-person meetup adds 0.10 CHA and 0.40 base XP.
+            Each deliberate habit correction adds 0.01 WIL and 0.02 base XP. Noticing a habit slip
+            earns 0.002 base XP and costs 0.005 WIL. All four counters are optional and unlimited.
             Entertainment: 6 hours/day before level 0, 4 after; 10-hour bank, overflow discarded.
             Excess costs 1 XP/hour before 0 then 2. Collapse: 15/10/5 XP drawdown thresholds for
             repeat collapses in 30 days; loss of unspent eggs and bank, half XP for next 3 days,
@@ -400,6 +486,14 @@
       ><button data-tab="rewards"><span>✦</span>Rewards</button
       ><button data-tab="settings"><span>⚙</span>Settings</button>
     </nav>
+    <dialog id="celebration" aria-labelledby="levelCongrats" aria-describedby="levelJourney">
+      <div id="levelSparks" aria-hidden="true"></div>
+      <div class="eyebrow">Level up</div>
+      <h2 id="levelCongrats">Congratulations!</h2>
+      <div id="levelJourney" class="num"></div>
+      <p id="levelEggs"></p>
+      <form method="dialog"><button class="primary" autofocus>Continue</button></form>
+    </dialog>
     <dialog id="dialog">
       <button class="close quiet" id="closeDialog" aria-label="Close">✕</button>
       <div id="dialogBody"></div>
@@ -408,18 +502,24 @@
     <script src="js/helpers.js"></script>
     <script src="js/rules.js"></script>
     <script src="js/state.js"></script>
+    <script src="js/freezes.js"></script>
     <script src="js/validation.js"></script>
     <script src="js/backups.js"></script>
     <script src="js/storage.js"></script>
     <script src="js/game.js"></script>
     <script src="js/activities.js"></script>
+    <script src="js/continuity.js"></script>
+    <script src="js/time-budget.js"></script>
     <script src="js/care.js"></script>
     <script src="js/day-cycle.js"></script>
     <script src="js/past-logs.js"></script>
     <script src="js/past-dialog.js"></script>
+    <script src="js/delete-day.js"></script>
+    <script src="js/tree.js"></script>
     <script src="js/garden.js"></script>
     <script src="js/snapshot.js"></script>
     <script src="js/score-log.js"></script>
+    <script src="js/penalties.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/care-view.js"></script>
     <script src="js/dialogs.js"></script>

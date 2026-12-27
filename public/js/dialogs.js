@@ -43,7 +43,9 @@ function careItemDialog(group) {
   openDialog(
     "<h2>Add " +
       esc(careGroupNames[group]) +
-      ' checkbox</h2><form id="careItemForm"><div class="field"><label for="careItemName">Action name</label><input id="careItemName" maxlength="80" required placeholder="e.g. Hair mask"></div><p class="muted">Each session contributes +0.05 CHA. Face and body care can be counted up to twice each day; other actions have one daily checkbox. It contributes toward the section’s character XP (0.50 CHA = 1 base XP).</p><button class="primary" type="submit">Add checkbox</button></form>',
+      ' checkbox</h2><form id="careItemForm"><div class="field"><label for="careItemName">Action name</label><input id="careItemName" maxlength="80" required placeholder="e.g. Hair mask"></div><p class="muted">Each session adds +' +
+      fmt(careAttributeValue(viewDate(), 0.05)) +
+      ' CHA and +0.10 base XP. Face and body care can be counted up to twice each day; other actions have one daily checkbox.</p><button class="primary" type="submit">Add checkbox</button></form>',
   );
   $("careItemForm").onsubmit = (e) => {
     e.preventDefault();
@@ -82,15 +84,19 @@ function logDialog(id) {
   const date = viewDate(),
     past = date !== gameDay();
   const ent = id === ENT,
-    a = ent
-      ? { name: "Entertainment", icon: "🎮", step: 10, rate: 0, carry: 0 }
-      : state.activities.find((a) => a.id === id);
+    a =
+      id === LIFE
+        ? { name: "Life", icon: "◷", step: 1 }
+        : ent
+          ? { name: "Entertainment", icon: "🎮", step: 10, rate: 0, carry: 0 }
+          : state.activities.find((a) => a.id === id);
   if (!a) return;
   if (a.schedule === "walking") {
+    const factor = past ? pastFactor(date) : xpFactor(date);
     openDialog(
       "<h2>🚶 Walking · " +
         date +
-        '</h2><form id="stepsForm"><label for="stepTotal">Highest completed thousand steps</label><select id="stepTotal">' +
+        '</h2><form id="stepsForm"><label for="stepTotal">Daily step total (round down to the nearest 1,000)</label><select id="stepTotal">' +
         [0, ...walkingBands()]
           .filter((n) => !past || n > stepTotal(id, date))
           .map(
@@ -102,9 +108,13 @@ function logDialog(id) {
               "</option>",
           )
           .join("") +
-        '</select><p class="muted">1 XP for ' +
+        '</select><p class="muted">' +
+        fmt(factor) +
+        " XP for " +
         fmt(walkingProgress(a, date).goal) +
-        ' steps, +0.5 per extra 1K.</p><button class="primary" type="submit">Save step band</button></form>',
+        " steps · " +
+        walkingBonusLabel(factor) +
+        '.</p><button class="primary" type="submit">Save steps</button></form>',
     );
     if (!past)
       $("stepTotal").value = String(
@@ -117,8 +127,7 @@ function logDialog(id) {
     };
     return;
   }
-  const hours = a.step === 60,
-    choices = hours ? [0.5, 1, 2, 4, 6, 8] : [5, 10, 15, 20, 30, 60];
+  const hours = a.step === 60;
   openDialog(
     "<h2>" +
       esc(a.icon) +
@@ -126,53 +135,48 @@ function logDialog(id) {
       esc(a.name) +
       " · " +
       date +
-      '</h2><form id="logForm"><div class="field"><label for="minutes">' +
-      (hours ? "Hours completed" : "Minutes completed") +
-      '</label><input type="number" id="minutes" min="' +
-      (hours ? 0.5 : 1) +
-      '" max="' +
-      (hours ? 24 : 1440) +
-      '" step="' +
-      (hours ? 0.5 : 1) +
-      '" value="' +
-      (hours ? 1 : 10) +
-      '" required inputmode="decimal"></div><div class="grid3">' +
-      choices
-        .map(
-          (m) =>
-            '<button type="button" data-min="' +
-            m +
-            '">' +
-            m +
-            (hours ? " hr" : " min") +
-            "</button>",
-        )
-        .join("") +
+      '</h2><form id="logForm"><div class="field">' +
+      durationField("minutes", "Duration") +
+      '</div><div class="grid3" id="timeChoices">' +
       '</div><p id="xpHint" class="muted"></p><div class="field"><label for="note">Note (optional)</label><input id="note" maxlength="300" placeholder="' +
-      (ent ? "Gaming, webtoons, TV…" : "What did you work on?") +
+      (id === LIFE ? "Optional" : ent ? "Gaming, webtoons, TV…" : "What did you work on?") +
       '"></div><div class="form-actions"><button type="submit" class="primary">Log session</button><button type="button" id="startTimer" ' +
       (state.timer || past ? "disabled" : "") +
       ">Start timer</button></div></form>",
   );
-  const mins = () => Math.round(Number($("minutes").value) * (hours ? 60 : 1));
+  const mins = () => durationMinutes("minutes");
   const hint = () => {
+    if (a.schedule === "journal") {
+      $("xpHint").textContent = journalAward(a, date)
+        ? "Already credited. Extra minutes count toward your time budget only."
+        : "Logging time also checks off Journaling for " + signedXP(journalXP(date)) + ".";
+      return;
+    }
     const m = mins() || 0;
-    $("xpHint").textContent = ent
-      ? past
-        ? "History only. Bank unchanged."
-        : "Uses your shared entertainment allowance."
-      : "Earn " +
-        fmt(
-          Math.floor((a.carry + Math.max(0, m)) / a.step) *
-            a.rate *
-            (past ? pastFactor(date) : xpFactor()),
-        ) +
-        " XP · " +
-        ((a.carry + Math.max(0, m)) % a.step) +
-        " min carried forward";
+    const detail =
+      id === LIFE
+        ? "Counts toward your time budget only."
+        : ent
+          ? past
+            ? "History only. Bank unchanged."
+            : "Uses your shared entertainment allowance."
+          : timedRewardHint(a, date, Math.max(0, m));
+    $("xpHint").textContent = detail;
   };
-  $("minutes").addEventListener("input", hint);
-  hint();
+  function renderChoices(asHours) {
+    const values = asHours ? [0.5, 1, 2, 4, 6, 8] : [5, 10, 15, 20, 30, 60];
+    const unit = asHours ? "hr" : "min";
+    $("timeChoices").innerHTML = values
+      .map((value) => `<button type="button" data-duration="${value}">${value} ${unit}</button>`)
+      .join("");
+  }
+  bindDuration("minutes", hours ? 60 : 10, { hours, onChange: hint, onUnit: renderChoices });
+  $("timeChoices").onclick = (event) => {
+    const value = event.target.dataset.duration;
+    if (!value) return;
+    $("minutes").value = value;
+    $("minutes").oninput();
+  };
   $("logForm").onsubmit = (e) => {
     e.preventDefault();
     if (
@@ -206,11 +210,9 @@ function activityDialog(id) {
       ATTRS.slice(0, 5)
         .map(([k, label]) => '<option value="' + k + '">' + label + "</option>")
         .join("") +
-      '</select></div><div class="field"><label for="actSchedule">Minimum progression</label><select id="actSchedule"><option value="fixed">Fixed daily minimum</option><option value="walking">Walking step progression</option><option value="exercise">Exercise progression</option><option value="study">Study progression</option><option value="meditation">Meditation progression</option></select></div><div class="grid2"><div class="field"><label for="actMinimum">Fixed-schedule minimum (minutes)</label><input id="actMinimum" type="number" min="1" max="1440" required value="' +
+      '</select></div><div class="field"><label for="actSchedule">Minimum progression</label><select id="actSchedule"><option value="fixed">Fixed daily minimum</option><option value="walking">Walking step progression</option><option value="exercise">Exercise progression</option><option value="study">Study progression</option><option value="meditation">Meditation progression</option></select></div><div class="field"><label for="actMinimum">Fixed-schedule minimum (minutes)</label><input id="actMinimum" type="number" min="1" max="1440" required value="' +
       Math.min(1440, a?.minimum ?? 10) +
-      '"></div><div class="field"><label for="actStretch">Fixed-schedule Willpower (min; 0 off)</label><input id="actStretch" type="number" min="0" max="1440" required value="' +
-      Math.min(1440, a?.stretch ?? 20) +
-      '"></div></div><div class="field"><label for="actActivation">Progression activation (blank = first log)</label><input type="date" id="actActivation" value="' +
+      '"></div><div class="field"><label for="actActivation">Progression activation (blank = first log)</label><input type="date" id="actActivation" value="' +
       esc(a?.activation || "") +
       '"></div><div class="field"><label for="actStarts">Penalties start (blank = first log)</label><input type="date" id="actStarts" value="' +
       esc(a?.starts || "") +
@@ -220,12 +222,18 @@ function activityDialog(id) {
           (a.archived ? "Restore" : "Archive") +
           "</button>"
         : "") +
-      '</div></form><p class="muted">Rules use continuous intervals; exercise uses a rolling window. Archiving pauses penalties without deleting progress.</p>',
+      '</div></form><p class="muted">Set the inactivity target to 2 to charge once for every pair of misses within 7 days. Other inactivity targets count consecutive misses. Exercise follows its own rolling schedule.</p>',
   );
   $("actRule").value = a?.rule || "none";
   $("actRate").value =
     a?.step === 60 ? "work" : a?.step === 15 ? "clean" : a?.rate === 0.5 ? "slow" : "normal";
   $("actAttr").value = a?.attr || guessAttr($("actName").value);
+  if (a?.schedule === "journal") {
+    $("actSchedule").innerHTML = '<option value="journal">Daily checkbox · 1 base XP</option>';
+    $("actSchedule").disabled = true;
+    $("actMinimum").closest(".field").hidden = true;
+    $("actRate").closest(".field").hidden = true;
+  }
   $("actSchedule").value = a?.schedule || "fixed";
   if (!a)
     $("actName").oninput = () => {
@@ -256,7 +264,7 @@ function activityDialog(id) {
       schedule = $("actSchedule").value,
       attr = $("actAttr").value,
       minimum = Number($("actMinimum").value),
-      stretch = Number($("actStretch").value);
+      stretch = a?.stretch ?? 0;
     if (
       a?.schedule === "walking" &&
       schedule !== "walking" &&
@@ -267,6 +275,8 @@ function activityDialog(id) {
       return notify("Choose continuous inactivity for this activity");
     const extra = { attr, minimum, stretch, schedule, activation };
     if (a) {
+      if (norm(a.name) === "create") a.createCap = true;
+      if (a.rule !== rule || a.target !== target || a.schedule !== schedule) a.unpairedMiss = null;
       if (a.step !== step) a.carry = 0;
       Object.assign(a, { name, icon, rule, target, step, rate, starts }, extra);
     } else

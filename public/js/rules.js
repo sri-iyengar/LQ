@@ -4,6 +4,8 @@ const JOURNEY_END = "2027-12-31";
 const SPROUT_LEVEL = 1;
 const WALKING_GOALS = [4000, 5000, 6000];
 const WALKING_STREAK_DAYS = 10;
+const MISS_PAIR_WINDOW = 7;
+const WILLPOWER = { days: 10, overall: 0.5, perQuest: 1 };
 const definitions = [
   ["Walking", "🚶", "none", 0, 10, 1],
   ["Exercise", "🏋", "weekly", 4, 10, 1],
@@ -38,7 +40,38 @@ const careGroupNames = {
   extras: "Getting ready",
 };
 const careXPNames = { essentials: "Daily essentials", ...careGroupNames };
-const CARE_XP_COST = 50; // centi-CHA per character XP
+const CARE_XP_PER_POINT = 2;
+// Scale only the CHA awarded for a Care entry. Saved base values still price XP.
+const CARE_CHA = { since: "2026-12-27", routine: 0.1, socialization: 0.5, smallReward: 0.001 };
+const repeatableCare = {
+  socialization: {
+    name: "Socialization",
+    detail: "Made time to meet someone in person.",
+    attr: "CHA",
+    points: 0.2,
+  },
+  comfortSteps: {
+    name: "Step outside my comfort zone",
+    detail: "Tried something new or faced a difficult task.",
+    attr: "WIL",
+    points: 0.05,
+  },
+  habitCorrections: {
+    name: "Catch and correct a habit",
+    detail:
+      "I caught myself and chose differently, like leaving my phone locked or putting something back. Skip logging once it feels automatic.",
+    attr: "WIL",
+    points: 0.01,
+  },
+  habitSlips: {
+    name: "Notice a habit slip",
+    detail: "I noticed I followed an old habit, like unlocking my phone without a reason.",
+    attr: "WIL",
+    points: -0.005,
+    baseXP: 0.002,
+  },
+};
+const LEGACY_CARE_XP_COST = 50; // Old saves held up to 49 hundredths of CHA per group.
 const careItemDefaults = [
   ["hair_wash", "hair", "Wash", 0.1],
   ["hair_condition", "hair", "Condition", 0.05],
@@ -69,9 +102,10 @@ const attrDefaults = {
   create: ["CRE", 20, 40, "fixed"],
   readlearn: ["INT", 15, 30, "fixed"],
   cleanorganize: ["CRE", 15, 30, "fixed"],
-  journaling: ["WIS", 5, 15, "fixed"],
+  journaling: ["WIS", 5, 0, "journal"],
   officework: ["INT", 60, 0, "fixed"],
 };
+const CREATE_DAILY_XP = 9;
 const PLAN = {
   walking: [1, 10, 1],
   exercise: [2, 10, 1],
@@ -91,7 +125,13 @@ const STAGES = [
 // Saved wear values are indices. Keep this order compatible with existing backups.
 const WEAR_XP_STEP = 0.25;
 const WEAR_RULES = [
-  { label: "Under 8 hours", charisma: -0.25, xp: -WEAR_XP_STEP },
+  {
+    label: "Under 8 hours",
+    charisma: -0.25,
+    xp: -2 * WEAR_XP_STEP,
+    since: "2026-12-27",
+    previousXP: -0.25,
+  },
   { label: "8 to under 15 hours", charisma: -0.1, xp: -WEAR_XP_STEP },
   { label: "15 to under 20 hours", charisma: 0.05, xp: WEAR_XP_STEP },
   { label: "20+ hours", charisma: 0.1, xp: 2 * WEAR_XP_STEP },

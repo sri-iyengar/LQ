@@ -69,10 +69,7 @@ function migrateV2(s, d = day()) {
     const def = definitions.find((x) => norm(x[0]) === k && !used.has(k));
     if (def) {
       used.add(k);
-      const b = mkActivity(
-        ...def,
-        def[0] === "Exercise" && !a.last ? null : n.penaltyStart,
-      );
+      const b = mkActivity(...def, def[0] === "Exercise" && !a.last ? null : n.penaltyStart);
       return {
         ...b,
         id: a.id,
@@ -184,7 +181,7 @@ function extendState(s, d) {
 function upgradeJourney(s, d) {
   if (s.journey) return s;
   const today = s.gameDay || d;
-  s.journey = { start: today, endDays: 0, willDays: 0 };
+  s.journey = { start: today, endDays: 0, willDays: 0, continuity: { start: today, days: {} } };
   for (const a of s.activities) {
     const v = PLAN[norm(a.name)];
     if (v) {
@@ -233,6 +230,12 @@ function migrate(s, d = day()) {
     s.version === 3 ? addCareSchema(s) : extendState(migrateV2(s, d), d),
     d,
   );
+  // Legacy willDays stays frozen. Its unfinished block seeds the overall streak.
+  updated.journey.continuity ??= { start: updated.gameDay, days: {} };
+  // Retain legacy timed entries, balances and custom settings.
+  for (const a of updated.activities) {
+    if (a.schedule === "fixed" && norm(a.name) === "journaling") a.schedule = "journal";
+  }
   // End the old Sunday delay at the first open game day. Keep settled history intact.
   if (updated.penaltyStart > updated.gameDay) updated.penaltyStart = updated.gameDay;
   return updated;

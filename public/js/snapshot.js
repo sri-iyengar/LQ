@@ -8,6 +8,7 @@ function snapshotData() {
     lv,
     journey: journeyDates(),
     minutes: minutesFor(null, 1),
+    budget: timeBudget(d),
     lifetime: minutesFor(null),
     count: q.length,
     total: active().length,
@@ -19,7 +20,12 @@ function snapshotData() {
     steps: active()
       .filter((a) => a.schedule === "walking")
       .reduce((n, a) => n + stepTotal(a.id, d), 0),
-    earned: state.logs.filter((l) => l.date === d).reduce((n, l) => n + l.xp, 0),
+    earned: roundXP(
+      state.logs.filter((l) => l.date === d).reduce((n, l) => n + l.xp, 0) +
+        state.adjustments
+          .filter((entry) => entry.date === d && entry.careAction)
+          .reduce((sum, entry) => sum + entry.xp, 0),
+    ),
   };
 }
 function snapshotText() {
@@ -47,7 +53,9 @@ function snapshotText() {
     fmt(x.steps) +
     " steps · +" +
     fmt(x.earned) +
-    " session XP\nLifetime activity: " +
+    " activity and care XP\n" +
+    budgetText(x.budget) +
+    "\nLifetime activity: " +
     duration(x.lifetime) +
     "\nEntertainment: " +
     duration(x.ent.used) +
@@ -90,10 +98,10 @@ function renderSnapshot() {
     8,
   );
   const metrics = [
-    ["LOGGED TIME", duration(x.minutes)],
+    ["PRODUCTIVE TIME", duration(x.minutes)],
     ["QUESTS", x.count + "/" + x.total],
     ["STEPS", fmt(x.steps)],
-    ["SESSION XP", "+" + fmt(x.earned)],
+    ["ACTIVITY + CARE XP", "+" + fmt(x.earned)],
   ];
   metrics.forEach(([k, v], i) => {
     const left = 28 + i * 187;
@@ -112,7 +120,8 @@ function renderSnapshot() {
     300,
     20,
   );
-  txt("Lifetime activity  " + duration(x.lifetime), 28, 330, 20, "#a3aeb6");
+  txt("Lifetime " + duration(x.lifetime), 545, 300, 16, "#a3aeb6");
+  txt(budgetText(x.budget), 28, 330, 17, "#a3aeb6");
   fill("#303c47", 28, 351, 744, 1);
   txt("CHARACTER ATTRIBUTES", 28, 383, 15, "#a3aeb6");
   ATTRS.forEach(([k, n], i) => {

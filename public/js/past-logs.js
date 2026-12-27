@@ -19,30 +19,30 @@ function pastQual(d) {
   return {
     attrs: new Set(q.map((a) => a.attr)),
     end: q.length >= 2,
-    will: q.some((a) => exceeded(a, d)),
+    quests: q,
   };
 }
 function creditPastQualification(d, before) {
   if (d < state.attrStart) return;
+  const credited = state.retainedQualifications?.[d] || [];
   const after = pastQual(d);
   for (const k of after.attrs)
-    if (!before.attrs.has(k)) {
+    if (!before.attrs.has(k) && !credited.includes(k)) {
       state.qualDays[k]++;
       if (state.qualDays[k] % 10 === 0)
         addAttr(d, k, 1, "10 qualifying " + k + " days · late entry");
     }
   const penalties = state.adjustments.some((x) => x.date === d && x.xp < 0);
-  if (after.end && !before.end && !penalties) {
+  if (after.end && !before.end && !penalties && !credited.includes("END")) {
     state.journey.endDays++;
     if (state.journey.endDays % 10 === 0) addAttr(d, "END", 1, "10 consistency days · late entry");
   }
-  if (after.will && !before.will) {
-    state.journey.willDays++;
-    if (state.journey.willDays % 10 === 0)
-      addAttr(d, "WIL", 1, "10 days beyond commitment · late entry");
-  }
+  creditContinuity(
+    d,
+    after.quests.filter((a) => !before.quests.includes(a)),
+  );
 }
-function finishPast(d, message) {
+function finishLog(d, message) {
   syncHighest();
   save();
   render();
@@ -60,6 +60,7 @@ function savePastDay(date, entries) {
     state = JSON.parse(JSON.stringify(original));
     for (const { kind, id, value, note, label } of entries) {
       let ok = false;
+      if (kind === "journal" && value === 1) ok = setJournal(id, date, true, deferSave);
       if (kind === "time") ok = addPastSession(date, id, value, note, deferSave);
       if (kind === "steps") ok = addPastSteps(date, id, value, deferSave);
       if (kind === "care") ok = addPastCare(date, id, value, deferSave);
@@ -81,27 +82,28 @@ function savePastDay(date, entries) {
     if (!committed) state = original;
   }
 }
-function addPastSession(d, id, minutes, note = "", finish = finishPast) {
+function addPastSession(d, id, minutes, note = "", finish = finishLog) {
   if (!validPast(d) || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return false;
-  if (id === ENT) {
+  if (!isProductive(id)) {
     state.logs.push({
       id: uid(),
-      activity: ENT,
+      activity: id,
       date: d,
       minutes,
       xp: 0,
       note: note.slice(0, 300),
     });
-    return finish(d, "Past entertainment recorded; bank unchanged");
+    return finish(
+      d,
+      id === LIFE ? "Life time saved" : "Past entertainment recorded; bank unchanged",
+    );
   }
   const a = active().find((x) => x.id === id);
   if (!a || a.schedule === "walking") return false;
+  if (a.schedule === "journal") return logJournalTime(a, d, minutes, note, undefined, finish);
   const before = pastQual(d),
-    combined = a.carry + minutes,
-    earned = Math.floor(combined / a.step) * a.rate * pastFactor(d);
-  a.carry = combined % a.step;
-  a.xp += earned;
-  a.lifetimeXp += earned;
+    award = timedAward(a, d, minutes);
+  applyTimedAward(a, award);
   if (!a.last || d > a.last) a.last = d;
   // A late first session starts the forward penalty clock, not retroactive penalties.
   if (a.activation === null) a.activation = d >= state.journey.start ? d : gameDay();
@@ -115,13 +117,13 @@ function addPastSession(d, id, minutes, note = "", finish = finishPast) {
     activity: id,
     date: d,
     minutes,
-    xp: earned,
+    ...award,
     note: note.slice(0, 300),
   });
   creditPastQualification(d, before);
-  return finish(d, "Past session logged · +" + fmt(earned) + " XP");
+  return finish(d, "Past session logged · +" + fmt(award.xp) + " XP");
 }
-function addPastSteps(d, id, total, finish = finishPast) {
+function addPastSteps(d, id, total, finish = finishLog) {
   if (
     !validPast(d) ||
     !Number.isInteger(total) ||
@@ -171,15 +173,19 @@ function addPastSteps(d, id, total, finish = finishPast) {
   }
   return finish(d, message);
 }
-function addPastCare(d, key, value, finish = finishPast) {
+function addPastCare(d, key, value, finish = finishLog) {
   if (!validPast(d)) return false;
   const c = careRecord(d),
     before = carePoints(d),
     oldTotals = careCreditTotals(before);
   let update = {};
-  if (key === "bath") {
-    if (c.bath) return false;
-    update.bath = true;
+  const repeat = Object.hasOwn(repeatableCare, key) ? repeatableCare[key] : null;
+  if (repeat) {
+    if (!Number.isSafeInteger(value) || value <= repeatCount(d, key)) return false;
+    update[key] = value;
+  } else if (key === "bath") {
+    if (c[key] || value !== 1) return false;
+    update[key] = true;
   } else if (key === "brush") {
     if (!Number.isInteger(value) || value <= brushCount(d) || value > 3) return false;
     update.brushCount = value;
@@ -215,33 +221,47 @@ function addPastCare(d, key, value, finish = finishPast) {
   state.care[d] = { ...c, ...update };
   const after = carePoints(d),
     totals = careCreditTotals(after);
-  const positive = Math.round((carePositive(after) - carePositive(before)) * 100) / 100;
-  if (positive > 0) {
-    const names = {
-      bath: "Bathing",
-      brush: "Brushing",
-      wear: "Invisalign",
-      mirror: "Self-perception",
-    };
-    const label = names[key] ?? state.careItems.find((item) => item.id === key)?.name ?? "Care";
-    addAttr(d, "CHA", positive, label + " · late entry");
+  const change = repeat
+    ? roundAttribute(
+        (after.find((p) => p.key === key)?.p ?? 0) - (before.find((p) => p.key === key)?.p ?? 0),
+      )
+    : roundAttribute(carePositive(after) - carePositive(before));
+  const names = {
+    bath: "Bathing",
+    brush: "Brushing",
+    wear: "Invisalign",
+    mirror: "Self-perception",
+  };
+  const label =
+    repeat?.name ?? names[key] ?? state.careItems.find((item) => item.id === key)?.name ?? "Care";
+  if (change > 0 || (repeat && change < 0)) {
+    addAttr(d, repeat?.attr ?? "CHA", change, label + " · late entry");
   }
   if (key === "wear" || key === "mirror") {
     const label = key === "wear" ? "Invisalign" : "Self-perception",
       negative = after.find((x) => x.label.startsWith(label) && x.p < 0);
-    if (negative) addAttr(d, "CHA", negative.p, negative.label + " · late entry");
+    if (
+      negative &&
+      !state.attrChanges.some(
+        (x) => x.date === d && x.points < 0 && x.label.startsWith(label + " · "),
+      )
+    )
+      addAttr(d, "CHA", negative.p, negative.label + " · late entry");
   }
   // A different care entry on the same day must never replay the wear adjustment.
   let xp = key === "wear" ? wearXP(after) : 0;
+  if (
+    xp < 0 &&
+    state.adjustments.some((x) => x.date === d && x.label === WEAR_XP_LABEL && x.xp < 0)
+  )
+    xp = 0;
   adjust(d, WEAR_XP_LABEL, xp);
   for (const k of Object.keys(totals)) {
     // The original day was already settled. Credit only newly logged points.
     const delta = Math.max(0, totals[k] - oldTotals[k]);
-    const { carry, added } = previewCareCredit(k, delta, pastFactor(d));
-    state.careXP[k].carry = carry;
-    state.careXP[k].xp += added;
-    if (added) adjust(d, careXPNames[k] + " · late care XP", added);
-    xp += added;
+    const added = roundXP((delta / 1000) * pastFactor(d));
+    if (added) recordCareXP(d, k, label + " · late care XP", added).careAction = k;
+    xp = roundXP(xp + added);
   }
   return finish(d, "Past care recorded · " + signedXP(xp));
 }

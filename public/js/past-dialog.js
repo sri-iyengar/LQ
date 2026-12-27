@@ -21,9 +21,11 @@ function pastDayFields(date) {
           )
           .join("")}</select></label>`;
     }
-    return `<div><label>${name} · min
-      <input id="${key}" type="number" inputmode="numeric" min="${saved}" max="${saved + 1440}"
-        placeholder="0" value="${saved || ""}" ${saved ? "required" : ""} /></label>
+    if (kind === "care") {
+      return `<label>${name}<input type="number" id="${key}" min="${saved}" step="1"
+        value="${saved}" required inputmode="numeric" /></label>`;
+    }
+    return `<div>${durationField(key, label)}
       <details><summary>Note</summary><input id="${key}Note" maxlength="300"
         aria-label="${name} note" placeholder="Optional session note" /></details></div>`;
   }
@@ -35,6 +37,11 @@ function pastDayFields(date) {
   }
   const activities = active().map((activity) => {
     const { id, name } = activity;
+    if (activity.schedule === "journal")
+      return (
+        field("journal", id, name, Number(!!journalAward(activity, date)), null, true) +
+        field("time", id, name + " time (optional)", timeFor(id, date))
+      );
     if (activity.schedule !== "walking") return field("time", id, name, timeFor(id, date));
     const saved = stepTotal(id, date);
     const bands = [...new Set([0, saved, ...walkingBands()])].sort((a, b) => a - b);
@@ -46,6 +53,7 @@ function pastDayFields(date) {
       bands.map((value) => [value, fmt(value) + " steps"]),
     );
   });
+  activities.push(field("time", LIFE, "Life", timeFor(LIFE, date)));
   activities.push(field("time", ENT, "Entertainment", timeFor(ENT, date)));
   let html = group("Activities", activities);
   {
@@ -63,8 +71,11 @@ function pastDayFields(date) {
     }
     html += group("Daily care", [
       field("care", "bath", "Bathing", Number(!!record.bath), null, true),
+      ...Object.entries(repeatableCare).map(([key, action]) =>
+        field("care", key, action.name, repeatCount(date, key)),
+      ),
       field("care", "brush", "Brushing", brushCount(date), counts(3)),
-      rating("wear", "Invisalign", wearLabels()),
+      rating("wear", "Invisalign", wearLabels(date)),
       rating("mirror", "Self-perception", ["Negative", "Neutral", "Great"]),
     ]);
     for (const [id, title] of Object.entries(careGroupNames)) {
@@ -85,7 +96,12 @@ function pastChanges(rows) {
   const entries = [];
   for (const row of rows) {
     const input = $(row.key);
-    const total = input.type === "checkbox" ? Number(input.checked) : Number(input.value);
+    const total =
+      row.kind === "time"
+        ? durationMinutes(row.key)
+        : input.type === "checkbox"
+          ? Number(input.checked)
+          : Number(input.value);
     if (total === row.saved) continue;
     // Step and care functions take totals. Timed sessions take additional minutes.
     const timed = row.kind === "time";
@@ -119,6 +135,9 @@ function pastDialog(selected = dayAdd(gameDay(), -1)) {
     selected = date;
     rows = fields.rows;
     $("pastFields").innerHTML = fields.html;
+    for (const row of rows) {
+      if (row.kind === "time") bindDuration(row.key, row.saved || "", { saved: row.saved });
+    }
     $("pastError").textContent = "";
   }
   loadDate(selected);

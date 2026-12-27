@@ -5,7 +5,12 @@ document.addEventListener("click", function handleButtonClick(event) {
   if (!button) return;
   const action = button.dataset;
   if (action.tab) setTab(action.tab);
+  else if (action.thaw) {
+    if (changeFreeze(gameDay(), action.thaw, true)) freezeDialog();
+  } else if (action.editminutes) timeDialog(action.editminutes);
   else if (action.pastdate) selectDate(action.pastdate);
+  else if (action.repeatplus) changeRepeatCount(action.repeatplus, 1);
+  else if (action.repeatminus) changeRepeatCount(action.repeatminus, -1);
   else if (action.brushplus) changeBrushCount(1);
   else if (action.brushminus) changeBrushCount(-1);
   else if (action.careplus) changeCareCount(action.careplus, 1);
@@ -15,10 +20,7 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.wear !== undefined) setCare("wear", Number(action.wear));
   else if (action.mirror !== undefined) setCare("mirror", Number(action.mirror));
   else if (action.log) logDialog(action.log);
-  else if (action.min) {
-    $("minutes").value = action.min;
-    $("minutes").dispatchEvent(new Event("input"));
-  } else if (action.mode) {
+  else if (action.mode) {
     mode = action.mode;
     document
       .querySelectorAll("[data-mode]")
@@ -34,12 +36,16 @@ $("previousDate").onclick = () => selectDate(dayAdd(viewDate(), -1));
 $("nextDate").onclick = () => selectDate(dayAdd(viewDate(), 1));
 $("backToday").onclick = () => selectDate(gameDay());
 $("editFullDay").onclick = () => pastDialog(viewDate());
+$("deleteDay").onclick = () => deleteDayDialog(viewDate());
 $("pastLog").onclick = () => pastDialog(selectedDate || dayAdd(gameDay(), -1));
 $("downloadSnapshot").onclick = downloadSnapshot;
 $("copySnapshot").onclick = copySnapshot;
 $("closeDialog").onclick = closeDialog;
 $("addQuick").onclick = $("addActivity").onclick = () => activityDialog();
 $("addReward").onclick = () => rewardDialog();
+$("manageFreeze").onclick = $("useFreeze").onclick = freezeDialog;
+$("buyTasks").onclick = () => buyFreeze("task");
+$("buyDay").onclick = () => buyFreeze("day");
 $("scoreDate").onchange = () => {
   scoreDayLimit = 5;
   selectDate($("scoreDate").value);
@@ -58,6 +64,10 @@ $("moreScores").onclick = () => {
   scoreDayLimit += 10;
   renderScoreLog();
 };
+$("historyFilter").onchange = () => {
+  historyLimit = 8;
+  render();
+};
 $("moreHistory").onclick = () => {
   historyLimit += 20;
   render();
@@ -74,7 +84,7 @@ $("finishTimer").onclick = () => {
     save();
     render();
     notify("Walking now uses steps; enter today’s step total.");
-  } else logActivity(t.activity, minutes, "Timed session");
+  } else logActivity(t.activity, minutes, "Timed session", t.started);
   if (m > 1440) notify("Session logged at the 24-hour limit");
 };
 $("cancelTimer").onclick = () => {
@@ -85,11 +95,34 @@ $("cancelTimer").onclick = () => {
   }
 };
 
+$("logLife").onclick = () => logDialog(LIFE);
+$("fillLife").onclick = () => {
+  const date = viewDate();
+  const { remaining } = timeBudget(date);
+  if (!remaining) return;
+  const added =
+    date === gameDay() ? logActivity(LIFE, remaining) : addPastSession(date, LIFE, remaining);
+  if (added) $("lifeDetails").open = true;
+};
+$("penaltySize").onchange = () => {
+  penaltyPage = 0;
+  renderPenalties();
+};
+$("prevPenalty").onclick = () => {
+  penaltyPage--;
+  renderPenalties();
+};
+$("nextPenalty").onclick = () => {
+  penaltyPage++;
+  renderPenalties();
+};
 $("logEnt").onclick = () => logDialog(ENT);
 $("addMilestone").onclick = () => milestoneDialog();
 $("editSkin").onclick = skinDialog;
 document.addEventListener("change", (e) => {
-  if (e.target.id === "walkGoal") {
+  if (e.target.dataset?.journal) {
+    if (!setJournal(e.target.dataset.journal, viewDate(), e.target.checked)) render();
+  } else if (e.target.id === "walkGoal") {
     const a = active().find((x) => x.schedule === "walking");
     if (a && selectedDate) {
       if (!addPastSteps(viewDate(), a.id, walkingProgress(a, viewDate()).goal)) render();
@@ -102,27 +135,54 @@ document.addEventListener("change", (e) => {
           ? Math.max(walkingProgress(a, gameDay()).goal, stepTotal(a.id, gameDay()))
           : 0,
       );
-  } else if (e.target.dataset?.care) setCare(e.target.dataset.care, e.target.checked);
+  } else if (e.target.dataset?.repeat)
+    changeRepeatCount(e.target.dataset.repeat, e.target.checked ? 1 : -1);
+  else if (e.target.dataset?.care) setCare(e.target.dataset.care, e.target.checked);
 });
 $("newDay").onclick = () => {
   if (selectedDate || day() <= gameDay() || state.timer) return;
+  const next = dayAdd(gameDay(), 1);
+  if (next < day()) {
+    openDialog(`<h2>Catch up after a gap</h2>
+      <p>Finish logging ${gameDay()} before closing it. You can then fill Today and Care for each date in order.</p>
+      <p class="muted">Jumping to today closes skipped dates immediately. Late entries cannot undo settled penalties or Collapse.</p>
+      <div class="form-actions">
+        <button class="primary" id="advanceOne">Open ${next}</button>
+        <button id="advanceAll">Jump to ${day()}</button>
+      </div>`);
+    $("advanceOne").onclick = () => confirmDayChange(next);
+    $("advanceAll").onclick = () => confirmDayChange(day());
+    return;
+  }
+  confirmDayChange(next);
+};
+
+function confirmDayChange(target) {
   const e = entSettlement();
   if (
     confirm(
       "End " +
         gameDay() +
         " and start " +
-        day() +
-        "? Bank after closing: " +
+        target +
+        "?\n" +
+        budgetText(timeBudget(gameDay())) +
+        (frozen(gameDay())
+          ? "\nFull day frozen. No deductions or Collapse."
+          : "\nUnaccounted time has no penalty. Care, entertainment, commitments and Collapse settle when you confirm.") +
+        (state.freezes?.[gameDay()]
+          ? "\n" + freezeSummary(gameDay()) + ". Closing makes this final."
+          : "") +
+        "\nBank after closing: " +
         duration(e.bank) +
         "." +
         (e.penalty ? " Entertainment penalty: −" + e.penalty + " XP." : ""),
     )
   ) {
-    advanceDay();
-    notify("New game day started");
+    closeDialog();
+    if (advanceDay(target)) notify("Game day started · " + target);
   }
-};
+}
 
 $("export").onclick = () => {
   applyDecay();
@@ -150,6 +210,7 @@ $("fileInput").onchange = async (e) => {
     if (confirm("Replace current progress with this backup?")) {
       selectedDate = null;
       state = updated;
+      upgradeCareXP();
       save();
       setTab("today");
       notify("Backup restored");
@@ -184,8 +245,10 @@ document.addEventListener("visibilitychange", () => {
 });
 setInterval(() => {
   tick();
+  refreshLevelBadge();
   $("newDay").disabled = day() <= gameDay() || !!state.timer;
 }, 1000);
+if (hadSavedGame && storageOK && upgradeCareXP()) save();
 applyDecay();
 render();
 startBackups();

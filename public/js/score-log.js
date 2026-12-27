@@ -9,7 +9,8 @@ function scoreDays(dateFilter = "", type = "") {
     if (!amount || (dateFilter && date !== dateFilter)) return;
     if (!days.has(date)) days.set(date, { date, totals: new Map(), entries: [] });
     const { totals, entries } = days.get(date);
-    totals.set(unit, Math.round(((totals.get(unit) || 0) + amount) * 100) / 100);
+    const total = (totals.get(unit) || 0) + amount;
+    totals.set(unit, unit === "XP" ? roundXP(total) : roundAttribute(total));
     entries.push({ unit, amount, reason });
   }
 
@@ -18,13 +19,17 @@ function scoreDays(dateFilter = "", type = "") {
     for (const session of state.logs) {
       if (!session.xp) continue;
       const activity = names.get(session.activity) || "Activity";
-      const effort =
-        session.steps === undefined ? duration(session.minutes) : fmt(session.steps) + " steps";
+      const effort = session.journal
+        ? "Completed"
+        : session.steps === undefined
+          ? duration(session.minutes)
+          : fmt(session.steps) + " steps";
       record(session.date, "XP", session.xp, activity + " · " + effort);
     }
-    for (const { date, label, xp } of state.adjustments) {
-      const wear = label === WEAR_XP_LABEL && WEAR_RULES[careRecord(date).wear];
-      record(date, "XP", xp, wear ? "Invisalign · " + wear.label : label);
+    for (const { date, label, xp, wearReason } of state.adjustments) {
+      const wear =
+        label === WEAR_XP_LABEL && (wearReason || WEAR_RULES[careRecord(date).wear]?.label);
+      record(date, "XP", xp, wear ? "Invisalign · " + wear : label);
     }
   }
   if (type !== "xp") {

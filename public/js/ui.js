@@ -17,7 +17,7 @@ function minutesFor(id = null, days = null) {
   return state.logs.reduce(
     (sum, l) =>
       sum +
-      ((id === null ? l.activity !== ENT : l.activity === id) &&
+      ((id === null ? isProductive(l.activity) : l.activity === id) &&
       (days === null || (diff(d, l.date) >= 0 && diff(d, l.date) < days))
         ? l.minutes
         : 0),
@@ -43,6 +43,31 @@ function selectDate(date) {
   render();
   window.scrollTo(0, 0);
 }
+function refreshLevelBadge(now = Date.now()) {
+  const age = now - state.levelUpAt;
+  $("newLevel").hidden = !(
+    age >= 0 &&
+    age < 86400000 &&
+    getLevel(xpTotal()).level === state.highest
+  );
+}
+
+function renderLevelUp() {
+  refreshLevelBadge();
+  const crossing = pendingLevelUp;
+  pendingLevelUp = null;
+  if (crossing?.game !== state) return;
+  const gained = state.highest - crossing.from;
+  $("levelJourney").textContent = lvl(crossing.from) + " → " + lvl(state.highest);
+  $("levelEggs").textContent = "+" + gained + (gained === 1 ? " golden egg" : " golden eggs");
+  $("levelSparks").innerHTML = Array.from(
+    { length: 32 },
+    (_, i) =>
+      `<i style="--angle:${i * 11.25}deg;--reach:${100 + (i % 5) * 20}px;animation-delay:${(i % 3) * 80}ms"></i>`,
+  ).join("");
+  if (!$("celebration").open) $("celebration").showModal();
+}
+
 function render() {
   const date = viewDate(),
     past = date !== gameDay(),
@@ -56,8 +81,9 @@ function render() {
   $("previousDate").disabled = date === $("viewDate").min;
   $("nextDate").disabled = !past;
   $("backToday").hidden = $("editFullDay").hidden = !past;
+  $("deleteDay").hidden = !past || !hasDayEntries(date);
   $("dateMode").textContent = past
-    ? "Past day · Add missing entries. Saved entries stay locked."
+    ? "Past day · Add entries or edit Life and entertainment time."
     : "Today · Activities and care";
   $("questTitle").textContent = past ? "Quests · " + date : "Daily quests";
   $("snapshotCard").hidden = $("addQuick").hidden = $("newDay").hidden = past;
@@ -68,6 +94,7 @@ function render() {
   });
   $("headerEggs").textContent = fmt(eggs());
   $("level").textContent = lvl(lv.level);
+  renderLevelUp();
   $("xpText").textContent = fmt(xpTotal() - lv.base) + " / " + fmt(lv.next - lv.base) + " XP";
   $("nextText").textContent = "Next: " + lvl(lv.level + 1);
   $("xpFill").style.width =
@@ -75,7 +102,7 @@ function render() {
   $("dayMin").textContent =
     fmt(
       state.logs.reduce(
-        (sum, l) => sum + (l.date === date && l.activity !== ENT ? l.minutes : 0),
+        (sum, l) => sum + (l.date === date && isProductive(l.activity) ? l.minutes : 0),
         0,
       ),
     ) + "m";
@@ -100,6 +127,7 @@ function render() {
       c.days +
       "/14 checkpoint days";
   $("collapseFill").style.width = Math.min(100, (loss / limit) * 100) + "%";
+  if (frozen(gameDay())) $("collapseStatus").textContent += " · Collapse protected today";
   $("newDay").disabled = day() <= date || !!state.timer;
   $("entToday").textContent = duration(e.used) + " / " + duration(e.available);
   $("entFill").style.width = Math.min(100, (e.used / e.available) * 100) + "%";
@@ -111,6 +139,8 @@ function render() {
     " banked" +
     (e.overflow ? " · " + duration(e.overflow) + " overflow discarded" : "") +
     (e.excess ? " · " + duration(e.excess) + " over allowance" : "");
+  if (frozen(gameDay()))
+    $("bankHint").textContent = "Day frozen · No entertainment deduction or bank change.";
   if (past) {
     $("entToday").textContent = duration(timeFor(ENT, date));
     $("bankText").textContent = "Recorded on " + date;
@@ -118,11 +148,35 @@ function render() {
     $("bankHint").textContent = "Late entries leave the bank unchanged.";
   }
   $("entFill").hidden = past;
+  renderTimeBudget(date);
   renderScoreLog();
+  renderPenalties();
+  // Use the same awards as Activity History, including carry and recovery rates.
+  const dailyXP = new Map();
+  for (const log of state.logs) {
+    if (log.date === date) dailyXP.set(log.activity, (dailyXP.get(log.activity) ?? 0) + log.xp);
+  }
   $("tasks").innerHTML = act.length
     ? act
         .map((a) => {
-          let m = a.schedule === "walking" ? stepTotal(a.id, date) : timeFor(a.id, date);
+          if (a.schedule === "journal") {
+            const award = journalAward(a, date);
+            const minutes = timeFor(a.id, date);
+            const info = award
+              ? award.journal
+                ? signedXP(award.xp) + " earned"
+                : "Previously credited"
+              : signedXP(journalXP(date)) + " once per day";
+            return `<div class="task"><label class="grow row">
+              <input type="checkbox" data-journal="${esc(a.id)}" ${award ? "checked" : ""} ${award && (past || !award.journal) ? "disabled" : ""}>
+              <span><span class="name">${esc(a.icon)} ${esc(a.name)}</span>
+              <span class="muted journal-info">${info} · ${esc(a.attr)} progress${minutes ? " · " + duration(minutes) : ""}</span>
+              ${past ? "" : '<span class="muted tiny journal-info">' + esc(ruleStatus(a)) + "</span>"}</span>
+            </label><button data-log="${esc(a.id)}">+ Time</button></div>`;
+          }
+          const m = a.schedule === "walking" ? stepTotal(a.id, date) : timeFor(a.id, date);
+          const earned = roundXP(dailyXP.get(a.id) ?? 0);
+          const limit = dailyBaseCap(a) * (past ? pastFactor(date) : xpFactor());
           return (
             '<div class="task"><div class="taskicon">' +
             esc(a.icon) +
@@ -141,8 +195,12 @@ function render() {
                 (did(a, date) ? " · ✓" : "")
               : "Not logged") +
             " · " +
-            fmt(a.xp) +
-            ' XP</div><div class="muted tiny">' +
+            fmt(earned) +
+            " XP" +
+            (Number.isFinite(limit)
+              ? " · " + fmt(limit) + " XP cap" + (earned >= limit ? " reached" : "")
+              : "") +
+            '</div><div class="muted tiny">' +
             esc(past ? (did(a, date) ? "Completed" : "Past day") : ruleStatus(a)) +
             " · minimum " +
             esc(minLabel(a, date)) +
@@ -160,19 +218,22 @@ function render() {
   $("timerCard").hidden = past || !state.timer;
   if (state.timer) {
     $("timerName").textContent =
-      state.timer.activity === ENT
-        ? "Entertainment"
-        : state.activities.find((a) => a.id === state.timer.activity)?.name || "Session";
+      state.timer.activity === LIFE
+        ? "Life"
+        : state.timer.activity === ENT
+          ? "Entertainment"
+          : state.activities.find((a) => a.id === state.timer.activity)?.name || "Session";
     tick();
   }
+  const lifeOnly = $("historyFilter").value === "life";
   $("calendar").innerHTML = Array.from({ length: 28 }, (_, i) => {
     const d = dayAdd(gameDay(), i - 27),
       count = state.logs
-        .filter((l) => l.date === d && l.activity !== ENT)
+        .filter((l) => l.date === d && (!lifeOnly || l.activity === LIFE))
         .reduce((sum, l) => sum + l.minutes, 0);
     return (
       '<button class="day ' +
-      (journey.logged.has(d) ? "hit " : "") +
+      ((lifeOnly ? count > 0 : journey.logged.has(d)) ? "hit " : "") +
       (d === date ? "now" : "") +
       '" data-pastdate="' +
       d +
@@ -190,33 +251,14 @@ function render() {
     );
   }).join("");
   const logs = state.logs
-    .filter((log) => !past || log.date === date)
+    .filter((log) => (!past || log.date === date) && (!lifeOnly || log.activity === LIFE))
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date));
   $("history").innerHTML = logs.length
-    ? logs
-        .slice(0, historyLimit)
-        .map((l) => {
-          const a = state.activities.find((a) => a.id === l.activity);
-          return (
-            '<div class="history"><div class="grow"><div class="name">' +
-            esc(l.activity === ENT ? "Entertainment" : a?.name || "Activity") +
-            '</div><div class="muted">' +
-            '<button class="history-date" data-pastdate="' +
-            esc(l.date) +
-            '">' +
-            esc(l.date) +
-            "</button>" +
-            (l.note ? " · " + esc(l.note) : "") +
-            '</div></div><div style="text-align:right"><div>' +
-            (l.steps !== undefined ? fmt(l.steps) + " steps" : l.minutes + " min") +
-            '</div><div class="muted">' +
-            (l.activity === ENT ? "Allowance" : "+" + fmt(l.xp) + " XP") +
-            "</div></div></div>"
-          );
-        })
-        .join("")
-    : '<div class="empty">Your first session will appear here.</div>';
+    ? logs.slice(0, historyLimit).map(sessionRow).join("")
+    : lifeOnly
+      ? '<div class="empty">No Life sessions here. Use + Life above to log one.</div>'
+      : '<div class="empty">No sessions logged.</div>';
   $("moreHistory").hidden = logs.length <= historyLimit;
   renderAttributes();
   renderCare();
@@ -225,12 +267,60 @@ function render() {
   renderSettings();
   renderSnapshot();
 }
+function sessionRow(l) {
+  const a = state.activities.find((a) => a.id === l.activity);
+  return (
+    '<div class="history"><div class="grow"><div class="name">' +
+    esc(
+      l.activity === LIFE ? "Life" : l.activity === ENT ? "Entertainment" : a?.name || "Activity",
+    ) +
+    '</div><div class="muted">' +
+    '<button class="history-date" data-pastdate="' +
+    esc(l.date) +
+    '">' +
+    esc(l.date) +
+    "</button>" +
+    (l.note ? " · " + esc(l.note) : "") +
+    '</div></div><div style="text-align:right"><div>' +
+    (l.journal
+      ? "Completed"
+      : l.steps !== undefined
+        ? fmt(l.steps) + " steps"
+        : l.minutes + " min") +
+    '</div><div class="muted">' +
+    (l.activity === LIFE || l.journalTime
+      ? "Time only"
+      : l.activity === ENT
+        ? "Allowance"
+        : "+" + fmt(l.xp) + " XP") +
+    (canEditTime(l)
+      ? '<button class="quiet session-edit" data-editminutes="' + esc(l.id) + '">Edit</button>'
+      : "") +
+    "</div></div></div>"
+  );
+}
+function lifetimeSkillRow({ a, v }, max) {
+  const volume =
+    a.schedule === "walking"
+      ? fmt(state.logs.reduce((sum, l) => sum + (l.activity === a.id ? l.steps || 0 : 0), 0)) +
+        " steps"
+      : duration(minutesFor(a.id));
+  return `<div class="skillrow">
+    <div class="row between"><span class="name">${esc(a.icon)} ${esc(a.name)}${a.archived ? " (archived)" : ""}</span>
+    <span class="num">${fmt(v)} XP</span></div>
+    <div class="track"><div class="fill" style="width:${(100 * v) / max}%;background:#83d5bd"></div></div>
+    <div class="muted">${volume} recorded${a.lost ? " · " + fmt(a.lost) + " XP deducted" : ""}</div>
+  </div>`;
+}
+
 function renderSkills() {
-  const act = active(),
+  const lifetime = mode === "lifetime";
+  const act = lifetime ? state.activities : active(),
     entries = act.map((a) => ({
       a,
-      v:
-        mode === "current"
+      v: lifetime
+        ? a.lifetimeXp
+        : mode === "current"
           ? Math.max(0, a.xp)
           : a.schedule === "walking"
             ? 0
@@ -250,7 +340,7 @@ function renderSkills() {
           ? 20
           : Math.pow(10, Math.floor(Math.log10(rawMax))) / 2;
   const max = Math.ceil(rawMax / step) * step,
-    unit = mode === "current" ? "XP" : "min";
+    unit = mode === "current" || lifetime ? "XP" : "min";
   let n = entries.length,
     R = 87,
     cx = 170,
@@ -330,22 +420,23 @@ function renderSkills() {
     if (!n) s += '<text x="170" y="145" text-anchor="middle">No active skills</text>';
   }
   $("radar").innerHTML = s;
-  $("radarCaption").textContent =
-    "Outer edge = " +
-    fmt(max) +
-    " " +
-    unit +
-    " · " +
-    (mode === "current"
-      ? "Current skill XP after decay"
-      : mode === "week"
-        ? "Minutes in the last 7 days"
-        : mode === "month"
-          ? "Minutes in the last 30 days"
-          : "All recorded minutes") +
-    " · Walking steps shown separately below";
+  $("radarCaption").textContent = lifetime
+    ? "Lifetime skill XP before deductions · Care shown separately below"
+    : "Outer edge = " +
+      fmt(max) +
+      " " +
+      unit +
+      " · " +
+      (mode === "current"
+        ? "Current skill XP after decay"
+        : mode === "week"
+          ? "Minutes in the last 7 days"
+          : mode === "month"
+            ? "Minutes in the last 30 days"
+            : "All recorded minutes") +
+      " · Walking steps shown separately below";
   $("currentXp").textContent = fmt(xpTotal());
-  $("lifetimeXp").textContent = fmt(state.activities.reduce((s, a) => s + a.lifetimeXp, 0));
+  const skillsEarned = state.activities.reduce((s, a) => s + a.lifetimeXp, 0);
   // Older saves can have activity losses from before adjustment history began.
   const skillLoss = state.activities.reduce((sum, activity) => sum + activity.lost, 0);
   const otherLoss = state.adjustments
@@ -357,7 +448,40 @@ function renderSkills() {
       ].includes(label),
     )
     .reduce((sum, entry) => sum + Math.max(0, -entry.xp), 0);
-  $("lostXp").textContent = fmt(skillLoss + otherLoss);
+  // extraXP already includes character-wide penalties. Add those back once,
+  // while each skill's lifetimeXp already excludes the effect of skill losses.
+  const otherEarned = roundXP(state.extraXP + otherLoss);
+  $("lifetimeXp").textContent = fmt(roundXP(skillsEarned + otherEarned));
+  $("lostXp").textContent = fmt(roundXP(skillLoss + otherLoss));
+  const careRows = Object.entries(careXPNames).map(([key, name]) => [name, state.careXP[key].xp]);
+  const wearEarned = state.adjustments.reduce(
+    (sum, e) => sum + (e.label === WEAR_XP_LABEL ? Math.max(0, e.xp) : 0),
+    0,
+  );
+  careRows.push(["Invisalign", roundXP(wearEarned)]);
+  const careEarned = roundXP(careRows.reduce((sum, [, xp]) => sum + xp, 0));
+  const other = roundXP(otherEarned - careEarned);
+  $("xpBreakdown").textContent =
+    "Earned · Skills " +
+    fmt(skillsEarned) +
+    " XP · Care " +
+    fmt(careEarned) +
+    " XP" +
+    (other ? " · Other adjustments " + fmt(other) + " XP" : "");
+  if (lifetime) {
+    $("skillList").innerHTML =
+      entries.map((entry) => lifetimeSkillRow(entry, max)).join("") +
+      "<h3>Care · " +
+      fmt(careEarned) +
+      " XP</h3>" +
+      careRows
+        .map(
+          ([name, xp]) =>
+            `<div class="skillrow row between"><span>${esc(name)}</span><span class="num">${fmt(xp)} XP</span></div>`,
+        )
+        .join("");
+    return;
+  }
   $("skillList").innerHTML = entries
     .map(({ a, v }) => {
       const status = ruleStatus(a);
@@ -373,9 +497,8 @@ function renderSkills() {
                 (n, l) =>
                   n +
                   (l.activity === a.id &&
-                  (mode === "lifetime" ||
-                    (diff(gameDay(), l.date) >= 0 &&
-                      diff(gameDay(), l.date) < (mode === "week" ? 7 : 30)))
+                  diff(gameDay(), l.date) >= 0 &&
+                  diff(gameDay(), l.date) < (mode === "week" ? 7 : 30)
                     ? l.steps || 0
                     : 0),
                 0,
@@ -387,15 +510,20 @@ function renderSkills() {
         '%;background:#83d5bd"></div></div><div class="row between"><span class="status">' +
         esc(status) +
         '</span><span class="muted">' +
-        a.carry +
-        "/" +
-        a.step +
-        " min to XP</span></div></div>"
+        (a.schedule === "journal"
+          ? "1 base XP per day"
+          : a.schedule === "walking"
+            ? minLabel(a, gameDay())
+            : timedSkillHint(a)) +
+        '</span></div><div class="muted">' +
+        esc(continuityLabel(a)) +
+        "</div></div>"
       );
     })
     .join("");
 }
 function renderRewards() {
+  renderFreezes();
   let e = eggs(),
     next = state.rewards
       .map((r) => r.eggs)
@@ -450,11 +578,11 @@ function renderRewards() {
             esc(r.name) +
             '</div><div class="muted">' +
             r.date +
-            " · limit " +
-            money(r.price) +
+            (r.freeze ? " · Freeze exchange" : " · limit " + money(r.price)) +
             '</div></div><span class="pill">−' +
             r.eggs +
-            " eggs</span></div>",
+            (r.eggs === 1 ? " egg" : " eggs") +
+            "</span></div>",
         )
         .join("")
     : '<div class="empty">No rewards redeemed yet.</div>';
@@ -521,7 +649,11 @@ function renderAttributes() {
       '">' +
       fmt(scores[k]) +
       '</strong><span class="muted">' +
-      (ACTIVE.includes(k) ? (state.qualDays[k] % 10) + "/10 qualifying days" : "Passive") +
+      (ACTIVE.includes(k)
+        ? (state.qualDays[k] % 10) + "/10 qualifying days"
+        : k === "WIL"
+          ? "Any quest · " + continuityLabel()
+          : "Passive") +
       "</span></div>",
   ).join("");
   $("milestones").innerHTML = state.milestones.length
@@ -546,6 +678,8 @@ function renderAttributes() {
     : '<div class="empty">Add a real-world milestone, such as passing an exam or completing a project. Record evidence when achieved. No automatic XP is awarded.</div>';
 }
 function ruleStatus(a) {
+  if (questFrozen(gameDay(), a.id))
+    return did(a, gameDay()) ? "Frozen · Completed" : "Frozen · Streak protected";
   if (a.rule === "none") return "No consistency penalty";
   if (a.activation === null || a.starts === null) return "Starts after activation";
   if (gameDay() < a.starts || gameDay() < a.activation)
@@ -579,8 +713,19 @@ function ruleStatus(a) {
       (stage.promote ? " · " + e.qualified + "/" + stage.promote + " to advance" : "")
     );
   }
+  if (usesMissPairs(a)) {
+    const first = pendingMiss(a, gameDay());
+    if (!first) return "No pending miss · Penalty for 2 misses in 7 days";
+    const status = did(a, gameDay()) ? "Today complete" : "Miss today: −1 XP, −0.25 END";
+    return "1 miss · Expires " + dayAdd(first, MISS_PAIR_WINDOW) + " · " + status;
+  }
   const start = [a.starts, a.activation, state.journey.start].sort().at(-1),
-    idle = idleRun(gameDay(), (d) => did(a, d), start);
+    idle = idleRun(
+      gameDay(),
+      (d) => did(a, d),
+      start,
+      (d) => questFrozen(d, a.id),
+    );
   return idle + " inactive · penalty every " + Math.max(1, a.target) + " days";
 }
 

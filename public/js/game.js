@@ -1,7 +1,8 @@
 "use strict";
 // Character XP, level progression, rewards and collapse recovery.
 const gameDay = () => state.gameDay;
-const xpTotal = () => state.activities.reduce((s, a) => s + a.xp, state.extraXP);
+const roundXP = (value) => Math.round(value * 1000) / 1000;
+const xpTotal = () => roundXP(state.activities.reduce((s, a) => s + a.xp, state.extraXP));
 const threshold = (i) => Math.round(200 * (Math.pow(1.05, i) - 1));
 function getLevel(totalXP) {
   let levelIndex = 0;
@@ -22,10 +23,16 @@ function recovering(d = gameDay()) {
 function xpFactor(d = gameDay()) {
   return recovering(d) ? 0.5 : 1;
 }
+// Only a live crossing queues a celebration. Loading a save restores just the badge.
+let pendingLevelUp = null;
 function syncHighest(d = gameDay()) {
   const currentLevel = getLevel(xpTotal()).level,
     old = state.highest;
-  if (currentLevel > old) state.highest = currentLevel;
+  if (currentLevel > old) {
+    if (pendingLevelUp?.game !== state) pendingLevelUp = { game: state, from: old };
+    state.highest = currentLevel;
+    state.levelUpAt = Date.now();
+  }
   if (!recovering(d)) state.collapse.peak = Math.max(state.collapse.peak, xpTotal());
   return Math.max(0, currentLevel - old);
 }
@@ -44,15 +51,18 @@ function settleCollapse(d) {
     }
     return;
   }
+  // Recovery still expires on schedule. A frozen day cannot trigger a new
+  // Collapse or count as a free checkpoint day.
+  if (frozen(d)) return;
   const repeat = recentCollapses(d);
-  if (c.peak - xpTotal() >= collapseLimit(d)) {
+  if (roundXP(c.peak - xpTotal()) >= collapseLimit(d)) {
     const lostEggs = eggs(),
       lostBank = state.bank;
     let rollback = 0;
     c.lostEggs += lostEggs;
     state.bank = 0;
     if (repeat >= 2) {
-      rollback = Math.max(0, xpTotal() - threshold(c.stable - START));
+      rollback = roundXP(Math.max(0, xpTotal() - threshold(c.stable - START)));
       if (rollback) adjust(d, "Collapse · checkpoint rollback", -rollback);
     }
     c.events.push({ date: d, lostEggs, lostBank, rollback });
@@ -85,12 +95,14 @@ const latePhase = () => state.highest >= 0;
 function adjust(date, label, xp, a = null) {
   if (!xp) return;
   if (a && xp < 0) {
-    a.xp += xp;
-    a.lost -= xp;
+    a.xp = roundXP(a.xp + xp);
+    a.lost = roundXP(a.lost - xp);
   } else if (a) {
-    a.xp += xp;
-    a.lifetimeXp += xp;
-  } else state.extraXP += xp;
-  state.adjustments.push({ date, label, xp });
+    a.xp = roundXP(a.xp + xp);
+    a.lifetimeXp = roundXP(a.lifetimeXp + xp);
+  } else state.extraXP = roundXP(state.extraXP + xp);
+  const entry = { date, label, xp };
+  state.adjustments.push(entry);
+  return entry;
 }
 const active = () => state.activities.filter((a) => !a.archived);

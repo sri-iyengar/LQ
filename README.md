@@ -33,6 +33,10 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 | game.js, activities.js | Levels, recovery, activity logging, targets and attributes |
 | care.js, day-cycle.js | Preview care points and settle each finished day |
 | past-dialog.js, past-logs.js | Collect late entries and credit the difference |
+| continuity.js | Calculate overall and per-quest Willpower streaks and late corrections |
+| freezes.js | Exchange eggs, track freeze balances and manage protection on the open day |
+| time-budget.js | Merge timer intervals and edit sessions |
+| penalties.js | Pair XP and attribute deductions in the penalty history |
 | ui.js, care-view.js, dialogs.js | Render screens and edit entries |
 | snapshot.js | Generate a progress image and text summary |
 | events.js | Wire up buttons, backups and startup |
@@ -41,13 +45,43 @@ Start with the script tags at the bottom of `public/index.html`. These are class
 
 ### Catch up on a missed day
 
+To clear test data, select a past date on Today or Care and choose **Delete day**. Review the sessions and score changes before confirming. This removes the date's logs, Care entries and directly awarded scores. Settled deductions, ten-day credits, bank balances, Collapse, rewards and pooled care conversions remain. A deletion can affect future streaks and drawdown. Earlier backup files are retained.
+
+Check **Journaling** in Daily quests to record a completion without entering minutes. **+ Time** lets you add actual minutes or use a timer and checks the day automatically. A second session adds time only. On the open date, unchecking reverses the checkbox award and keeps any minutes. Editing or deleting a time entry leaves the checkbox unchanged. Previously credited sessions keep their original XP and minutes.
+
+The game date stays open across midnight. Once your computer's date moves ahead, finish or cancel any active timer and confirm **Start my day** to close it. This settles care, entertainment, consistency, attributes and Collapse. The new date starts with a fresh time budget. The app does not count hours elapsed since you pressed Start.
+
+After a trip, finish logging the open date first. Choose **Start my day** and open the next date to catch up one day at a time. **Jump** closes all skipped dates immediately. Filling an already closed date does not undo a Collapse.
+
+The bar above Today starts with 16 hours each game day. It shrinks as you log time. Use **+ Life** for errands, meals or any other everyday time. Enter minutes or start a timer. A note is optional. Use **Edit** in Activity history to change or delete a session. Closed productive sessions keep their settled XP and can only be supplemented.
+
 Click a calendar day or an activity history date, or use the date picker above Today and Care. The two tabs share the selected date. Each new entry saves immediately. Use **Back to today** to return without moving the game clock. Selecting a date before your first day lets you log care without creating an extra penalty period.
 
 Choose **Today → Past day** or select an earlier date on the calendar. Enter the day's totals in one form, then choose **Save day**. For example, if 20 study minutes are already recorded and you studied for 50 minutes in total, enter 50. The game adds a 30-minute session. You can increase previously saved totals. Closed penalties and the entertainment bank stay unchanged.
 
+### Take a break
+
+In **Rewards → Freezes**, keep your eggs for purchases or exchange one egg for three task freezes or one full-day freeze. Confirming the exchange spends the egg permanently. Unused freezes stay available after Collapse.
+
+Use **Today → Freezes** to protect one task or the whole open date. You can undo a use until you close that date. Undo returns the freeze to your inventory. To switch from individual tasks to a full day, undo those tasks first. When catching up, open each date in turn before freezing it. **Jump** does not automatically spend freezes. Review past uses under **Rewards → Freeze history**.
+
 ### My garden
 
-The garden on Today counts from your saved start date through 31 December 2027, inclusive. Each day with an activity or care entry lights one star. The moon moves each game day. Roots grow with XP and days logged. Reaching Level 1 unlocks the sprout permanently, and higher levels add leaves. The garden uses existing save data and awards no extra points.
+The tree on Today follows your highest earned level. Every new level changes the artwork until full bloom. Losing XP leaves the tree intact. The progress bar shows current XP toward the next checkpoint. Previewing levels with the slider never changes your save.
+
+| Level | Visual checkpoint |
+| --- | --- |
+| −35, −34 | Seed, then swelling seed |
+| −32, −30 | First crack, then opening seed |
+| −28, −20, −10 | First root, spreading roots, deep roots |
+| 0, 1 | Ready to sprout, then first leaves |
+| 10, 20 | Sapling, then branches |
+| 25, 35 | Young tree, then full canopy |
+| 39, 42, 45 | Buds, first flowers, then full bloom |
+
+Stars show dates with activity or Care from the journey start through 31 December 2027. They have no effect on tree growth.
+
+Each new personal best level opens one celebration showing the previous record, new level and eggs earned. A single action crossing multiple levels shows the whole jump. The NEW badge uses 24 real hours from that achievement while at the record level. Older saves without an achievement time start showing the badge on the next new record.
 
 The countdown stops at the finish date. You can still open your history, export progress and log entries afterward.
 
@@ -55,9 +89,13 @@ The countdown stops at the finish date. You can still open your history, export 
 
 Open **Today → Score log** to review daily XP and attribute changes. Expand a day for the individual entries. Use the date picker for an older day. The log reads saved sessions, XP adjustments and attribute changes without rescoring history. See [the scoring reference](SCORING.md) for the calculations.
 
+### Care rewards
+
+Change `CARE_XP_PER_POINT` in [rules.js](public/js/rules.js) to set the base rate. Each eligible care checkbox or counter updates character XP immediately. The [scoring reference](SCORING.md) explains recovery, corrections and how old balances convert. Self-perception affects CHA only.
+
 ### Invisalign scoring
 
-Edit [public/js/rules.js](public/js/rules.js) to change the calculation. `WEAR_XP_STEP` sets the size of one deduction in multiples of 0.25 XP. Both lower brackets deduct one step each. The 15 to under 20 bracket earns one step and 20+ earns two. Keep `WEAR_RULES` in order because saves store the selected index.
+Edit [public/js/rules.js](public/js/rules.js) to change the calculation. From 27 December 2026, under 8 hours deducts two steps instead of one. The 8 to under 15 bracket deducts one step, 15 to under 20 earns one and 20+ earns two. Each step is 0.25 XP. Keep `WEAR_RULES` in order because saves store the selected index.
 
 Wear changes character XP at day close for every game date. The amount is fixed even during recovery. Unlogged or cleared wear gives zero XP. Charisma applies separately. Settled records are preserved.
 

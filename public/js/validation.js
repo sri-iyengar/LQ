@@ -1,9 +1,17 @@
 "use strict";
 // Validate browser saves and imported backups before using them.
-function validateV2(s) {
+function validCharacterXP(value, scale = 1000) {
+  return (
+    Number.isFinite(value) && Math.abs(value) <= 1e12 && Math.round(value * scale) / scale === value
+  );
+}
+function validateV2(s, fractionalXP = false) {
   const int = (n, min = 0, max = 1e12) => Number.isInteger(n) && n >= min && n <= max,
     num = (n, min = -1e12, max = 1e12) =>
-      Number.isFinite(n) && n >= min && n <= max && Number.isInteger(n * 4),
+      Number.isFinite(n) &&
+      n >= min &&
+      n <= max &&
+      (fractionalXP ? validCharacterXP(n, 100) : Number.isInteger(n * 4)),
     str = (x, max = 200) => typeof x === "string" && x.length > 0 && x.length <= max,
     dt = (x) =>
       typeof x === "string" &&
@@ -34,7 +42,7 @@ function validateV2(s) {
         int(a.carry, 0, 59) &&
         num(a.lifetimeXp, 0) &&
         num(a.lost, 0) &&
-        a.xp + a.lost === a.lifetimeXp &&
+        Math.round((a.xp + a.lost) * 100) === Math.round(a.lifetimeXp * 100) &&
         (a.last === null || dt(a.last)),
     )
   )
@@ -46,10 +54,14 @@ function validateV2(s) {
       (l) =>
         l &&
         str(l.id) &&
-        (ids.has(l.activity) || (s.version === 2 && l.activity === ENT)) &&
+        (ids.has(l.activity) || (s.version === 2 && !isProductive(l.activity))) &&
         dt(l.date) &&
-        int(l.minutes, 1, 1440) &&
+        (l.journal === true
+          ? l.minutes === 0 && [0.5, 1].includes(l.xp) && l.started === undefined
+          : int(l.minutes, 1, 1440)) &&
         num(l.xp, 0) &&
+        (l.activity !== LIFE || l.xp === 0) &&
+        (l.started === undefined || (Number.isSafeInteger(l.started) && l.started >= 0)) &&
         typeof l.note === "string" &&
         l.note.length <= 300,
     )
@@ -84,9 +96,17 @@ function validateV2(s) {
       ![240, 360].includes(s.allowance) ||
       !int(s.bank, 0, 600) ||
       !int(s.overflow, 0, 119) ||
-      !num(s.extraXP) ||
+      !validCharacterXP(s.extraXP) ||
       !Array.isArray(s.adjustments) ||
-      !s.adjustments.every((e) => e && dt(e.date) && str(e.label, 150) && num(e.xp))
+      !s.adjustments.every(
+        (e) =>
+          e &&
+          dt(e.date) &&
+          str(e.label, 150) &&
+          validCharacterXP(e.xp) &&
+          (e.wearReason === undefined || str(e.wearReason, 100)) &&
+          (e.careAction === undefined || (Object.hasOwn(careXPNames, e.careAction) && e.xp > 0)),
+      )
     )
       return false;
     if (
@@ -94,6 +114,7 @@ function validateV2(s) {
         (a) =>
           ["none", "weekly", "gap"].includes(a.rule) &&
           int(a.target, 0, 365) &&
+          (a.unpairedMiss == null || dt(a.unpairedMiss)) &&
           [10, 15, 60].includes(a.step) &&
           [0.5, 1].includes(a.rate) &&
           a.carry < a.step &&
@@ -108,7 +129,7 @@ function validateV2(s) {
   return (
     s.timer === null ||
     (s.timer &&
-      (ids.has(s.timer.activity) || (s.version === 2 && s.timer.activity === ENT)) &&
+      (ids.has(s.timer.activity) || (s.version === 2 && !isProductive(s.timer.activity))) &&
       Number.isFinite(s.timer.started) &&
       s.timer.started > 0)
   );
@@ -116,12 +137,53 @@ function validateV2(s) {
 
 function validate(s) {
   if (!s || ![1, 2, 3].includes(s.version)) return false;
+  if (s.levelUpAt !== undefined && (!Number.isSafeInteger(s.levelUpAt) || s.levelUpAt < 0))
+    return false;
   if (s.version !== 3) return validateV2(s);
   const int = (n, min = 0, max = 1e9) => Number.isInteger(n) && n >= min && n <= max,
     dt = (x) =>
       typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) && Number.isFinite(ordinal(x)),
     validString = (x, n = 200) => typeof x === "string" && x.length > 0 && x.length <= n;
   if (!Array.isArray(s.logs) || !Array.isArray(s.activities)) return false;
+  const journalDates = new Map();
+  const journals = new Set(s.activities.filter((a) => a?.schedule === "journal").map((a) => a.id));
+  for (const log of s.logs) {
+    if (!log) return false;
+    if (
+      log.carryDelta !== undefined &&
+      (!int(log.carryDelta, -59, 59) ||
+        !isProductive(log.activity) ||
+        log.steps !== undefined ||
+        log.journal ||
+        log.journalTime)
+    )
+      return false;
+    if (log.journal !== undefined || log.journalTime !== undefined) {
+      if (!journals.has(log.activity) || log.steps !== undefined) return false;
+      if (log.journalTime !== undefined && (log.journalTime !== true || log.xp !== 0)) return false;
+      if (log.journal !== undefined && log.journal !== true) return false;
+    }
+    if (journals.has(log.activity) && log.xp > 0) {
+      const key = log.activity + "|" + log.date;
+      // Old saves may have several paid timed sessions. Never mix those with a new daily award.
+      if (journalDates.has(key) && (log.journal || journalDates.get(key))) return false;
+      journalDates.set(key, !!log.journal);
+    }
+  }
+  if (
+    s.retainedQualifications !== undefined &&
+    (!s.retainedQualifications ||
+      typeof s.retainedQualifications !== "object" ||
+      Array.isArray(s.retainedQualifications) ||
+      !Object.entries(s.retainedQualifications).every(
+        ([date, keys]) =>
+          dt(date) &&
+          Array.isArray(keys) &&
+          keys.length <= ATTRS.length &&
+          keys.every((key) => ATTRS.some(([id]) => id === key)),
+      ))
+  )
+    return false;
   const stepLogs = s.logs.filter((l) => l && l.steps !== undefined);
   if (
     !stepLogs.every(
@@ -137,8 +199,9 @@ function validate(s) {
     )
   )
     return false;
-  if (!validateV2({ ...s, version: 2, logs: s.logs.filter((l) => l.steps === undefined) }))
+  if (!validateV2({ ...s, version: 2, logs: s.logs.filter((l) => l.steps === undefined) }, true))
     return false;
+  if (!validFreezes(s)) return false;
   if (
     !dt(s.attrStart) ||
     !dt(s.careStart) ||
@@ -152,9 +215,10 @@ function validate(s) {
     !s.activities.every(
       (a) =>
         ACTIVE.includes(a.attr) &&
+        (a.createCap === undefined || a.createCap === true) &&
         int(a.minimum, 1, 100000) &&
         int(a.stretch, 0, 100000) &&
-        ["walking", "exercise", "study", "meditation", "fixed"].includes(a.schedule) &&
+        ["walking", "exercise", "study", "meditation", "fixed", "journal"].includes(a.schedule) &&
         (a.activation === null || dt(a.activation)),
     )
   )
@@ -180,13 +244,18 @@ function validate(s) {
         dt(d) &&
         c &&
         typeof c === "object" &&
-        Object.entries(c).every(([k, v]) =>
-          ["wear", "mirror"].includes(k)
+        Object.entries(c).every(([k, v]) => {
+          if (Object.hasOwn(repeatableCare, k))
+            return (
+              (k === "socialization" && typeof v === "boolean") ||
+              (Number.isSafeInteger(v) && v >= 0)
+            );
+          return ["wear", "mirror"].includes(k)
             ? int(v, -1, 3)
             : k === "brushCount"
               ? int(v, 0, 3)
-              : typeof v === "boolean",
-        ),
+              : typeof v === "boolean";
+        }),
     )
   )
     return false;
@@ -226,10 +295,9 @@ function validate(s) {
       !Object.keys(careXPNames).every(
         (k) =>
           s.careXP[k] &&
-          Number.isFinite(s.careXP[k].xp) &&
+          validCharacterXP(s.careXP[k].xp) &&
           s.careXP[k].xp >= 0 &&
-          Number.isInteger(s.careXP[k].xp * 4) &&
-          int(s.careXP[k].carry, 0, CARE_XP_COST - 1),
+          int(s.careXP[k].carry, 0, LEGACY_CARE_XP_COST - 1),
       ))
   )
     return false;
@@ -237,6 +305,29 @@ function validate(s) {
     const j = s.journey,
       e = s.exercise,
       c = s.collapse;
+    if (j?.continuity !== undefined) {
+      const history = j.continuity;
+      const ids = new Set(s.activities.map((a) => a.id));
+      if (
+        !history ||
+        !dt(history.start) ||
+        history.start > s.gameDay ||
+        !history.days ||
+        typeof history.days !== "object" ||
+        Array.isArray(history.days) ||
+        !Object.entries(history.days).every(
+          ([date, quests]) =>
+            dt(date) &&
+            date >= history.start &&
+            date < s.gameDay &&
+            Array.isArray(quests) &&
+            quests.length > 0 &&
+            new Set(quests).size === quests.length &&
+            quests.every((id) => ids.has(id)),
+        )
+      )
+        return false;
+    }
     if (
       !j ||
       !dt(j.start) ||

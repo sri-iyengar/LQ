@@ -1,4 +1,18 @@
 "use strict";
+// Check once for the first entry. Further repetitions use the counter.
+function repeatableCheck(key, name, detail, count, rewardText) {
+  return `<div class="dualcare repeatable">
+    <label><input type="checkbox" data-repeat="${esc(key)}" ${count ? "checked" : ""}>
+      <span class="grow"><span class="name">${esc(name)}</span>
+        <span class="muted" style="display:block">${esc(detail)}</span>
+        <span class="carepoints">${esc(rewardText)} each</span></span>
+    </label>
+    <button class="quiet" data-repeatminus="${esc(key)}" aria-label="Remove one ${esc(name)}" ${!count || validPast(viewDate()) ? "disabled" : ""}>−</button>
+    <span class="counter">${fmt(count)}</span>
+    <button data-repeatplus="${esc(key)}" aria-label="Add one ${esc(name)}">+</button>
+  </div>`;
+}
+
 // Render and edit current-day care entries.
 function renderCare() {
   const d = viewDate(),
@@ -6,8 +20,11 @@ function renderCare() {
     c = careRecord(d),
     stage = skinStage(d),
     points = carePoints(d),
-    pending = careCHA(points),
-    preview = careXPPreview(d, points);
+    pending = careAttribute(points, "CHA"),
+    will = careAttribute(points, "WIL");
+  const willText = will
+    ? " · " + (will > 0 ? "+" : "") + fmt(will) + " WIL" + (past ? "" : " pending")
+    : "";
   $("careScore").textContent = fmt(attributeProjection(d).CHA);
   $("careDate").textContent = d;
   $("careHint").textContent =
@@ -17,51 +34,71 @@ function renderCare() {
     " CHA · today’s pending " +
     (pending >= 0 ? "+" : "") +
     fmt(pending) +
-    " CHA";
+    " CHA" +
+    willText;
 
-  const xpLine = (k) =>
-    past
-      ? "Recorded on " + d
-      : fmt(preview[k].xp) +
-        " XP earned · " +
-        (preview[k].added ? "+" + preview[k].added + " XP pending · " : "") +
-        (preview[k].carry / 100).toFixed(2) +
-        "/0.50 CHA toward next XP";
-  const settledWearXP = state.adjustments.reduce(
-    (sum, entry) => (entry.label === WEAR_XP_LABEL ? sum + entry.xp : sum),
-    0,
-  );
-  const earned = Object.values(preview).reduce((sum, group) => sum + group.xp, settledWearXP);
-  const pendingXP = Object.values(preview).reduce(
-    (sum, group) => sum + group.added,
-    wearXP(points),
-  );
-  $("careXPValue").textContent = fmt(earned) + " XP";
+  const factor = past ? pastFactor(d) : xpFactor(d);
+  const reward = (base, attr = "CHA", key) => {
+    const value = careAttributeValue(d, base, attr, key);
+    return (
+      (value > 0 ? "+" : "") +
+      value.toFixed(3).replace(/0$/, "") +
+      " " +
+      attr +
+      " · " +
+      signedXP(roundXP(careBaseXP(base, key) * factor))
+    );
+  };
+  const xpLine = (group) =>
+    past ? "Recorded on " + d : fmt(state.careXP[group].xp) + " XP earned";
+  let wearTotal = 0,
+    actionsToday = 0,
+    converted = 0;
+  for (const entry of state.adjustments) {
+    if (entry.label === WEAR_XP_LABEL) wearTotal += entry.xp;
+    if (entry.date !== d) continue;
+    if (entry.careAction) actionsToday += entry.xp;
+    if (entry.label.endsWith("· carried care XP")) converted += entry.xp;
+  }
+  const earned = Object.values(state.careXP).reduce((sum, group) => sum + group.xp, wearTotal);
+  const wear = wearXP(points);
+  $("careXPValue").textContent = fmt(roundXP(earned)) + " XP";
   const logged =
     Number(!!c.bath) +
+    Object.keys(repeatableCare).reduce((sum, key) => sum + repeatCount(d, key), 0) +
     brushCount(d) +
     Number(c.wear >= 0) +
     Number(c.mirror >= 0) +
     state.careItems.reduce((sum, item) => sum + careItemCount(d, item), 0);
+  $("careQuest").classList.toggle("done", logged > 0);
   $("careQuest").textContent = logged
-    ? logged + (logged === 1 ? " entry today" : " entries today")
+    ? logged +
+      (logged === 1 ? " entry today" : " entries today") +
+      " · ✓ · " +
+      fmt(roundXP(actionsToday)) +
+      " XP"
     : "Not logged today";
+  const wearNote = wear ? " · Invisalign " + signedXP(wear) + " at day close" : "";
   $("careQuestScore").textContent =
-    signedXP(pendingXP) + " · " + (pending > 0 ? "+" : "") + fmt(pending) + " CHA pending";
+    (pending > 0 ? "+" : "") + fmt(pending) + " CHA pending" + willText + wearNote;
   $("careXPNote").textContent =
-    signedXP(pendingXP) +
-    " pending at day close. Each action adds its full CHA value. Each section earns 1 base XP per 0.50 eligible CHA.";
+    "Actions today " +
+    signedXP(roundXP(actionsToday)) +
+    (converted ? " · Prior progress " + signedXP(roundXP(converted)) : "") +
+    wearNote +
+    (factor < 1 ? " · Recovery rate" : "");
   const walking = active().find((a) => a.schedule === "walking");
   if (past) {
     const changes = state.attrChanges.filter((x) => x.date === d && x.attr === "CHA");
-    const cha = Math.round(changes.reduce((sum, x) => sum + x.points, 0) * 100) / 100;
+    const cha = roundAttribute(changes.reduce((sum, x) => sum + x.points, 0));
     const dayXP = state.adjustments
       .filter((x) => x.date === d && (x.label === WEAR_XP_LABEL || x.label.endsWith("care XP")))
       .reduce((sum, x) => sum + x.xp, 0);
     $("careScore").textContent = fmt(cha);
     $("careHint").textContent = "Recorded CHA change · " + d;
-    $("careQuest").textContent = logged + " logged · " + d;
-    $("careQuestScore").textContent = signedXP(dayXP) + " · " + fmt(cha) + " CHA";
+    $("careQuest").textContent =
+      logged + " logged · " + d + (logged ? " · ✓" : "") + " · " + fmt(roundXP(dayXP)) + " XP";
+    $("careQuestScore").textContent = fmt(cha) + " CHA" + willText;
     $("careXPValue").textContent = signedXP(dayXP);
     $("careXPNote").textContent = "Recorded for this date. New entries apply immediately.";
   }
@@ -71,9 +108,11 @@ function renderCare() {
       (did(walking, d) ? "checked" : "") +
       '><div class="grow"><div class="name">' +
       minLabel(walking, d) +
-      ' reached</div><div class="muted">Daily target · ' +
+      ' reached</div><div class="muted">' +
       fmt(stepTotal(walking.id, d)) +
-      " recorded · extra bands in Today</div></div></label>"
+      " recorded · " +
+      walkingBonusLabel(factor) +
+      " · Update in Today → Walking → Log steps</div></div></label>"
     : "";
   const check = (key, title, detail = "", points = null) =>
     '<label class="carecheck"><input type="checkbox" data-care="' +
@@ -85,7 +124,7 @@ function renderCare() {
     "</div>" +
     (detail ? '<div class="muted">' + esc(detail) + "</div>" : "") +
     "</div>" +
-    (points === null ? "" : '<span class="carepoints">+' + points.toFixed(2) + " CHA</span>") +
+    (points === null ? "" : '<span class="carepoints">' + reward(points) + "</span>") +
     "</label>";
 
   const groupChecks = (group) => {
@@ -98,9 +137,9 @@ function renderCare() {
         return (
           '<div class="dualcare"><div><div class="name">' +
           esc(item.name) +
-          '</div><span class="carepoints">+' +
-          item.points.toFixed(2) +
-          ' CHA per session</span></div><button class="quiet" data-careminus="' +
+          '</div><span class="carepoints">' +
+          reward(item.points) +
+          ' per session</span></div><button class="quiet" data-careminus="' +
           esc(item.id) +
           '" aria-label="Remove one ' +
           esc(item.name) +
@@ -124,10 +163,10 @@ function renderCare() {
     '<div class="caregroup"><div class="row between"><div class="grow"><div class="name">' +
     esc(name) +
     '</div><div class="muted">' +
-    careGap(d, (x) => careDone(x, key)) +
-    " inactive days · penalty every " +
-    (gap + 1) +
-    ' days</div><div class="muted">' +
+    (careFrozen(d, key)
+      ? "Frozen"
+      : careGap(d, key) + " inactive days · penalty every " + (gap + 1) + " days") +
+    '</div><div class="muted">' +
     esc(xpLine(key)) +
     '</div></div><button data-addcare="' +
     key +
@@ -141,14 +180,29 @@ function renderCare() {
     check(
       "bath",
       "Bathing",
-      careGap(d, (x) => careDone(x, "bath")) + " inactive days · penalty every 3 days",
+      careFrozen(d, "bath")
+        ? "Frozen"
+        : careGap(d, "bath") + " inactive days · penalty every 3 days",
       0.1,
     ) +
+    Object.entries(repeatableCare)
+      .map(([key, action]) =>
+        repeatableCheck(
+          key,
+          action.name,
+          action.detail,
+          repeatCount(d, key),
+          reward(action.points, action.attr, key),
+        ),
+      )
+      .join("") +
     grouped("hair", "Hair", 3, 2) +
     grouped("face", "Face care", 5, 2) +
     '<div class="caregroup"><div class="dualcare"><div><div class="name">Brush teeth</div><div class="muted">Target: ' +
-    brushTarget(d) +
-    ' per day</div><span class="carepoints">+0.05 CHA per session</span></div><button class="quiet" data-brushminus="1" aria-label="Remove one brushing" ' +
+    (careFrozen(d, "brush") ? "Frozen" : brushTarget(d) + " per day") +
+    '</div><span class="carepoints">' +
+    reward(0.05) +
+    ' per session</span></div><button class="quiet" data-brushminus="1" aria-label="Remove one brushing" ' +
     (brushCount(d) === 0 ? "disabled" : "") +
     '>−</button><span class="counter">' +
     brushCount(d) +
@@ -162,7 +216,7 @@ function renderCare() {
   $("extraCareXP").textContent = xpLine("extras");
 
   $("alignerChoices").innerHTML =
-    wearLabels()
+    wearLabels(d)
       .map(
         (x, i) =>
           '<button data-wear="' +
@@ -249,8 +303,7 @@ function changeCareCount(id, delta) {
   const c = state.care[d] || (state.care[d] = {});
   c[careKey(id)] = next >= 1;
   c[careSecondKey(id)] = next >= 2;
-  save();
-  render();
+  saveCareChange();
 }
 function setCare(k, v) {
   if (selectedDate) {
@@ -272,6 +325,5 @@ function setCare(k, v) {
       }
     }
   }
-  save();
-  render();
+  saveCareChange();
 }

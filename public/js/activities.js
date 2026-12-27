@@ -9,46 +9,106 @@ const stepTotal = (id, d) =>
 function requirements(a, d) {
   const age = a.activation === null ? 0 : Math.max(0, diff(d, a.activation));
   let min = a.minimum,
-    stretch = a.stretch,
     sessions = 1;
   if (a.schedule === "walking") {
     min = walkingProgress(a, d).goal;
-    stretch = 8000;
   }
   if (a.schedule === "exercise") {
     const hist = state.exercise.history.filter((x) => x.date <= d);
     min = STAGES[hist.at(-1)?.stage || 0].min;
-    stretch = 2 * min;
   }
   if (a.schedule === "study") {
     min = age < 30 ? 30 : age < 60 ? 45 : age < 90 ? 60 : age < 120 ? 90 : 120;
-    stretch = Math.ceil(min * 1.5);
   }
   if (a.schedule === "meditation") {
     min = age < 30 ? 10 : age < 60 ? 15 : age < 90 ? 20 : age < 120 ? 15 : 20;
     sessions = age < 90 ? 1 : 2;
-    stretch = sessions === 1 ? 2 * min : sessions * min + 10;
   }
-  return { min, stretch, sessions };
+  return { min, sessions };
+}
+// Keep completions separate from optional time. A paid legacy session already
+// occupies this date's award, even if it earned more than one XP.
+function journalAward(a, date) {
+  return state.logs.find((l) => l.activity === a.id && l.date === date && l.xp > 0);
+}
+function journalXP(date) {
+  return date === gameDay() ? xpFactor() : pastFactor(date);
+}
+function setJournal(id, date, checked, finish = finishLog) {
+  const a = active().find((x) => x.id === id && x.schedule === "journal");
+  const past = date !== gameDay();
+  if (!a || (past && !validPast(date))) return false;
+  const existing = journalAward(a, date);
+  if (checked === !!existing || (!checked && (past || !existing?.journal))) return false;
+  const before = past && pastQual(date);
+  const delta = checked ? journalXP(date) : -existing.xp;
+  if (checked) {
+    if (a.activation === null) a.activation = date >= state.journey.start ? date : gameDay();
+    if (a.starts === null) a.starts = gameDay();
+    if (!a.last || date > a.last) a.last = date;
+    state.logs.push({
+      id: uid(),
+      activity: id,
+      date,
+      minutes: 0,
+      journal: true,
+      xp: delta,
+      note: "",
+    });
+  } else {
+    state.logs.splice(state.logs.indexOf(existing), 1);
+    a.last =
+      state.logs
+        .filter((l) => l.activity === id && !l.journalTime)
+        .map((l) => l.date)
+        .sort()
+        .at(-1) ?? null;
+  }
+  a.xp += delta;
+  a.lifetimeXp += delta;
+  if (past) creditPastQualification(date, before);
+  return finish(date, a.name + " · " + signedXP(delta));
+}
+function logJournalTime(a, date, minutes, note, started, finish = finishLog) {
+  const paid = journalAward(a, date);
+  if (!paid && !setJournal(a.id, date, true, () => true)) return false;
+  state.logs.push({
+    id: uid(),
+    activity: a.id,
+    date,
+    minutes,
+    started,
+    journalTime: true,
+    xp: 0,
+    note: note.slice(0, 300),
+  });
+  return finish(
+    date,
+    duration(minutes) + " logged · " + (paid ? "Already credited" : signedXP(journalXP(date))),
+  );
 }
 function did(a, d) {
   if (a.activation === null || d < a.activation) return false;
+  if (a.schedule === "journal") {
+    return (
+      !!journalAward(a, d) ||
+      state.logs.reduce(
+        (sum, l) => sum + (l.activity === a.id && l.date === d && !l.journalTime ? l.minutes : 0),
+        0,
+      ) >= a.minimum
+    );
+  }
   const r = requirements(a, d);
   if (a.schedule === "walking") return stepTotal(a.id, d) >= r.min;
-  if (r.sessions > 1)
-    return (
-      state.logs.filter((l) => l.activity === a.id && l.date === d && l.minutes >= r.min).length >=
-      r.sessions
-    );
-  return timeFor(a.id, d) >= r.min;
-}
-function exceeded(a, d) {
-  const r = requirements(a, d);
-  return (
-    r.stretch > 0 &&
-    did(a, d) &&
-    (a.schedule === "walking" ? stepTotal(a.id, d) : timeFor(a.id, d)) >= r.stretch
+  return meetsTimedMinimum(
+    r,
+    state.logs.filter((l) => l.activity === a.id && l.date === d),
   );
+}
+function meetsTimedMinimum(rule, sessions) {
+  if (rule.sessions > 1)
+    return sessions.filter((l) => l.minutes >= rule.min).length >= rule.sessions;
+  return sessions.reduce((sum, l) => sum + l.minutes, 0) >= rule.min;
 }
 function minLabel(a, d) {
   const r = requirements(a, d);
@@ -62,7 +122,7 @@ function minLabel(a, d) {
 }
 function addAttr(date, attr, points, label) {
   if (!points) return;
-  state.attrScores[attr] = Math.round((state.attrScores[attr] + points) * 100) / 100;
+  state.attrScores[attr] = roundAttribute(state.attrScores[attr] + points);
   state.attrChanges.push({ date, attr, points, label });
 }
 
@@ -76,8 +136,10 @@ function attributeProjection(d) {
   for (const k of new Set(q.map((a) => a.attr)))
     if ((state.qualDays[k] + 1) % 10 === 0) scores[k]++;
   if (q.length >= 2 && (state.journey.endDays + 1) % 10 === 0) scores.END++;
-  if (q.some((a) => exceeded(a, d)) && (state.journey.willDays + 1) % 10 === 0) scores.WIL++;
-  scores.CHA = Math.round((scores.CHA + careCHA(carePoints(d))) * 100) / 100;
+  for (const award of continuityAwards(d, q)) scores.WIL += award.points;
+  const points = carePoints(d);
+  for (const attr of ["CHA", "WIL"])
+    scores[attr] = roundAttribute(scores[attr] + careAttribute(points, attr));
   return scores;
 }
 function settleAttributes(d, penalized) {
@@ -91,14 +153,17 @@ function settleAttributes(d, penalized) {
     state.journey.endDays++;
     if (state.journey.endDays % 10 === 0) addAttr(d, "END", 1, "10 consistency days");
   }
-  if (q.some((a) => exceeded(a, d))) {
-    state.journey.willDays++;
-    if (state.journey.willDays % 10 === 0) addAttr(d, "WIL", 1, "10 days beyond commitment");
-  }
+  creditContinuity(d, q);
 }
 
 // Only earlier dates can raise today's goal. A gap resets the count, never the stage.
 function walkingProgress(activity, date) {
+  function hasMissBetween(from, to) {
+    if (!from || diff(to, from) <= 1) return false;
+    for (let d = dayAdd(from, 1); d < to; d = dayAdd(d, 1))
+      if (!questFrozen(d, activity.id)) return true;
+    return false;
+  }
   const records = state.logs
     .filter(
       (log) =>
@@ -112,8 +177,9 @@ function walkingProgress(activity, date) {
     consecutive = 0,
     previous;
   for (const log of records) {
-    if (previous && diff(log.date, previous) !== 1) consecutive = 0;
-    consecutive = log.steps >= WALKING_GOALS[stage] ? consecutive + 1 : 0;
+    if (hasMissBetween(previous, log.date)) consecutive = 0;
+    if (log.steps >= WALKING_GOALS[stage]) consecutive++;
+    else if (!questFrozen(log.date, activity.id)) consecutive = 0;
     previous = log.date;
     if (consecutive === WALKING_STREAK_DAYS) {
       stage++;
@@ -121,7 +187,7 @@ function walkingProgress(activity, date) {
       if (stage === WALKING_GOALS.length - 1) break;
     }
   }
-  if (previous && diff(date, previous) !== 1) consecutive = 0;
+  if (hasMissBetween(previous, date)) consecutive = 0;
   return { goal: WALKING_GOALS[stage], next: WALKING_GOALS[stage + 1], consecutive };
 }
 
@@ -132,6 +198,10 @@ function walkingBands() {
 
 function walkingXP(total, goal) {
   return total < goal ? 0 : 1 + Math.floor((total - goal) / 1000) * 0.5;
+}
+
+function walkingBonusLabel(factor) {
+  return signedXP(0.5 * factor) + " per additional 1,000 steps above your goal";
 }
 
 function updateOpenWalk(activity, entry, total, goal) {
@@ -190,6 +260,8 @@ function entSettlement() {
     available = limit + state.bank,
     excess = Math.max(0, used - available),
     rate = limit === 240 ? 2 : 1;
+  if (frozen(gameDay()))
+    return { used, available, excess: 0, bank: state.bank, overflow: 0, penalty: 0 };
   return {
     used,
     available,
@@ -200,10 +272,46 @@ function entSettlement() {
   };
 }
 
+function usesMissPairs(a) {
+  return a.rule === "gap" && a.target === 2 && !["walking", "exercise"].includes(a.schedule);
+}
+
+// The open date occupies one slot in the window. Only the preceding six
+// completed dates can supply the first miss. A late qualifying log clears it.
+function pendingMiss(a, date) {
+  const start = [a.starts, a.activation, state.journey.start, dayAdd(date, 1 - MISS_PAIR_WINDOW)]
+    .sort()
+    .at(-1);
+  if (a.unpairedMiss !== undefined) {
+    const miss = a.unpairedMiss;
+    return miss && miss >= start && miss < date && !did(a, miss) ? miss : null;
+  }
+  // Older saves only recorded deductions. Carry forward the most recent
+  // unused miss without reopening or collecting charges for closed dates.
+  for (let d = dayAdd(date, -1); d >= start; d = dayAdd(d, -1)) {
+    if (
+      state.adjustments.some((e) => e.date === d && e.label === a.name + " · missed 2-day interval")
+    )
+      break;
+    if (!questFrozen(d, a.id) && !did(a, d)) return d;
+  }
+  return null;
+}
+
+// A protected rest date occupies no slot in the exercise window. Actual
+// workouts still count, including on a day the player has protected.
+function exerciseWindow(a, d) {
+  const dates = [];
+  let workouts = 0;
+  for (let date = d; dates.length < 7; date = dayAdd(date, -1)) {
+    if (did(a, date)) workouts++;
+    else if (questFrozen(date, a.id)) continue;
+    dates.push(date);
+  }
+  return { workouts, dates };
+}
 function rollingExercise(a, d) {
-  let n = 0;
-  for (let i = 0; i < 7; i++) if (did(a, dayAdd(d, -i))) n++;
-  return n;
+  return exerciseWindow(a, d).workouts;
 }
 function changeStage(stage, date) {
   const e = state.exercise;
@@ -221,11 +329,13 @@ function settleExercise(a, d) {
     e.history.push({ date: a.activation, stage: e.stage });
   }
   const stage = STAGES[e.stage],
-    last = e.penalties.at(-1);
+    last = e.penalties.at(-1),
+    windowDays = exerciseWindow(a, d);
   if (
-    diff(d, e.start) >= 6 &&
-    rollingExercise(a, d) < stage.target &&
-    (!last || diff(d, last) >= 3)
+    !questFrozen(d, a.id) &&
+    windowDays.dates[6] >= e.start &&
+    windowDays.workouts < stage.target &&
+    (!last || windowDays.dates[3] >= last)
   ) {
     adjust(d, a.name + " · rolling shortfall", -1, a);
     addAttr(d, "END", -0.25, a.name + " · consistency missed");
@@ -241,30 +351,120 @@ function settleExercise(a, d) {
   }
   return false;
 }
-function logActivity(id, minutes, note = "") {
+// Only older sessions have a one-to-one conversion between XP and paid blocks.
+// A capped session can contain hours that neither earn XP nor carry forward.
+function startingCarry(activity, sessions, factor) {
+  return sessions.reduce((carry, session) => {
+    const change =
+      session.carryDelta ??
+      session.minutes - (session.xp / (activity.rate * factor)) * activity.step;
+    return carry - change;
+  }, activity.carry);
+}
+function dailyBaseCap(activity) {
+  return activity.createCap || norm(activity.name) === "create" ? CREATE_DAILY_XP : Infinity;
+}
+function timedRules(activity, date) {
+  const goal = requirements(activity, date);
+  const office = activity.step === 60;
+  const increment = office
+    ? 60
+    : activity.schedule === "meditation"
+      ? 1
+      : activity.step === 15
+        ? 5
+        : 10;
+  return { goal, office, increment, cap: dailyBaseCap(activity) };
+}
+
+function timedAward(activity, date, minutes) {
+  const factor = date === gameDay() ? xpFactor() : pastFactor(date);
+  const sessions = state.logs.filter((log) => log.date === date && log.activity === activity.id);
+  return scoreMinutes(activity, date, minutes, factor, sessions, activity.carry);
+}
+
+function scoreMinutes(activity, date, minutes, factor, sessions, carry) {
+  const { goal, office, increment, cap } = timedRules(activity, date);
+  if (!office && !meetsTimedMinimum(goal, [...sessions, { minutes }]))
+    return { xp: 0, carryDelta: 0 };
+
+  // Unlock this date's waiting sessions once. Legacy logs already paid
+  // complete blocks and stored any remainder in the activity's carry.
+  const waiting =
+    office || meetsTimedMinimum(goal, sessions)
+      ? 0
+      : sessions.reduce((sum, l) => sum + (l.carryDelta === 0 && !l.xp ? l.minutes : 0), 0);
+  const total = carry + waiting + minutes;
+  const paid = roundXP(sessions.reduce((sum, l) => sum + l.xp, 0));
+  const limit = cap * factor;
+  if (paid >= limit) return { xp: 0, carryDelta: 0 };
+  const rate = (activity.rate * factor * increment) / activity.step;
+  // Round cumulative awards so three cleaning blocks always give 1 base XP.
+  const blocks = Math.round(paid / rate) + Math.floor(total / increment);
+  const target = Math.round(blocks * rate * 100) / 100;
+  const xp = Math.max(0, roundXP(Math.min(target, limit) - paid));
+  const remaining = target >= limit ? 0 : total % increment;
+  return { xp, carryDelta: remaining - carry };
+}
+
+function timedRewardHint(activity, date, minutes) {
+  const { goal, office, increment, cap } = timedRules(activity, date);
+  const sessions = state.logs.filter((l) => l.date === date && l.activity === activity.id);
+  if (!office && !meetsTimedMinimum(goal, [...sessions, { minutes }]))
+    return (
+      "0 XP until " +
+      minLabel(activity, date) +
+      " on this date. Earlier sessions on this date count."
+    );
+  const factor = date === gameDay() ? xpFactor() : pastFactor(date);
+  const award = scoreMinutes(activity, date, minutes, factor, sessions, activity.carry);
+  const paid = sessions.reduce((sum, l) => sum + l.xp, 0);
+  const detail =
+    paid + award.xp >= cap * factor
+      ? fmt(cap * factor) + " XP daily cap reached. Extra time is recorded only."
+      : activity.carry + award.carryDelta + " min carried forward · " + increment + " min per step";
+  return "Earn " + fmt(award.xp) + " XP · " + detail;
+}
+
+function timedSkillHint(activity) {
+  const { increment, cap, office } = timedRules(activity, gameDay());
+  const hint =
+    !office && !did(activity, gameDay())
+      ? "XP at " + minLabel(activity, gameDay())
+      : activity.carry + "/" + increment + " min to XP";
+  return hint + (Number.isFinite(cap) ? " · " + fmt(cap * xpFactor()) + " XP/day max" : "");
+}
+
+function applyTimedAward(activity, award, previousXP = 0) {
+  const delta = award.xp - previousXP;
+  activity.carry += award.carryDelta;
+  activity.xp = roundXP(activity.xp + delta);
+  activity.lifetimeXp = roundXP(activity.lifetimeXp + delta);
+}
+
+function logActivity(id, minutes, note = "", started) {
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return false;
-  if (id === ENT) {
+  if (!isProductive(id)) {
     state.logs.push({
       id: uid(),
-      activity: ENT,
+      activity: id,
       date: gameDay(),
       minutes,
       xp: 0,
       note: note.slice(0, 300),
+      started,
     });
     save();
     render();
-    notify(duration(minutes) + " entertainment logged");
+    notify(duration(minutes) + (id === LIFE ? " Life logged" : " entertainment logged"));
     return true;
   }
   const a = state.activities.find((a) => a.id === id);
   if (!a || a.archived || a.schedule === "walking") return false;
+  if (a.schedule === "journal") return logJournalTime(a, gameDay(), minutes, note, started);
   if (a.activation === null) a.activation = gameDay();
-  const combined = a.carry + minutes,
-    earned = Math.floor(combined / a.step) * a.rate * xpFactor();
-  a.carry = combined % a.step;
-  a.xp += earned;
-  a.lifetimeXp += earned;
+  const award = timedAward(a, gameDay(), minutes);
+  applyTimedAward(a, award);
   a.last = gameDay();
   if (a.starts === null) a.starts = gameDay();
   if (a.schedule === "exercise" && state.exercise.start === null) {
@@ -276,8 +476,9 @@ function logActivity(id, minutes, note = "") {
     activity: id,
     date: gameDay(),
     minutes,
-    xp: earned,
+    ...award,
     note: note.slice(0, 300),
+    started,
   });
   const gained = syncHighest();
   save();
@@ -285,7 +486,7 @@ function logActivity(id, minutes, note = "") {
   notify(
     gained
       ? "Level up! +" + gained + " golden " + (gained === 1 ? "egg" : "eggs")
-      : duration(minutes) + " logged · +" + fmt(earned) + " XP",
+      : duration(minutes) + " logged · +" + fmt(award.xp) + " XP",
   );
   return true;
 }
