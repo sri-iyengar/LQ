@@ -6,7 +6,13 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 
 | Source | Calculation |
 | --- | --- |
-| Timed activities | Add saved minutes to the session. Each complete step earns the activity rate. Carry leftover minutes forward. |
+| Timed quests | Meet that date’s minimum to unlock all completed blocks, including earlier sessions that day. Time below the minimum stays on that date. A late entry can unlock it. Leftover minutes from qualifying dates carry toward XP only. |
+| Meditate | 0.10 XP per minute once qualified. Later stages requiring two sessions still need both. |
+| Clean / Organize | 1 XP per 15 minutes, awarded every 5 minutes after qualifying. Round the daily total to hundredths. At 15, 20, 25 and 30 minutes the totals are 1, 1.33, 1.67 and 2 XP. |
+| Study, Read / Learn and Create | 0.5 XP per completed 10 minutes once qualified. With no prior carry, 15 minutes of reading earns 0.5 XP and banks 5 minutes. |
+| Create cap | 9 base XP across all sessions per game date (4.5 during recovery). Time beyond the cap is recorded without earning or banking XP. |
+| Exercise | 1 XP per completed 10 minutes after meeting the current stage minimum. |
+| Office work | 0.5 XP per accumulated hour. Shorter sessions still carry across dates. |
 | Journaling | One completion per game day earns 1 XP (0.5 in recovery) and qualifies for Wisdom. Optional minutes count toward time accounting only. The default inactivity interval remains four consecutive missed days. |
 | Walking | 1 XP at the current goal, then 0.5 XP per additional full 1,000 steps. Missing the daily target costs 1 XP and 0.25 STR. |
 | Two-day consistency targets | Each pair of missed minimums within seven game dates costs 1 XP and 0.25 END. Each activity tracks its own pair. |
@@ -21,7 +27,7 @@ Recovery halves activity, walking and care action earnings. Direct wear adjustme
 
 ## Rolling seven-day rule
 
-Study, Meditate and Clean / Organize default to this rule. It also applies to custom timed activities with a two-day inactivity target. At day close the game checks the current date and the previous six dates. A qualifying day between misses does not erase the first miss. Skipping Tuesday, Thursday, Saturday and Sunday costs two penalties, on Thursday and Sunday. A lone Tuesday miss expires before the next Tuesday. Partial activity still earns XP.
+Study, Meditate and Clean / Organize default to this rule. It also applies to custom timed activities with a two-day inactivity target. At day close the game checks the current date and the previous six dates. A qualifying day between misses does not erase the first miss. Skipping Tuesday, Thursday, Saturday and Sunday costs two penalties, on Thursday and Sunday. A lone Tuesday miss expires before the next Tuesday.
 
 When upgrading, the most recent unused miss after the last recorded two-day deduction can count toward the next pair. No past penalties are added or recalculated. A late qualifying log can clear an outstanding miss before it is paired. Settled pairs stay closed.
 

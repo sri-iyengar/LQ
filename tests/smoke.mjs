@@ -89,6 +89,135 @@ function run(sources) {
   const questId=name=>active().find(a=>a.name===name).id;
   const freezeQuest=name=>changeFreeze(gameDay(),"quest:"+questId(name));
   const nextFreezeDay=()=>advanceDay(dayAdd(gameDay(),1));`);
+  // Same-date minimums, extra blocks, carry, and cumulative rounding.
+  t(`const skillByName=name=>active().find(a=>a.name===name);
+    const playMinutes=(name,m)=>logActivity(questId(name),m);
+    const resetTimed=()=>{state=fresh("2026-12-27")}`);
+  for (const [name, sequence] of [
+    [
+      "Meditate",
+      [
+        [9, 0],
+        [1, 1],
+        [1, 1.1],
+        [4, 1.5],
+      ],
+    ],
+    [
+      "Clean / Organize",
+      [
+        [14, 0],
+        [1, 1],
+        [4, 1],
+        [1, 1.33],
+        [5, 1.67],
+        [5, 2],
+      ],
+    ],
+    [
+      "Read / Learn",
+      [
+        [14, 0],
+        [1, 0.5],
+        [5, 1],
+      ],
+    ],
+    [
+      "Study",
+      [
+        [20, 0],
+        [10, 1.5],
+        [9, 1.5],
+        [1, 2],
+      ],
+    ],
+    [
+      "Exercise",
+      [
+        [9, 0],
+        [1, 1],
+        [10, 2],
+      ],
+    ],
+    [
+      "Office work",
+      [
+        [30, 0],
+        [30, 0.5],
+        [60, 1],
+      ],
+    ],
+    [
+      "Create",
+      [
+        [19, 0],
+        [1, 1],
+        [150, 8.5],
+        [10, 9],
+        [540, 9],
+      ],
+    ],
+  ]) {
+    t("resetTimed()");
+    for (const [minutes, expected] of sequence) {
+      const preview = t(`timedAward(skillByName("${name}"),gameDay(),${minutes}).xp`);
+      assert(t(`playMinutes("${name}",${minutes})`));
+      assert.equal(t("state.logs.at(-1).xp"), preview);
+      assert.equal(t("xpTotal()"), expected, name);
+      assert(t("validate(migrate(JSON.parse(localStorage.getItem(KEY))))"));
+    }
+  }
+  assert.equal(t("timeBudget(gameDay()).used"), 720);
+  assert(t('$("tasks").innerHTML.includes("9 XP cap reached")'));
+  assert.equal(t('skillByName("Create").carry'), 0);
+  t('resetTimed();playMinutes("Create",720)');
+  assert.equal(t("xpTotal()"), 9);
+  assert(t("editTime(state.logs[0].id,19)"));
+  assert.equal(t("xpTotal()"), 0);
+  t('playMinutes("Create",1);editTime(state.logs[0].id,719)');
+  assert.equal(t("xpTotal()"), 9);
+  assert(t("editTime(state.logs[0].id,0)"));
+  assert.equal(t("xpTotal()"), 0);
+  t('resetTimed();playMinutes("Study",20);state.gameDay="2026-12-28";playMinutes("Study",30)');
+  assert.equal(t("xpTotal()"), 1.5);
+  t('addPastSession("2026-12-27",questId("Study"),10)');
+  assert.equal(t("xpTotal()"), 3);
+  t(
+    'addPastSession("2026-12-27",questId("Create"),720);addPastSession("2026-12-27",questId("Create"),20)',
+  );
+  assert.equal(t('skillByName("Create").xp'), 9);
+  t('playMinutes("Create",20)');
+  assert.equal(t('skillByName("Create").xp'), 10);
+  t('resetTimed();playMinutes("Clean / Organize",20);editTime(state.logs[0].id,25)');
+  assert.equal(t("xpTotal()"), 1.67);
+  t('adjust(gameDay(),"Penalty",-1,skillByName("Clean / Organize"))');
+  assert(t("validate(state)"));
+  t('resetTimed();state.gameDay="2027-04-01";playMinutes("Meditate",15)');
+  assert.equal(t("xpTotal()"), 0);
+  t('playMinutes("Meditate",16)');
+  assert.equal(t("xpTotal()"), 3.1);
+  t('resetTimed();playMinutes("Read / Learn",15);nextFreezeDay();playMinutes("Read / Learn",15)');
+  assert.equal(t('skillByName("Read / Learn").xp'), 1.5);
+  t(`resetTimed();state.collapse.events.push({date:"2026-12-26",lostEggs:0,lostBank:0,rollback:0});
+     state.collapse.until="2026-12-29";
+     playMinutes("Meditate",11);playMinutes("Clean / Organize",20);
+     playMinutes("Clean / Organize",10);playMinutes("Create",720)`);
+  assert.equal(t('skillByName("Meditate").xp'), 0.55);
+  assert.equal(t('skillByName("Clean / Organize").xp'), 1);
+  assert.equal(t('skillByName("Create").xp'), 4.5);
+  assert(t('timedRewardHint(skillByName("Create"),gameDay(),10).includes("4.5 XP daily cap")'));
+  assert(t("validate(state)"));
+  t('resetTimed();playMinutes("Office work",35);nextFreezeDay();playMinutes("Office work",25)');
+  assert.equal(t('skillByName("Office work").xp'), 0.5);
+  t('resetTimed();playMinutes("Study",20);nextFreezeDay();playMinutes("Study",30)');
+  assert.equal(t('skillByName("Study").xp'), 1.5);
+  t('addPastSession("2026-12-27",questId("Study"),10)');
+  assert.equal(t('skillByName("Study").xp'), 3);
+  t(
+    'resetTimed();playMinutes("Meditate",10);delete state.logs[0].carryDelta;state=migrate(JSON.parse(JSON.stringify(state)));playMinutes("Meditate",1)',
+  );
+  assert.equal(t("xpTotal()"), 1.1);
+  assert(t("validate(state)"));
   // A daily quest must not pair today's minutes with the accumulated XP balance.
   t(
     'state=fresh("2026-12-26");logActivity(questId("Create"),60);nextFreezeDay();logActivity(questId("Create"),30)',
@@ -101,7 +230,7 @@ function run(sources) {
   assert(t('$("tasks").innerHTML.includes("60 min recorded · ✓ · 3 XP")'));
   t(`selectDate(null);
     state=fresh();
-    logActivity(questId("Create"),190);
+    logActivity(questId("Study"),190);
     recordCareXP(gameDay(),"face","Face care",4.05);
     adjust(gameDay(),WEAR_XP_LABEL,0.25);
     adjust(gameDay(), "Entertainment exceeded allowance",-0.5);
@@ -113,10 +242,10 @@ function run(sources) {
   assert(t('$("skillList").innerHTML.includes("3h 10m recorded")'));
   assert(t('$("skillList").innerHTML.includes("4.05 XP")'));
   assert(t('$("skillList").innerHTML.includes("0.25 XP")'));
-  t(`const created=active().find(a=>a.name==="Create");
-     adjust(gameDay(),"Create · missed interval",-1,created);
-     created.archived=true;renderSkills()`);
-  assert(t('$("skillList").innerHTML.includes("Create (archived)")'));
+  t(`const archivedStudy=active().find(a=>a.name==="Study");
+     adjust(gameDay(),"Study · missed interval",-1,archivedStudy);
+     archivedStudy.archived=true;renderSkills()`);
+  assert(t('$("skillList").innerHTML.includes("Study (archived)")'));
   assert(t('$("skillList").innerHTML.includes("9.5 XP")'));
   assert.equal(t('$("currentXp").textContent'), "12.3");
   assert.equal(t('$("lifetimeXp").textContent'), "13.8");
@@ -471,7 +600,7 @@ function run(sources) {
   t('const studyId=active().find(a=>a.schedule==="study").id;logActivity(studyId,30)');
   assert.equal(t("timeBudget(gameDay()).used"), 105);
   assert(t("editTime(state.logs.at(-1).id,15)"));
-  assert.equal(t("xpTotal()"), 0.5);
+  assert.equal(t("xpTotal()"), 0);
   assert.equal(t("timeBudget(gameDay()).used"), 90);
   assert(t("editTime(state.logs.at(-1).id,0)"));
   assert.equal(t("xpTotal()"), 0);

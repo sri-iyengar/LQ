@@ -102,11 +102,8 @@ function addPastSession(d, id, minutes, note = "", finish = finishLog) {
   if (!a || a.schedule === "walking") return false;
   if (a.schedule === "journal") return logJournalTime(a, d, minutes, note, undefined, finish);
   const before = pastQual(d),
-    combined = a.carry + minutes,
-    earned = Math.floor(combined / a.step) * a.rate * pastFactor(d);
-  a.carry = combined % a.step;
-  a.xp += earned;
-  a.lifetimeXp += earned;
+    award = timedAward(a, d, minutes);
+  applyTimedAward(a, award);
   if (!a.last || d > a.last) a.last = d;
   // A late first session starts the forward penalty clock, not retroactive penalties.
   if (a.activation === null) a.activation = d >= state.journey.start ? d : gameDay();
@@ -120,11 +117,11 @@ function addPastSession(d, id, minutes, note = "", finish = finishLog) {
     activity: id,
     date: d,
     minutes,
-    xp: earned,
+    ...award,
     note: note.slice(0, 300),
   });
   creditPastQualification(d, before);
-  return finish(d, "Past session logged · +" + fmt(earned) + " XP");
+  return finish(d, "Past session logged · +" + fmt(award.xp) + " XP");
 }
 function addPastSteps(d, id, total, finish = finishLog) {
   if (

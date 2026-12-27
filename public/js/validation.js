@@ -5,10 +5,13 @@ function validCharacterXP(value) {
     Number.isFinite(value) && Math.abs(value) <= 1e12 && Math.round(value * 100) / 100 === value
   );
 }
-function validateV2(s) {
+function validateV2(s, fractionalXP = false) {
   const int = (n, min = 0, max = 1e12) => Number.isInteger(n) && n >= min && n <= max,
     num = (n, min = -1e12, max = 1e12) =>
-      Number.isFinite(n) && n >= min && n <= max && Number.isInteger(n * 4),
+      Number.isFinite(n) &&
+      n >= min &&
+      n <= max &&
+      (fractionalXP ? validCharacterXP(n) : Number.isInteger(n * 4)),
     str = (x, max = 200) => typeof x === "string" && x.length > 0 && x.length <= max,
     dt = (x) =>
       typeof x === "string" &&
@@ -39,7 +42,7 @@ function validateV2(s) {
         int(a.carry, 0, 59) &&
         num(a.lifetimeXp, 0) &&
         num(a.lost, 0) &&
-        a.xp + a.lost === a.lifetimeXp &&
+        Math.round((a.xp + a.lost) * 100) === Math.round(a.lifetimeXp * 100) &&
         (a.last === null || dt(a.last)),
     )
   )
@@ -146,6 +149,15 @@ function validate(s) {
   const journals = new Set(s.activities.filter((a) => a?.schedule === "journal").map((a) => a.id));
   for (const log of s.logs) {
     if (!log) return false;
+    if (
+      log.carryDelta !== undefined &&
+      (!int(log.carryDelta, -59, 59) ||
+        !isProductive(log.activity) ||
+        log.steps !== undefined ||
+        log.journal ||
+        log.journalTime)
+    )
+      return false;
     if (log.journal !== undefined || log.journalTime !== undefined) {
       if (!journals.has(log.activity) || log.steps !== undefined) return false;
       if (log.journalTime !== undefined && (log.journalTime !== true || log.xp !== 0)) return false;
@@ -187,7 +199,7 @@ function validate(s) {
     )
   )
     return false;
-  if (!validateV2({ ...s, version: 2, logs: s.logs.filter((l) => l.steps === undefined) }))
+  if (!validateV2({ ...s, version: 2, logs: s.logs.filter((l) => l.steps === undefined) }, true))
     return false;
   if (!validFreezes(s)) return false;
   if (
@@ -203,6 +215,7 @@ function validate(s) {
     !s.activities.every(
       (a) =>
         ACTIVE.includes(a.attr) &&
+        (a.createCap === undefined || a.createCap === true) &&
         int(a.minimum, 1, 100000) &&
         int(a.stretch, 0, 100000) &&
         ["walking", "exercise", "study", "meditation", "fixed", "journal"].includes(a.schedule) &&

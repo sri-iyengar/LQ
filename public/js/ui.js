@@ -174,7 +174,9 @@ function render() {
               ${past ? "" : '<span class="muted tiny journal-info">' + esc(ruleStatus(a)) + "</span>"}</span>
             </label><button data-log="${esc(a.id)}">+ Time</button></div>`;
           }
-          let m = a.schedule === "walking" ? stepTotal(a.id, date) : timeFor(a.id, date);
+          const m = a.schedule === "walking" ? stepTotal(a.id, date) : timeFor(a.id, date);
+          const earned = roundXP(dailyXP.get(a.id) ?? 0);
+          const limit = dailyBaseCap(a) * (past ? pastFactor(date) : xpFactor());
           return (
             '<div class="task"><div class="taskicon">' +
             esc(a.icon) +
@@ -193,8 +195,12 @@ function render() {
                 (did(a, date) ? " · ✓" : "")
               : "Not logged") +
             " · " +
-            fmt(roundXP(dailyXP.get(a.id) ?? 0)) +
-            ' XP</div><div class="muted tiny">' +
+            fmt(earned) +
+            " XP" +
+            (Number.isFinite(limit)
+              ? " · " + fmt(limit) + " XP cap" + (earned >= limit ? " reached" : "")
+              : "") +
+            '</div><div class="muted tiny">' +
             esc(past ? (did(a, date) ? "Completed" : "Past day") : ruleStatus(a)) +
             " · minimum " +
             esc(minLabel(a, date)) +
@@ -504,7 +510,11 @@ function renderSkills() {
         '%;background:#83d5bd"></div></div><div class="row between"><span class="status">' +
         esc(status) +
         '</span><span class="muted">' +
-        (a.schedule === "journal" ? "1 base XP per day" : a.carry + "/" + a.step + " min to XP") +
+        (a.schedule === "journal"
+          ? "1 base XP per day"
+          : a.schedule === "walking"
+            ? minLabel(a, gameDay())
+            : timedSkillHint(a)) +
         '</span></div><div class="muted">' +
         esc(continuityLabel(a)) +
         "</div></div>"

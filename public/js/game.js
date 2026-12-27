@@ -95,11 +95,11 @@ const latePhase = () => state.highest >= 0;
 function adjust(date, label, xp, a = null) {
   if (!xp) return;
   if (a && xp < 0) {
-    a.xp += xp;
-    a.lost -= xp;
+    a.xp = roundXP(a.xp + xp);
+    a.lost = roundXP(a.lost - xp);
   } else if (a) {
-    a.xp += xp;
-    a.lifetimeXp += xp;
+    a.xp = roundXP(a.xp + xp);
+    a.lifetimeXp = roundXP(a.lifetimeXp + xp);
   } else state.extraXP = roundXP(state.extraXP + xp);
   const entry = { date, label, xp };
   state.adjustments.push(entry);

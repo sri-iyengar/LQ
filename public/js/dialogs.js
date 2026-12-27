@@ -153,15 +153,7 @@ function logDialog(id) {
           ? past
             ? "History only. Bank unchanged."
             : "Uses your shared entertainment allowance."
-          : "Earn " +
-            fmt(
-              Math.floor((a.carry + Math.max(0, m)) / a.step) *
-                a.rate *
-                (past ? pastFactor(date) : xpFactor()),
-            ) +
-            " XP · " +
-            ((a.carry + Math.max(0, m)) % a.step) +
-            " min carried forward";
+          : timedRewardHint(a, date, Math.max(0, m));
     $("xpHint").textContent = detail;
   };
   function renderChoices(asHours) {
@@ -276,6 +268,7 @@ function activityDialog(id) {
       return notify("Choose continuous inactivity for this activity");
     const extra = { attr, minimum, stretch, schedule, activation };
     if (a) {
+      if (norm(a.name) === "create") a.createCap = true;
       if (a.rule !== rule || a.target !== target || a.schedule !== schedule) a.unpairedMiss = null;
       if (a.step !== step) a.carry = 0;
       Object.assign(a, { name, icon, rule, target, step, rate, starts }, extra);

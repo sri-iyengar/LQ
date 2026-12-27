@@ -25,13 +25,11 @@ function removeDaySessions(date) {
     const sessions = removed.filter((log) => log.activity === activity.id);
     if (!sessions.length) continue;
     const xp = sessions.reduce((sum, log) => sum + log.xp, 0);
-    activity.xp -= xp;
-    activity.lifetimeXp -= xp;
+    activity.xp = roundXP(activity.xp - xp);
+    activity.lifetimeXp = roundXP(activity.lifetimeXp - xp);
     // Undo only unspent fractional minutes. Never rescore another day's sessions.
     if (activity.schedule !== "walking" && activity.schedule !== "journal" && activity.rate) {
-      const minutes = sessions.reduce((sum, log) => sum + log.minutes, 0);
-      const earnedMinutes = (xp / (activity.rate * pastFactor(date))) * activity.step;
-      const carry = activity.carry + earnedMinutes - minutes;
+      const carry = startingCarry(activity, sessions, pastFactor(date));
       if (Number.isInteger(carry)) activity.carry = Math.max(0, Math.min(activity.step - 1, carry));
     }
     if (activity.last === date) {

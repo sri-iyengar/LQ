@@ -125,24 +125,24 @@ function editTime(id, minutes, note) {
   if (!log || !canEditTime(log) || !Number.isInteger(minutes) || minutes < 0 || minutes > 1440)
     return false;
   if (isProductive(log.activity) && !log.journalTime) {
+    if (minutes === log.minutes) return true;
     // Reconstruct the open day's starting carry. Never rewrite a settled session.
     const activity = state.activities.find((a) => a.id === log.activity);
     if (!activity || activity.archived || !activity.rate) return false;
     const sessions = state.logs.filter((l) => l.activity === log.activity && l.date === log.date);
-    const rate = activity.rate * xpFactor();
-    let carry = activity.carry;
-    for (const session of sessions) carry += (session.xp / rate) * activity.step - session.minutes;
+    const carry = startingCarry(activity, sessions, xpFactor());
     if (!Number.isInteger(carry) || carry < 0 || carry >= activity.step) return false;
-    for (const session of sessions) {
-      const total = carry + (session === log ? minutes : session.minutes);
-      const xp = Math.floor(total / activity.step) * rate;
-      const delta = xp - session.xp;
-      activity.xp += delta;
-      activity.lifetimeXp += delta;
-      session.xp = xp;
-      carry = total % activity.step;
-    }
     activity.carry = carry;
+    const earlier = [];
+    for (const session of sessions) {
+      const duration = session === log ? minutes : session.minutes;
+      const award = duration
+        ? scoreMinutes(activity, log.date, duration, xpFactor(), earlier, activity.carry)
+        : { xp: 0, carryDelta: 0 };
+      applyTimedAward(activity, award, session.xp);
+      Object.assign(session, award, { minutes: duration });
+      if (duration) earlier.push(session);
+    }
   }
   if (minutes) {
     log.minutes = minutes;

@@ -89,6 +89,7 @@ const attrDefaults = {
   journaling: ["WIS", 5, 0, "journal"],
   officework: ["INT", 60, 0, "fixed"],
 };
+const CREATE_DAILY_XP = 9;
 const PLAN = {
   walking: [1, 10, 1],
   exercise: [2, 10, 1],

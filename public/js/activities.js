@@ -100,12 +100,15 @@ function did(a, d) {
   }
   const r = requirements(a, d);
   if (a.schedule === "walking") return stepTotal(a.id, d) >= r.min;
-  if (r.sessions > 1)
-    return (
-      state.logs.filter((l) => l.activity === a.id && l.date === d && l.minutes >= r.min).length >=
-      r.sessions
-    );
-  return timeFor(a.id, d) >= r.min;
+  return meetsTimedMinimum(
+    r,
+    state.logs.filter((l) => l.activity === a.id && l.date === d),
+  );
+}
+function meetsTimedMinimum(rule, sessions) {
+  if (rule.sessions > 1)
+    return sessions.filter((l) => l.minutes >= rule.min).length >= rule.sessions;
+  return sessions.reduce((sum, l) => sum + l.minutes, 0) >= rule.min;
 }
 function minLabel(a, d) {
   const r = requirements(a, d);
@@ -344,6 +347,97 @@ function settleExercise(a, d) {
   }
   return false;
 }
+// Only older sessions have a one-to-one conversion between XP and paid blocks.
+// A capped session can contain hours that neither earn XP nor carry forward.
+function startingCarry(activity, sessions, factor) {
+  return sessions.reduce((carry, session) => {
+    const change =
+      session.carryDelta ??
+      session.minutes - (session.xp / (activity.rate * factor)) * activity.step;
+    return carry - change;
+  }, activity.carry);
+}
+function dailyBaseCap(activity) {
+  return activity.createCap || norm(activity.name) === "create" ? CREATE_DAILY_XP : Infinity;
+}
+function timedRules(activity, date) {
+  const goal = requirements(activity, date);
+  const office = activity.step === 60;
+  const increment = office
+    ? 60
+    : activity.schedule === "meditation"
+      ? 1
+      : activity.step === 15
+        ? 5
+        : 10;
+  return { goal, office, increment, cap: dailyBaseCap(activity) };
+}
+
+function timedAward(activity, date, minutes) {
+  const factor = date === gameDay() ? xpFactor() : pastFactor(date);
+  const sessions = state.logs.filter((log) => log.date === date && log.activity === activity.id);
+  return scoreMinutes(activity, date, minutes, factor, sessions, activity.carry);
+}
+
+function scoreMinutes(activity, date, minutes, factor, sessions, carry) {
+  const { goal, office, increment, cap } = timedRules(activity, date);
+  if (!office && !meetsTimedMinimum(goal, [...sessions, { minutes }]))
+    return { xp: 0, carryDelta: 0 };
+
+  // Unlock this date's waiting sessions once. Legacy logs already paid
+  // complete blocks and stored any remainder in the activity's carry.
+  const waiting =
+    office || meetsTimedMinimum(goal, sessions)
+      ? 0
+      : sessions.reduce((sum, l) => sum + (l.carryDelta === 0 && !l.xp ? l.minutes : 0), 0);
+  const total = carry + waiting + minutes;
+  const paid = roundXP(sessions.reduce((sum, l) => sum + l.xp, 0));
+  const limit = cap * factor;
+  if (paid >= limit) return { xp: 0, carryDelta: 0 };
+  const rate = (activity.rate * factor * increment) / activity.step;
+  // Round cumulative awards so three cleaning blocks always give 1 base XP.
+  const blocks = Math.round(paid / rate) + Math.floor(total / increment);
+  const target = roundXP(blocks * rate);
+  const xp = Math.max(0, roundXP(Math.min(target, limit) - paid));
+  const remaining = target >= limit ? 0 : total % increment;
+  return { xp, carryDelta: remaining - carry };
+}
+
+function timedRewardHint(activity, date, minutes) {
+  const { goal, office, increment, cap } = timedRules(activity, date);
+  const sessions = state.logs.filter((l) => l.date === date && l.activity === activity.id);
+  if (!office && !meetsTimedMinimum(goal, [...sessions, { minutes }]))
+    return (
+      "0 XP until " +
+      minLabel(activity, date) +
+      " on this date. Earlier sessions on this date count."
+    );
+  const factor = date === gameDay() ? xpFactor() : pastFactor(date);
+  const award = scoreMinutes(activity, date, minutes, factor, sessions, activity.carry);
+  const paid = sessions.reduce((sum, l) => sum + l.xp, 0);
+  const detail =
+    paid + award.xp >= cap * factor
+      ? fmt(cap * factor) + " XP daily cap reached. Extra time is recorded only."
+      : activity.carry + award.carryDelta + " min carried forward · " + increment + " min per step";
+  return "Earn " + fmt(award.xp) + " XP · " + detail;
+}
+
+function timedSkillHint(activity) {
+  const { increment, cap, office } = timedRules(activity, gameDay());
+  const hint =
+    !office && !did(activity, gameDay())
+      ? "XP at " + minLabel(activity, gameDay())
+      : activity.carry + "/" + increment + " min to XP";
+  return hint + (Number.isFinite(cap) ? " · " + fmt(cap * xpFactor()) + " XP/day max" : "");
+}
+
+function applyTimedAward(activity, award, previousXP = 0) {
+  const delta = award.xp - previousXP;
+  activity.carry += award.carryDelta;
+  activity.xp = roundXP(activity.xp + delta);
+  activity.lifetimeXp = roundXP(activity.lifetimeXp + delta);
+}
+
 function logActivity(id, minutes, note = "", started) {
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return false;
   if (!isProductive(id)) {
@@ -365,11 +459,8 @@ function logActivity(id, minutes, note = "", started) {
   if (!a || a.archived || a.schedule === "walking") return false;
   if (a.schedule === "journal") return logJournalTime(a, gameDay(), minutes, note, started);
   if (a.activation === null) a.activation = gameDay();
-  const combined = a.carry + minutes,
-    earned = Math.floor(combined / a.step) * a.rate * xpFactor();
-  a.carry = combined % a.step;
-  a.xp += earned;
-  a.lifetimeXp += earned;
+  const award = timedAward(a, gameDay(), minutes);
+  applyTimedAward(a, award);
   a.last = gameDay();
   if (a.starts === null) a.starts = gameDay();
   if (a.schedule === "exercise" && state.exercise.start === null) {
@@ -381,7 +472,7 @@ function logActivity(id, minutes, note = "", started) {
     activity: id,
     date: gameDay(),
     minutes,
-    xp: earned,
+    ...award,
     note: note.slice(0, 300),
     started,
   });
@@ -391,7 +482,7 @@ function logActivity(id, minutes, note = "", started) {
   notify(
     gained
       ? "Level up! +" + gained + " golden " + (gained === 1 ? "egg" : "eggs")
-      : duration(minutes) + " logged · +" + fmt(earned) + " XP",
+      : duration(minutes) + " logged · +" + fmt(award.xp) + " XP",
   );
   return true;
 }
