@@ -293,12 +293,28 @@ function sessionRow(l) {
     "</div></div></div>"
   );
 }
+function lifetimeSkillRow({ a, v }, max) {
+  const volume =
+    a.schedule === "walking"
+      ? fmt(state.logs.reduce((sum, l) => sum + (l.activity === a.id ? l.steps || 0 : 0), 0)) +
+        " steps"
+      : duration(minutesFor(a.id));
+  return `<div class="skillrow">
+    <div class="row between"><span class="name">${esc(a.icon)} ${esc(a.name)}${a.archived ? " (archived)" : ""}</span>
+    <span class="num">${fmt(v)} XP</span></div>
+    <div class="track"><div class="fill" style="width:${(100 * v) / max}%;background:#83d5bd"></div></div>
+    <div class="muted">${volume} recorded${a.lost ? " · " + fmt(a.lost) + " XP deducted" : ""}</div>
+  </div>`;
+}
+
 function renderSkills() {
-  const act = active(),
+  const lifetime = mode === "lifetime";
+  const act = lifetime ? state.activities : active(),
     entries = act.map((a) => ({
       a,
-      v:
-        mode === "current"
+      v: lifetime
+        ? a.lifetimeXp
+        : mode === "current"
           ? Math.max(0, a.xp)
           : a.schedule === "walking"
             ? 0
@@ -318,7 +334,7 @@ function renderSkills() {
           ? 20
           : Math.pow(10, Math.floor(Math.log10(rawMax))) / 2;
   const max = Math.ceil(rawMax / step) * step,
-    unit = mode === "current" ? "XP" : "min";
+    unit = mode === "current" || lifetime ? "XP" : "min";
   let n = entries.length,
     R = 87,
     cx = 170,
@@ -398,22 +414,23 @@ function renderSkills() {
     if (!n) s += '<text x="170" y="145" text-anchor="middle">No active skills</text>';
   }
   $("radar").innerHTML = s;
-  $("radarCaption").textContent =
-    "Outer edge = " +
-    fmt(max) +
-    " " +
-    unit +
-    " · " +
-    (mode === "current"
-      ? "Current skill XP after decay"
-      : mode === "week"
-        ? "Minutes in the last 7 days"
-        : mode === "month"
-          ? "Minutes in the last 30 days"
-          : "All recorded minutes") +
-    " · Walking steps shown separately below";
+  $("radarCaption").textContent = lifetime
+    ? "Lifetime skill XP before deductions · Care shown separately below"
+    : "Outer edge = " +
+      fmt(max) +
+      " " +
+      unit +
+      " · " +
+      (mode === "current"
+        ? "Current skill XP after decay"
+        : mode === "week"
+          ? "Minutes in the last 7 days"
+          : mode === "month"
+            ? "Minutes in the last 30 days"
+            : "All recorded minutes") +
+      " · Walking steps shown separately below";
   $("currentXp").textContent = fmt(xpTotal());
-  $("lifetimeXp").textContent = fmt(state.activities.reduce((s, a) => s + a.lifetimeXp, 0));
+  const skillsEarned = state.activities.reduce((s, a) => s + a.lifetimeXp, 0);
   // Older saves can have activity losses from before adjustment history began.
   const skillLoss = state.activities.reduce((sum, activity) => sum + activity.lost, 0);
   const otherLoss = state.adjustments
@@ -425,7 +442,40 @@ function renderSkills() {
       ].includes(label),
     )
     .reduce((sum, entry) => sum + Math.max(0, -entry.xp), 0);
-  $("lostXp").textContent = fmt(skillLoss + otherLoss);
+  // extraXP already includes character-wide penalties. Add those back once,
+  // while each skill's lifetimeXp already excludes the effect of skill losses.
+  const otherEarned = roundXP(state.extraXP + otherLoss);
+  $("lifetimeXp").textContent = fmt(roundXP(skillsEarned + otherEarned));
+  $("lostXp").textContent = fmt(roundXP(skillLoss + otherLoss));
+  const careRows = Object.entries(careXPNames).map(([key, name]) => [name, state.careXP[key].xp]);
+  const wearEarned = state.adjustments.reduce(
+    (sum, e) => sum + (e.label === WEAR_XP_LABEL ? Math.max(0, e.xp) : 0),
+    0,
+  );
+  careRows.push(["Invisalign", roundXP(wearEarned)]);
+  const careEarned = roundXP(careRows.reduce((sum, [, xp]) => sum + xp, 0));
+  const other = roundXP(otherEarned - careEarned);
+  $("xpBreakdown").textContent =
+    "Earned · Skills " +
+    fmt(skillsEarned) +
+    " XP · Care " +
+    fmt(careEarned) +
+    " XP" +
+    (other ? " · Other adjustments " + fmt(other) + " XP" : "");
+  if (lifetime) {
+    $("skillList").innerHTML =
+      entries.map((entry) => lifetimeSkillRow(entry, max)).join("") +
+      "<h3>Care · " +
+      fmt(careEarned) +
+      " XP</h3>" +
+      careRows
+        .map(
+          ([name, xp]) =>
+            `<div class="skillrow row between"><span>${esc(name)}</span><span class="num">${fmt(xp)} XP</span></div>`,
+        )
+        .join("");
+    return;
+  }
   $("skillList").innerHTML = entries
     .map(({ a, v }) => {
       const status = ruleStatus(a);
@@ -441,9 +491,8 @@ function renderSkills() {
                 (n, l) =>
                   n +
                   (l.activity === a.id &&
-                  (mode === "lifetime" ||
-                    (diff(gameDay(), l.date) >= 0 &&
-                      diff(gameDay(), l.date) < (mode === "week" ? 7 : 30)))
+                  diff(gameDay(), l.date) >= 0 &&
+                  diff(gameDay(), l.date) < (mode === "week" ? 7 : 30)
                     ? l.steps || 0
                     : 0),
                 0,
