@@ -23,10 +23,16 @@ function recovering(d = gameDay()) {
 function xpFactor(d = gameDay()) {
   return recovering(d) ? 0.5 : 1;
 }
+// Only a live crossing queues a celebration. Loading a save restores just the badge.
+let pendingLevelUp = null;
 function syncHighest(d = gameDay()) {
   const currentLevel = getLevel(xpTotal()).level,
     old = state.highest;
-  if (currentLevel > old) state.highest = currentLevel;
+  if (currentLevel > old) {
+    if (pendingLevelUp?.game !== state) pendingLevelUp = { game: state, from: old };
+    state.highest = currentLevel;
+    state.levelUpAt = Date.now();
+  }
   if (!recovering(d)) state.collapse.peak = Math.max(state.collapse.peak, xpTotal());
   return Math.max(0, currentLevel - old);
 }

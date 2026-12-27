@@ -134,6 +134,8 @@ function validateV2(s) {
 
 function validate(s) {
   if (!s || ![1, 2, 3].includes(s.version)) return false;
+  if (s.levelUpAt !== undefined && (!Number.isSafeInteger(s.levelUpAt) || s.levelUpAt < 0))
+    return false;
   if (s.version !== 3) return validateV2(s);
   const int = (n, min = 0, max = 1e9) => Number.isInteger(n) && n >= min && n <= max,
     dt = (x) =>

@@ -43,6 +43,31 @@ function selectDate(date) {
   render();
   window.scrollTo(0, 0);
 }
+function refreshLevelBadge(now = Date.now()) {
+  const age = now - state.levelUpAt;
+  $("newLevel").hidden = !(
+    age >= 0 &&
+    age < 86400000 &&
+    getLevel(xpTotal()).level === state.highest
+  );
+}
+
+function renderLevelUp() {
+  refreshLevelBadge();
+  const crossing = pendingLevelUp;
+  pendingLevelUp = null;
+  if (crossing?.game !== state) return;
+  const gained = state.highest - crossing.from;
+  $("levelJourney").textContent = lvl(crossing.from) + " → " + lvl(state.highest);
+  $("levelEggs").textContent = "+" + gained + (gained === 1 ? " golden egg" : " golden eggs");
+  $("levelSparks").innerHTML = Array.from(
+    { length: 32 },
+    (_, i) =>
+      `<i style="--angle:${i * 11.25}deg;--reach:${100 + (i % 5) * 20}px;animation-delay:${(i % 3) * 80}ms"></i>`,
+  ).join("");
+  if (!$("celebration").open) $("celebration").showModal();
+}
+
 function render() {
   const date = viewDate(),
     past = date !== gameDay(),
@@ -69,6 +94,7 @@ function render() {
   });
   $("headerEggs").textContent = fmt(eggs());
   $("level").textContent = lvl(lv.level);
+  renderLevelUp();
   $("xpText").textContent = fmt(xpTotal() - lv.base) + " / " + fmt(lv.next - lv.base) + " XP";
   $("nextText").textContent = "Next: " + lvl(lv.level + 1);
   $("xpFill").style.width =

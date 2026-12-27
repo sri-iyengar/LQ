@@ -64,6 +64,20 @@ function run(sources) {
   });
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });
   const t = (s) => vm.runInContext(s, ctx);
+  // A live record opens one dialog. Only its 24-hour badge survives reloading.
+  t("state=fresh();state.extraXP=threshold(1);syncHighest();save();render()");
+  assert(t('$("celebration").open && !$("newLevel").hidden'));
+  assert.equal(t('$("levelJourney").textContent'), "−35 → −34");
+  t('$("celebration").close();state=migrate(JSON.parse(localStorage.getItem(KEY)));render()');
+  assert(t('validate(state) && !$("celebration").open && !$("newLevel").hidden'));
+  assert(!t("validate({...state,levelUpAt:'invalid'})"));
+  t("refreshLevelBadge(state.levelUpAt+86400000)");
+  assert(t('$("newLevel").hidden'));
+  t("state.extraXP=0;syncHighest();state.extraXP=threshold(1);syncHighest();render()");
+  assert(!t('$("celebration").open'));
+  t("state.extraXP=threshold(36);syncHighest();render()");
+  assert.equal(t('$("levelJourney").textContent'), "−34 → 1");
+  t('$("celebration").close()');
   // Eggs stay spendable until explicitly exchanged. Old saves have no freeze fields.
   t(`function freezeGame(n=2) {
     state=fresh("2026-12-27");
@@ -676,6 +690,25 @@ function run(sources) {
   assert.equal(t("journeyProgress().stars.length"), 1);
   assert(t('addPastCare("2026-12-26","brush",1)'));
   assert.equal(t("journeyProgress().stars.length"), 2);
+  t("render()");
+  const beforePreview = t("JSON.stringify(state)");
+  const actualGarden = t('$("gardenScene").innerHTML');
+  for (const d of [0, 1, 3, 5, 7, 14, 21, 30, 50, 80, 120, 180, 240, 300, 365]) {
+    t(`$("gardenSlider").value=${d};$("gardenSlider").oninput()`);
+    assert.equal(t(`gardenStage(${d})[0]`), d);
+    assert(!/NaN|undefined/.test(t('$("gardenScene").innerHTML')));
+    assert.notEqual(t('$("gardenScene").innerHTML'), actualGarden);
+  }
+  assert(t('$("gardenPreview").textContent.includes("Future preview")'));
+  assert(t('$("gardenScene").innerHTML.includes(\'href="#gardenBlossom"\')'));
+  t('$("gardenReset").onclick()');
+  assert.equal(t('$("gardenScene").innerHTML'), actualGarden);
+  assert.equal(t("JSON.stringify(state)"), beforePreview);
+  assert(
+    t(
+      "Array.from({length:365},(_,d)=>gardenScene(journeyProgress(),d)!==gardenScene(journeyProgress(),d+1)).every(Boolean)",
+    ),
+  );
   t("state.extraXP=threshold(1-START)-1");
   assert(!t("journeyProgress().sprouted"));
   t("state.extraXP++;syncHighest()");

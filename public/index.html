@@ -54,7 +54,9 @@
           <div class="dashboard-col">
             <div class="card hero">
               <div class="eyebrow">Character level</div>
-              <div class="level num" id="level">−35</div>
+              <div class="level num">
+                <span id="level">−35</span><span id="newLevel" hidden>NEW</span>
+              </div>
               <div class="row between">
                 <span class="muted" id="xpText">0 / 10 XP</span
                 ><span class="muted" id="nextText">Next: −34</span>
@@ -142,6 +144,21 @@
                 <span id="gardenDays"></span>
               </div>
               <div id="gardenScene" aria-hidden="true"></div>
+              <div class="row between garden-caption">
+                <label for="gardenSlider" id="gardenPreview"></label>
+                <button type="button" id="gardenReset" class="quiet">Back to current</button>
+              </div>
+              <div class="garden-timeline">
+                <div id="gardenMarker"></div>
+                <input
+                  type="range"
+                  min="0"
+                  max="365"
+                  step="1"
+                  id="gardenSlider"
+                  aria-label="Preview garden growth by day"
+                />
+              </div>
               <div class="row between garden-caption">
                 <strong id="gardenMilestone"></strong>
                 <span id="gardenLevel"></span>
@@ -465,6 +482,14 @@
       ><button data-tab="rewards"><span>✦</span>Rewards</button
       ><button data-tab="settings"><span>⚙</span>Settings</button>
     </nav>
+    <dialog id="celebration" aria-labelledby="levelCongrats" aria-describedby="levelJourney">
+      <div id="levelSparks" aria-hidden="true"></div>
+      <div class="eyebrow">Level up</div>
+      <h2 id="levelCongrats">Congratulations!</h2>
+      <div id="levelJourney" class="num"></div>
+      <p id="levelEggs"></p>
+      <form method="dialog"><button class="primary" autofocus>Continue</button></form>
+    </dialog>
     <dialog id="dialog">
       <button class="close quiet" id="closeDialog" aria-label="Close">✕</button>
       <div id="dialogBody"></div>
@@ -486,6 +511,7 @@
     <script src="js/past-logs.js"></script>
     <script src="js/past-dialog.js"></script>
     <script src="js/delete-day.js"></script>
+    <script src="js/tree.js"></script>
     <script src="js/garden.js"></script>
     <script src="js/snapshot.js"></script>
     <script src="js/score-log.js"></script>

@@ -245,6 +245,7 @@ document.addEventListener("visibilitychange", () => {
 });
 setInterval(() => {
   tick();
+  refreshLevelBadge();
   $("newDay").disabled = day() <= gameDay() || !!state.timer;
 }, 1000);
 if (hadSavedGame && storageOK && upgradeCareXP()) save();

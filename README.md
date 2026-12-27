@@ -67,7 +67,21 @@ Use **Today → Freezes** to protect one task or the whole open date. You can un
 
 ### My garden
 
-The garden on Today counts from your saved start date through 31 December 2027, inclusive. Each day with an activity or care entry lights one star. The moon moves each game day. Roots grow with XP and days logged. Reaching Level 1 unlocks the sprout permanently, and higher levels add leaves. The garden uses existing save data and awards no extra points.
+The garden on Today counts from your saved start date through 31 December 2027, inclusive. Each distinct game date with logged minutes (including Life or entertainment), steps, a journal check or a recorded Care action lights one star. A recorded Invisalign or reflection value of zero also counts. The open day counts immediately. Missed days pause growth. Filling an earlier date adds its star and clearing the last entry removes it.
+
+| Logged days | Visual checkpoint |
+| --- | --- |
+| 0, 1 | Seed, then swelling seed |
+| 3, 5 | First crack, then opening seed |
+| 7, 14 | First root, then spreading roots |
+| 21, 30 | Shoot, then leaves |
+| 50, 80 | Sapling, then branches |
+| 120, 180 | Young tree, then full canopy |
+| 240, 300, 365 | Buds, first flowers, then full bloom |
+
+Growth is gradual between checkpoints. Level 1 still unlocks roots and leaves permanently, even before 30 logged days. Higher levels retain their extra leaves. The slider previews the artwork and leaves the current star history and saved progress untouched. The green marker and Back to current return point follow the actual logged day count. Garden changes award no points.
+
+Each new personal best level opens one celebration showing the previous record, new level and eggs earned. A single action crossing multiple levels shows the whole jump. The NEW badge uses 24 real hours from that achievement while at the record level. Older saves without an achievement time start showing the badge on the next new record.
 
 The countdown stops at the finish date. You can still open your history, export progress and log entries afterward.
 
