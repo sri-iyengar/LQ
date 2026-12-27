@@ -23,7 +23,7 @@ function gardenKernel(frame) {
 function gardenTree(frame) {
   if (frame < 21) return "";
   const grow = (a, b) => growthBetween(frame, a, b);
-  const height = 15 + 48 * grow(21, 50) + 16 * grow(50, 120) + 4 * grow(120, 365);
+  const height = 15 + 64 * grow(21, 50) + 68 * grow(50, 120) + 34 * grow(120, 180);
   const wood = grow(50, 180);
   const bark = frame < 70 ? "#97ca73" : "#c69262";
   const width = 2 + wood * 8;
@@ -45,11 +45,14 @@ function gardenTree(frame) {
     const length = grow(start, start + 35);
     if (!length) continue;
     const side = i % 2 ? 1 : -1;
-    const x = side * length * (120 - i * 8);
-    const y = -height * (0.26 + i * 0.048);
-    const tip = y - length * (26 + 8 * Math.sin(i * 5));
+    // Shorter inner branches fill the middle of the crown as it matures.
+    const inner = [2, 5, 8, 9].includes(i);
+    const span = inner ? 34 + 13 * Math.cos(i * 2) : 91 + 23 * Math.sin(i * 0.34) - i * 5;
+    const x = side * length * span;
+    const y = -height * (0.32 + i * 0.05 + 0.04 * Math.sin(i * 4));
+    const tip = y - length * (36 + 14 * Math.sin(i * 5));
     const thick = length * (1 + 3 * wood * (1 - i / 15));
-    const bend = y - 14 * Math.sin(i * 3.7);
+    const bend = y - length * (12 + 10 * Math.sin(i * 3.7));
     const foliage = grow(start + 10, 180);
     if (foliage)
       foliageLayers.push(

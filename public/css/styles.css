@@ -1017,7 +1017,7 @@ summary {
   font-size: 13px;
 }
 .garden-bird {
-  transform: translate(-120px, -48px);
+  transform: translate(-91px, -94px);
 }
 @media (prefers-reduced-motion: no-preference) {
   .garden-bird {
@@ -1029,15 +1029,15 @@ summary {
       transform: translate(-265px, -85px);
     }
     34% {
-      transform: translate(-195px, -100px) rotate(12deg);
+      transform: translate(-195px, -152px) rotate(12deg);
     }
     38%,
     53% {
-      transform: translate(-120px, -48px);
+      transform: translate(-91px, -94px);
     }
     57%,
     100% {
-      transform: translate(-40px, -160px) rotate(-35deg);
+      transform: translate(-40px, -268px) rotate(-35deg);
     }
   }
   .garden-sway {

@@ -40,7 +40,7 @@ function gardenStar(index, today) {
   // Scatter dates across a grid with a small, repeatable offset per star.
   const slot = (index * 347 + 107) % 608;
   const x = 16 + (slot % 38) * 12 + 4 * Math.sin(index * 17);
-  const y = 10 + Math.floor(slot / 38) * 4 + 1.5 * Math.cos(index * 13);
+  const y = -96 + Math.floor(slot / 38) * 10 + 3 * Math.cos(index * 13);
   if (index === today)
     return `<g transform="translate(${x} ${y})">
     <circle r="12" fill="url(#gardenGlow)"/>
@@ -75,7 +75,7 @@ function gardenScene(journey, level = journey.best) {
   // The first root must extend past the seed shell before side roots appear.
   const growth = level < -28 ? 0 : 0.09 + 0.91 * growthBetween(level, -28, SPROUT_LEVEL);
   const moon = 38 + Math.round((400 * ((elapsed - 1) % 29)) / 28);
-  return `<svg viewBox="0 0 480 260" xmlns="http://www.w3.org/2000/svg">
+  return `<svg viewBox="0 -108 480 368" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="gardenSky" x2="0" y2="1">
         <stop stop-color="#101f39"/><stop offset=".67" stop-color="#336262"/><stop offset="1" stop-color="#deaf77"/>
@@ -103,8 +103,8 @@ function gardenScene(journey, level = journey.best) {
         <circle cx="-2.5" cy="3" r="3.6"/><circle r="2.4" fill="#ef9537"/>
       </g>
     </defs>
-    <rect width="480" height="135" fill="url(#gardenSky)"/>
-    <g transform="translate(${moon} 41)">
+    <rect y="-108" width="480" height="243" fill="url(#gardenSky)"/>
+    <g transform="translate(${moon} -62)">
       <circle r="48" fill="url(#gardenGlow)"/>
       <path d="M4-15A16 16 0 1 0 15 7A15 15 0 0 1 4-15" fill="#ffedb4"/>
     </g>
