@@ -1,8 +1,8 @@
 "use strict";
 // Validate browser saves and imported backups before using them.
-function validCharacterXP(value) {
+function validCharacterXP(value, scale = 1000) {
   return (
-    Number.isFinite(value) && Math.abs(value) <= 1e12 && Math.round(value * 100) / 100 === value
+    Number.isFinite(value) && Math.abs(value) <= 1e12 && Math.round(value * scale) / scale === value
   );
 }
 function validateV2(s, fractionalXP = false) {
@@ -11,7 +11,7 @@ function validateV2(s, fractionalXP = false) {
       Number.isFinite(n) &&
       n >= min &&
       n <= max &&
-      (fractionalXP ? validCharacterXP(n) : Number.isInteger(n * 4)),
+      (fractionalXP ? validCharacterXP(n, 100) : Number.isInteger(n * 4)),
     str = (x, max = 200) => typeof x === "string" && x.length > 0 && x.length <= max,
     dt = (x) =>
       typeof x === "string" &&

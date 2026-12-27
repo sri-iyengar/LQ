@@ -89,6 +89,7 @@ function careCount(date, key) {
 }
 
 function careAttributeValue(date, base, attr = "CHA", key) {
+  if (key && base < 0 && frozen(date)) return 0;
   if (attr !== "CHA" || date < CARE_CHA.since) return base;
   if (base === 0.05) return CARE_CHA.smallReward;
   const scale = key === "socialization" ? CARE_CHA.socialization : CARE_CHA.routine;
@@ -161,7 +162,7 @@ function carePoints(date) {
   // Apply the CHA rate per action so two small rewards stay two small rewards.
   return items.map(({ p, count = 1, ...item }) => ({
     ...item,
-    basePoints: roundXP(p * count),
+    baseXP: roundXP(careBaseXP(p, item.key) * count),
     p: roundAttribute(careAttributeValue(date, p, item.attr, item.key) * count),
   }));
 }
@@ -191,22 +192,24 @@ function careXPGroup(label) {
   if (label.startsWith("Getting ready") || label.startsWith("Personal touches")) return "extras";
   return "essentials";
 }
-// Only positive care points earn XP. Accumulate hundredths to avoid rounding drift.
+// A slip rewards noticing the behavior independently of its WIL cost.
+function careBaseXP(points, key) {
+  return repeatableCare[key]?.baseXP ?? Math.max(0, points) * CARE_XP_PER_POINT;
+}
+
+// Compare recorded totals in thousandths of XP for late entries.
 function careCreditTotals(points) {
   const totals = Object.fromEntries(Object.keys(careXPNames).map((key) => [key, 0]));
-  for (const { label, basePoints, directXP } of points) {
+  for (const { label, baseXP, directXP } of points) {
     // Direct XP replaces the old daily essentials credit for this entry.
     if (directXP !== undefined) continue;
     const group = careXPGroup(label);
-    if (group && basePoints > 0) totals[group] += Math.round(basePoints * 100);
+    if (group && baseXP > 0) totals[group] += Math.round(baseXP * 1000);
   }
   return totals;
 }
 function carePositive(points) {
   return points.reduce((sum, point) => sum + Math.max(0, point.p), 0);
-}
-function careActionXP(points, multiplier) {
-  return roundXP(points * CARE_XP_PER_POINT * multiplier);
 }
 
 function recordCareXP(date, group, label, xp) {
@@ -223,13 +226,13 @@ function syncCareActions() {
   const previous = state.adjustments.filter((entry) => entry.date === date && entry.careAction);
   const current = [];
   for (const point of carePoints(date)) {
-    if (point.basePoints <= 0 || point.directXP !== undefined) continue;
+    if (point.baseXP <= 0 || point.directXP !== undefined) continue;
     const group = careXPGroup(point.label);
     if (!group) continue;
     current.push({
       group,
       label: point.label + " · care XP",
-      xp: careActionXP(point.basePoints, xpFactor(date)),
+      xp: roundXP(point.baseXP * xpFactor(date)),
     });
   }
   if (

@@ -1,7 +1,7 @@
 "use strict";
 // Character XP, level progression, rewards and collapse recovery.
 const gameDay = () => state.gameDay;
-const roundXP = (value) => Math.round(value * 100) / 100;
+const roundXP = (value) => Math.round(value * 1000) / 1000;
 const xpTotal = () => roundXP(state.activities.reduce((s, a) => s + a.xp, state.extraXP));
 const threshold = (i) => Math.round(200 * (Math.pow(1.05, i) - 1));
 function getLevel(totalXP) {

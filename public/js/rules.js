@@ -63,6 +63,13 @@ const repeatableCare = {
     attr: "WIL",
     points: 0.01,
   },
+  habitSlips: {
+    name: "Notice a habit slip",
+    detail: "I noticed I followed an old habit, like unlocking my phone without a reason.",
+    attr: "WIL",
+    points: -0.005,
+    baseXP: 0.002,
+  },
 };
 const LEGACY_CARE_XP_COST = 50; // Old saves held up to 49 hundredths of CHA per group.
 const careItemDefaults = [

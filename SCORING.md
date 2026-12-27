@@ -19,7 +19,7 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Other inactivity intervals | Each completed interval of consecutive misses costs 1 XP and 0.25 END. |
 | Exercise | After seven days, missing the rolling stage target costs 1 XP and 0.25 END, at most once every three days. |
 | Entertainment | Each full hour beyond the allowance and bank costs 1 XP, or 2 XP with the four-hour allowance. |
-| Care actions | Each eligible action immediately earns twice its original base value in XP, before any CHA scaling. Brushing earns +0.10 base XP, face wash +0.20 and socialization +0.40. Self-perception affects CHA only. |
+| Care actions | Ordinary Care rewards earn twice their original base value in XP, before CHA scaling. Brushing earns +0.10 base XP, face wash +0.20 and socialization +0.40. Self-perception affects CHA only. Habit slips have a separate +0.002 XP reward. |
 | Invisalign | Under 8 hours costs 0.50 XP from 27 December 2026 (0.25 XP for earlier dates). 8 to under 15 costs 0.25 XP. 15 to under 20 earns 0.25 XP. 20+ earns 0.50 XP. A cleared or absent entry scores zero. |
 | Collapse | A third or later collapse within the rolling window can remove XP above the stable checkpoint. The recorded rollback appears once. |
 
@@ -32,6 +32,8 @@ Study, Meditate and Clean / Organize default to this rule. It also applies to cu
 When upgrading, the most recent unused miss after the last recorded two-day deduction can count toward the next pair. No past penalties are added or recalculated. A late qualifying log can clear an outstanding miss before it is paired. Settled pairs stay closed.
 
 ## Care XP
+
+**Notice a habit slip** earns +0.002 XP immediately for noticing each slip and deducts 0.005 WIL at day close. Use this when you followed the old habit. Use **Catch and correct a habit** when you caught the impulse and chose differently. Both counters are optional and unlimited. Recovery halves the slip reward to +0.001 XP. A full-day freeze prevents the WIL deduction. Correcting the count on the open day updates the reward and pending WIL. Late entries apply only the difference.
 
 **Catch and correct a habit** earns +0.02 XP immediately and +0.01 WIL at day close per deliberate correction. Check it once, then use + for each additional correction. For example, leave your phone locked when you catch yourself reaching for it, or put an item back instead of leaving it out. There is no cap, minimum, streak or missed-day penalty. Stop counting when the behavior becomes automatic. During Collapse recovery each correction earns +0.01 XP and the full +0.01 WIL.
 

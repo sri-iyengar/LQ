@@ -818,21 +818,48 @@ function run(sources) {
     t(`state=fresh("2026-12-26");render()`);
     assert(t(`$("careChecks").innerHTML.includes('data-repeat="${key}"')`));
     assert.equal(t(`repeatCount(gameDay(),"${key}")`), 0);
-    const { attr, points } = t(`repeatableCare["${key}"]`);
+    const { attr, points, baseXP = points * 2 } = t(`repeatableCare["${key}"]`);
     t(`changeRepeatCount("${key}",1);changeRepeatCount("${key}",1);changeRepeatCount("${key}",-1)`);
-    assert.equal(t("xpTotal()"), points * 2);
+    assert.equal(t("xpTotal()"), baseXP);
     assert.equal(t(`attributeProjection(gameDay()).${attr}`), points);
     t("state=migrate(JSON.parse(localStorage.getItem(KEY)));upgradeCareXP();nextFreezeDay()");
-    assert.equal(t("state.extraXP"), points * 2);
+    assert.equal(t("state.extraXP"), baseXP);
     assert.equal(t(`state.attrScores.${attr}`), points);
     assert(t(`addPastCare("2026-12-26","${key}",4)`));
     assert(!t(`addPastCare("2026-12-26","${key}",4)`));
-    assert.equal(t("state.extraXP"), points * 8);
+    assert.equal(t("state.extraXP"), baseXP * 4);
     assert.equal(t(`state.attrScores.${attr}`), points * 4);
     assert.equal(t(`previewDayDeletion("2026-12-26").draft.attrScores.${attr}`), 0);
     assert.equal(t('previewDayDeletion("2026-12-26").draft.extraXP'), 0);
     assert(t("validate(state)"));
   }
+  // A slip gives tiny positive XP and a signed WIL entry, including on late days.
+  t('resetTimed();changeRepeatCount("habitSlips",1)');
+  assert(t('$("careChecks").innerHTML.includes("-0.005 WIL · +0.002 XP")'));
+  assert(t('$("careQuestScore").textContent.includes(" · -0.005 WIL pending")'));
+  assert.equal(t("snapshotData().earned"), 0.002);
+  assert.equal(t('$("lifetimeXp").textContent'), "0.002");
+  assert(t("validate(JSON.parse(localStorage.getItem(KEY)))"));
+  assert(!t("validate({...state,extraXP:0.0001})"));
+  t('changeRepeatCount("habitCorrections",1)');
+  assert.equal(t("xpTotal()"), 0.022);
+  assert.equal(t("attributeProjection(gameDay()).WIL"), 0.005);
+  t('changeRepeatCount("habitSlips",1)');
+  assert.equal(t("xpTotal()"), 0.024);
+  assert.equal(t("attributeProjection(gameDay()).WIL"), 0);
+  t('changeRepeatCount("habitCorrections",-1);changeRepeatCount("habitSlips",-1);nextFreezeDay()');
+  assert.equal(t('scoreDays("2026-12-27")[0].totals.get("WIL")'), -0.005);
+  assert.equal(t('previewDayDeletion("2026-12-27").will'), -0.005);
+  assert(t("penaltyHistory().some(row=>row.attribute?.points===-0.005)"));
+  t(
+    'freezeGame(1);buyFreeze("day");changeFreeze(gameDay(),"day");changeRepeatCount("habitSlips",1);nextFreezeDay()',
+  );
+  assert.equal(t("state.attrScores.WIL"), 0);
+  assert.equal(t("state.extraXP"), t("threshold(1)+0.002"));
+  t(`resetTimed();state.collapse.events.push({date:"2026-12-26",lostEggs:0,lostBank:0,rollback:0});
+    state.collapse.until="2026-12-29";changeRepeatCount("habitSlips",1)`);
+  assert.equal(t("xpTotal()"), 0.001);
+  assert(t("validate(state)"));
   // The CHA rate follows the entry's game date. XP still uses the original base.
   t('state=fresh("2026-12-26");changeBrushCount(1);nextFreezeDay()');
   assert.equal(t("state.attrScores.CHA"), 0.05);

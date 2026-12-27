@@ -397,7 +397,7 @@ function scoreMinutes(activity, date, minutes, factor, sessions, carry) {
   const rate = (activity.rate * factor * increment) / activity.step;
   // Round cumulative awards so three cleaning blocks always give 1 base XP.
   const blocks = Math.round(paid / rate) + Math.floor(total / increment);
-  const target = roundXP(blocks * rate);
+  const target = Math.round(blocks * rate * 100) / 100;
   const xp = Math.max(0, roundXP(Math.min(target, limit) - paid));
   const remaining = target >= limit ? 0 : total % increment;
   return { xp, carryDelta: remaining - carry };

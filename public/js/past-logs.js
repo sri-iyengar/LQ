@@ -221,7 +221,11 @@ function addPastCare(d, key, value, finish = finishLog) {
   state.care[d] = { ...c, ...update };
   const after = carePoints(d),
     totals = careCreditTotals(after);
-  const positive = roundAttribute(carePositive(after) - carePositive(before));
+  const change = repeat
+    ? roundAttribute(
+        (after.find((p) => p.key === key)?.p ?? 0) - (before.find((p) => p.key === key)?.p ?? 0),
+      )
+    : roundAttribute(carePositive(after) - carePositive(before));
   const names = {
     bath: "Bathing",
     brush: "Brushing",
@@ -230,8 +234,8 @@ function addPastCare(d, key, value, finish = finishLog) {
   };
   const label =
     repeat?.name ?? names[key] ?? state.careItems.find((item) => item.id === key)?.name ?? "Care";
-  if (positive > 0) {
-    addAttr(d, repeat?.attr ?? "CHA", positive, label + " · late entry");
+  if (change > 0 || (repeat && change < 0)) {
+    addAttr(d, repeat?.attr ?? "CHA", change, label + " · late entry");
   }
   if (key === "wear" || key === "mirror") {
     const label = key === "wear" ? "Invisalign" : "Self-perception",
@@ -255,7 +259,7 @@ function addPastCare(d, key, value, finish = finishLog) {
   for (const k of Object.keys(totals)) {
     // The original day was already settled. Credit only newly logged points.
     const delta = Math.max(0, totals[k] - oldTotals[k]);
-    const added = careActionXP(delta / 100, pastFactor(d));
+    const added = roundXP((delta / 1000) * pastFactor(d));
     if (added) recordCareXP(d, k, label + " · late care XP", added).careAction = k;
     xp = roundXP(xp + added);
   }

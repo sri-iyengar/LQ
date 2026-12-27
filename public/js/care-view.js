@@ -22,7 +22,9 @@ function renderCare() {
     points = carePoints(d),
     pending = careAttribute(points, "CHA"),
     will = careAttribute(points, "WIL");
-  const willText = will ? " · +" + fmt(will) + " WIL" + (past ? "" : " pending") : "";
+  const willText = will
+    ? " · " + (will > 0 ? "+" : "") + fmt(will) + " WIL" + (past ? "" : " pending")
+    : "";
   $("careScore").textContent = fmt(attributeProjection(d).CHA);
   $("careDate").textContent = d;
   $("careHint").textContent =
@@ -39,12 +41,12 @@ function renderCare() {
   const reward = (base, attr = "CHA", key) => {
     const value = careAttributeValue(d, base, attr, key);
     return (
-      "+" +
+      (value > 0 ? "+" : "") +
       value.toFixed(3).replace(/0$/, "") +
       " " +
       attr +
       " · " +
-      signedXP(careActionXP(base, factor))
+      signedXP(roundXP(careBaseXP(base, key) * factor))
     );
   };
   const xpLine = (group) =>

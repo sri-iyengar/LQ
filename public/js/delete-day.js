@@ -69,7 +69,7 @@ function removeDayCare(date) {
     if (
       entry.date !== date ||
       (entry.attr !== "CHA" && !repeatReward) ||
-      entry.points <= 0 ||
+      (entry.points <= 0 && !repeatReward) ||
       entry.label.startsWith("10 qualifying ")
     )
       return true;
@@ -100,7 +100,7 @@ function previewDayDeletion(date) {
       draft: state,
       before,
       after: xpTotal(),
-      will: roundXP(original.attrScores.WIL - state.attrScores.WIL),
+      will: roundAttribute(original.attrScores.WIL - state.attrScores.WIL),
       cha: roundAttribute(original.attrScores.CHA - state.attrScores.CHA),
     };
   } finally {
@@ -141,7 +141,10 @@ function deleteDayDialog(date) {
   if (state.care[date]) {
     const actions = carePoints(date).filter(
       (point) =>
-        point.p > 0 || point.directXP !== undefined || point.label.startsWith("Self-perception"),
+        point.p > 0 ||
+        point.key ||
+        point.directXP !== undefined ||
+        point.label.startsWith("Self-perception"),
     );
     rows.push("All Care entries");
     for (const point of actions)
