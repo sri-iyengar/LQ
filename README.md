@@ -74,7 +74,7 @@ Change `CARE_XP_PER_POINT` in [rules.js](public/js/rules.js) to set the base rat
 
 ### Invisalign scoring
 
-Edit [public/js/rules.js](public/js/rules.js) to change the calculation. `WEAR_XP_STEP` sets the size of one deduction in multiples of 0.25 XP. Both lower brackets deduct one step each. The 15 to under 20 bracket earns one step and 20+ earns two. Keep `WEAR_RULES` in order because saves store the selected index.
+Edit [public/js/rules.js](public/js/rules.js) to change the calculation. From 27 December 2026, under 8 hours deducts two steps instead of one. The 8 to under 15 bracket deducts one step, 15 to under 20 earns one and 20+ earns two. Each step is 0.25 XP. Keep `WEAR_RULES` in order because saves store the selected index.
 
 Wear changes character XP at day close for every game date. The amount is fixed even during recovery. Unlogged or cleared wear gives zero XP. Charisma applies separately. Settled records are preserved.
 

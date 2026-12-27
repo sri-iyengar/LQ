@@ -130,7 +130,7 @@ function carePoints(date) {
   if (record.ready && !gettingReady.length) add(0.05, "Getting ready · previous entry");
 
   const wear = WEAR_RULES[record.wear];
-  if (wear) items.push({ p: wear.charisma, label: WEAR_XP_LABEL, directXP: wear.xp });
+  if (wear) items.push({ p: wear.charisma, label: WEAR_XP_LABEL, directXP: wearRate(wear, date) });
   if (record.mirror !== undefined && record.mirror >= 0)
     add([-0.1, 0.05, 0.1][record.mirror], "Self-perception · logged");
   return items;
@@ -140,8 +140,12 @@ function signedXP(amount) {
   return (amount > 0 ? "+" : "") + fmt(amount) + " XP";
 }
 
-function wearLabels() {
-  return WEAR_RULES.map(({ label, xp }) => label + " · " + signedXP(xp));
+function wearRate(rule, date) {
+  return rule.since && date < rule.since ? rule.previousXP : rule.xp;
+}
+
+function wearLabels(date) {
+  return WEAR_RULES.map((rule) => rule.label + " · " + signedXP(wearRate(rule, date)));
 }
 
 function wearXP(points) {

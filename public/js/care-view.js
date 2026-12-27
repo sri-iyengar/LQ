@@ -205,7 +205,7 @@ function renderCare() {
   $("extraCareXP").textContent = xpLine("extras");
 
   $("alignerChoices").innerHTML =
-    wearLabels()
+    wearLabels(d)
       .map(
         (x, i) =>
           '<button data-wear="' +

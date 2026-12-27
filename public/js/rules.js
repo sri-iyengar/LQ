@@ -108,7 +108,13 @@ const STAGES = [
 // Saved wear values are indices. Keep this order compatible with existing backups.
 const WEAR_XP_STEP = 0.25;
 const WEAR_RULES = [
-  { label: "Under 8 hours", charisma: -0.25, xp: -WEAR_XP_STEP },
+  {
+    label: "Under 8 hours",
+    charisma: -0.25,
+    xp: -2 * WEAR_XP_STEP,
+    since: "2026-12-27",
+    previousXP: -0.25,
+  },
   { label: "8 to under 15 hours", charisma: -0.1, xp: -WEAR_XP_STEP },
   { label: "15 to under 20 hours", charisma: 0.05, xp: WEAR_XP_STEP },
   { label: "20+ hours", charisma: 0.1, xp: 2 * WEAR_XP_STEP },

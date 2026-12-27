@@ -75,7 +75,7 @@ function pastDayFields(date) {
         field("care", key, action.name, repeatCount(date, key)),
       ),
       field("care", "brush", "Brushing", brushCount(date), counts(3)),
-      rating("wear", "Invisalign", wearLabels()),
+      rating("wear", "Invisalign", wearLabels(date)),
       rating("mirror", "Self-perception", ["Negative", "Neutral", "Great"]),
     ]);
     for (const [id, title] of Object.entries(careGroupNames)) {

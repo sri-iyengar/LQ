@@ -14,7 +14,7 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Exercise | After seven days, missing the rolling stage target costs 1 XP and 0.25 END, at most once every three days. |
 | Entertainment | Each full hour beyond the allowance and bank costs 1 XP, or 2 XP with the four-hour allowance. |
 | Care actions | Each eligible action immediately earns 2 base XP per eligible Care attribute point. A +0.05 CHA action earns +0.10 XP, +0.10 earns +0.20 XP, and +0.20 earns +0.40 XP. Self-perception affects CHA only. |
-| Invisalign | Under 8 hours and 8 to under 15 each cost 0.25 XP. 15 to under 20 earns 0.25 XP. 20+ earns 0.50 XP. A cleared or absent entry scores zero. |
+| Invisalign | Under 8 hours costs 0.50 XP from 27 December 2026 (0.25 XP for earlier dates). 8 to under 15 costs 0.25 XP. 15 to under 20 earns 0.25 XP. 20+ earns 0.50 XP. A cleared or absent entry scores zero. |
 | Collapse | A third or later collapse within the rolling window can remove XP above the stable checkpoint. The recorded rollback appears once. |
 
 Recovery halves activity, walking and care action earnings. Direct wear adjustments and penalties stay fixed. Activity settings can override the defaults in [rules.js](public/js/rules.js). See [activities.js](public/js/activities.js), [day-cycle.js](public/js/day-cycle.js) and [game.js](public/js/game.js) for settlement.

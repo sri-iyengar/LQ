@@ -627,7 +627,13 @@ function run(sources) {
   t('state=fresh("2025-02-10");advanceDay("2025-02-11");state.penaltyStart="2025-02-16"');
   assert(t('addPastCare("2025-02-10","wear",0)'));
   assert.equal(t("state.extraXP"), -0.25);
-  for (const [wear, xp] of [-0.25, -0.25, 0.25, 0.5].entries()) {
+  t(
+    'state=fresh("2026-12-26");setCare("wear",0);advanceDay("2026-12-27");state=migrate(JSON.parse(localStorage.getItem(KEY)))',
+  );
+  assert.equal(t("state.extraXP"), -0.25);
+  assert(t('pastDayFields("2026-12-26").html.includes("Under 8 hours · -0.25 XP")'));
+  assert(t('$("alignerChoices").innerHTML.includes("Under 8 hours · -0.5 XP")'));
+  for (const [wear, xp] of [-0.5, -0.25, 0.25, 0.5].entries()) {
     t('state=fresh("2026-12-27")');
     t(`setCare("wear",${wear})`);
     assert.equal(t("xpTotal()"), 0);
