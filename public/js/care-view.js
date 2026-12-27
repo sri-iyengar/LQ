@@ -108,9 +108,11 @@ function renderCare() {
       (did(walking, d) ? "checked" : "") +
       '><div class="grow"><div class="name">' +
       minLabel(walking, d) +
-      ' reached</div><div class="muted">Daily target · ' +
+      ' reached</div><div class="muted">' +
       fmt(stepTotal(walking.id, d)) +
-      " recorded · extra bands in Today</div></div></label>"
+      " recorded · " +
+      walkingBonusLabel(factor) +
+      " · Update in Today → Walking → Log steps</div></div></label>"
     : "";
   const check = (key, title, detail = "", points = null) =>
     '<label class="carecheck"><input type="checkbox" data-care="' +

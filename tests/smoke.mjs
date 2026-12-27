@@ -994,6 +994,14 @@ function run(sources) {
   t('state.gameDay="2028-01-01"');
   assert.equal(t("journeyDates().label"), "Journey ended");
   t('state=fresh("2026-01-01");render(); const walker = active().find(a=>a.schedule==="walking")');
+  assert(
+    t('$("walkingCare").innerHTML.includes("+0.5 XP per additional 1,000 steps above your goal")'),
+  );
+  assert(t('$("walkingCare").innerHTML.includes("Today → Walking → Log steps")'));
+  t("logDialog(walker.id)");
+  assert(t('$("dialogBody").innerHTML.includes("1 XP for 4,000 steps · +0.5 XP")'));
+  assert(t('$("dialogBody").innerHTML.includes("Save steps")'));
+  t("closeDialog()");
   assert.equal(t('$("careQuest").textContent'), "Not logged today");
   assert(t('$("careChecks").innerHTML.includes("+0.05 CHA · +0.1 XP per session")'));
   assert(t('$("careChecks").innerHTML.includes("+0.10 CHA")'));

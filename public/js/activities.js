@@ -200,6 +200,10 @@ function walkingXP(total, goal) {
   return total < goal ? 0 : 1 + Math.floor((total - goal) / 1000) * 0.5;
 }
 
+function walkingBonusLabel(factor) {
+  return signedXP(0.5 * factor) + " per additional 1,000 steps above your goal";
+}
+
 function updateOpenWalk(activity, entry, total, goal) {
   const xp = walkingXP(total, goal) * xpFactor();
   const change = xp - entry.xp;

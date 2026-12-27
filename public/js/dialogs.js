@@ -92,10 +92,11 @@ function logDialog(id) {
           : state.activities.find((a) => a.id === id);
   if (!a) return;
   if (a.schedule === "walking") {
+    const factor = past ? pastFactor(date) : xpFactor(date);
     openDialog(
       "<h2>🚶 Walking · " +
         date +
-        '</h2><form id="stepsForm"><label for="stepTotal">Highest completed thousand steps</label><select id="stepTotal">' +
+        '</h2><form id="stepsForm"><label for="stepTotal">Daily step total (round down to the nearest 1,000)</label><select id="stepTotal">' +
         [0, ...walkingBands()]
           .filter((n) => !past || n > stepTotal(id, date))
           .map(
@@ -107,9 +108,13 @@ function logDialog(id) {
               "</option>",
           )
           .join("") +
-        '</select><p class="muted">1 XP for ' +
+        '</select><p class="muted">' +
+        fmt(factor) +
+        " XP for " +
         fmt(walkingProgress(a, date).goal) +
-        ' steps, +0.5 per extra 1K.</p><button class="primary" type="submit">Save step band</button></form>',
+        " steps · " +
+        walkingBonusLabel(factor) +
+        '.</p><button class="primary" type="submit">Save steps</button></form>',
     );
     if (!past)
       $("stepTotal").value = String(
