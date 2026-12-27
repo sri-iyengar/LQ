@@ -19,7 +19,7 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Other inactivity intervals | Each completed interval of consecutive misses costs 1 XP and 0.25 END. |
 | Exercise | After seven days, missing the rolling stage target costs 1 XP and 0.25 END, at most once every three days. |
 | Entertainment | Each full hour beyond the allowance and bank costs 1 XP, or 2 XP with the four-hour allowance. |
-| Care actions | Each eligible action immediately earns 2 base XP per eligible Care attribute point. A +0.05 CHA action earns +0.10 XP, +0.10 earns +0.20 XP, and +0.20 earns +0.40 XP. Self-perception affects CHA only. |
+| Care actions | Each eligible action immediately earns twice its original base value in XP, before any CHA scaling. Brushing earns +0.10 base XP, face wash +0.20 and socialization +0.40. Self-perception affects CHA only. |
 | Invisalign | Under 8 hours costs 0.50 XP from 27 December 2026 (0.25 XP for earlier dates). 8 to under 15 costs 0.25 XP. 15 to under 20 earns 0.25 XP. 20+ earns 0.50 XP. A cleared or absent entry scores zero. |
 | Collapse | A third or later collapse within the rolling window can remove XP above the stable checkpoint. The recorded rollback appears once. |
 
@@ -35,7 +35,7 @@ When upgrading, the most recent unused miss after the last recorded two-day dedu
 
 **Catch and correct a habit** earns +0.02 XP immediately and +0.01 WIL at day close per deliberate correction. Check it once, then use + for each additional correction. For example, leave your phone locked when you catch yourself reaching for it, or put an item back instead of leaving it out. There is no cap, minimum, streak or missed-day penalty. Stop counting when the behavior becomes automatic. During Collapse recovery each correction earns +0.01 XP and the full +0.01 WIL.
 
-**Socialization** earns +0.40 XP and +0.20 CHA for each in-person meetup. **Step outside my comfort zone** earns +0.10 XP and +0.05 WIL for each deliberate step. This adds to the existing passive Willpower rule. Both are optional, with unlimited repeats and no missed-day penalty. XP posts immediately at half rate during recovery and full rate otherwise. Attributes settle at day close. Neither counter adds time.
+**Socialization** earns +0.40 XP and +0.10 CHA for each in-person meetup (+0.20 CHA through 26 December 2026). **Step outside my comfort zone** earns +0.10 XP and +0.05 WIL for each deliberate step. This adds to the existing passive Willpower rule. Both are optional, with unlimited repeats and no missed-day penalty. XP posts immediately at half rate during recovery and full rate otherwise. Attributes settle at day close. Neither counter adds time.
 
 Bathing, brushing, hair, face, body skincare, getting ready and custom actions count immediately. Unchecking or reducing today's count removes the corresponding XP. Starting the next day settles CHA, WIL and Invisalign XP without paying again. A late entry earns only the increase at that date's recovery rate.
 
@@ -48,8 +48,9 @@ Start at 4,000 steps. Hit that goal on 10 consecutive game days to unlock 5,000 
 ## Attributes
 
 - Each ten qualifying days for an active attribute earn one point. A regular day with at least two qualifying activities and no qualifying consistency penalty counts toward END. Every ten such days earn one END point.
-- Each repeat counts separately. Brushing (+0.05) and a face wash (+0.10) together add +0.15 CHA.
-- Wear contributes −0.25, −0.10, +0.05 or +0.10 CHA in ascending bracket order. Self-perception contributes −0.10, +0.05 or +0.10 CHA.
+- From the 27 December 2026 game date, routine Care earns or deducts 10% of its original CHA. Socialization earns 50%. Late entries use the rate for their recorded date. The original base values still determine XP. WIL stays unchanged.
+- Each repeat counts separately. Brushing (+0.005) and a face wash (+0.010) together add +0.015 CHA and +0.30 base XP. A missed Care interval costs 0.020 CHA.
+- Wear contributes −0.025, −0.010, +0.005 or +0.010 CHA in ascending bracket order. Self-perception contributes −0.010, +0.005 or +0.010 CHA.
 - See [care.js](public/js/care.js) for care items and missed intervals. [Late entries](public/js/past-logs.js) credit the difference without replaying a closed day.
 
 ## Willpower from continuity

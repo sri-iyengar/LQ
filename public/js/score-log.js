@@ -9,7 +9,8 @@ function scoreDays(dateFilter = "", type = "") {
     if (!amount || (dateFilter && date !== dateFilter)) return;
     if (!days.has(date)) days.set(date, { date, totals: new Map(), entries: [] });
     const { totals, entries } = days.get(date);
-    totals.set(unit, Math.round(((totals.get(unit) || 0) + amount) * 100) / 100);
+    const total = (totals.get(unit) || 0) + amount;
+    totals.set(unit, unit === "XP" ? roundXP(total) : roundAttribute(total));
     entries.push({ unit, amount, reason });
   }
 

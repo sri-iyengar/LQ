@@ -36,7 +36,17 @@ function renderCare() {
     willText;
 
   const factor = past ? pastFactor(d) : xpFactor(d);
-  const reward = (cha) => "+" + cha.toFixed(2) + " CHA · " + signedXP(careActionXP(cha, factor));
+  const reward = (base, attr = "CHA", key) => {
+    const value = careAttributeValue(d, base, attr, key);
+    return (
+      "+" +
+      value.toFixed(3).replace(/0$/, "") +
+      " " +
+      attr +
+      " · " +
+      signedXP(careActionXP(base, factor))
+    );
+  };
   const xpLine = (group) =>
     past ? "Recorded on " + d : fmt(state.careXP[group].xp) + " XP earned";
   let wearTotal = 0,
@@ -78,7 +88,7 @@ function renderCare() {
   const walking = active().find((a) => a.schedule === "walking");
   if (past) {
     const changes = state.attrChanges.filter((x) => x.date === d && x.attr === "CHA");
-    const cha = Math.round(changes.reduce((sum, x) => sum + x.points, 0) * 100) / 100;
+    const cha = roundAttribute(changes.reduce((sum, x) => sum + x.points, 0));
     const dayXP = state.adjustments
       .filter((x) => x.date === d && (x.label === WEAR_XP_LABEL || x.label.endsWith("care XP")))
       .reduce((sum, x) => sum + x.xp, 0);
@@ -178,12 +188,7 @@ function renderCare() {
           action.name,
           action.detail,
           repeatCount(d, key),
-          "+" +
-            action.points.toFixed(2) +
-            " " +
-            action.attr +
-            " · " +
-            signedXP(careActionXP(action.points, factor)),
+          reward(action.points, action.attr, key),
         ),
       )
       .join("") +

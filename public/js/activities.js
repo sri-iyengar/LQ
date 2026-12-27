@@ -122,7 +122,7 @@ function minLabel(a, d) {
 }
 function addAttr(date, attr, points, label) {
   if (!points) return;
-  state.attrScores[attr] = Math.round((state.attrScores[attr] + points) * 100) / 100;
+  state.attrScores[attr] = roundAttribute(state.attrScores[attr] + points);
   state.attrChanges.push({ date, attr, points, label });
 }
 
@@ -139,7 +139,7 @@ function attributeProjection(d) {
   for (const award of continuityAwards(d, q)) scores.WIL += award.points;
   const points = carePoints(d);
   for (const attr of ["CHA", "WIL"])
-    scores[attr] = roundXP(scores[attr] + careAttribute(points, attr));
+    scores[attr] = roundAttribute(scores[attr] + careAttribute(points, attr));
   return scores;
 }
 function settleAttributes(d, penalized) {

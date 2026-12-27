@@ -73,7 +73,7 @@ function removeDayCare(date) {
       entry.label.startsWith("10 qualifying ")
     )
       return true;
-    state.attrScores[entry.attr] = roundXP(state.attrScores[entry.attr] - entry.points);
+    state.attrScores[entry.attr] = roundAttribute(state.attrScores[entry.attr] - entry.points);
     return false;
   });
 }
@@ -101,7 +101,7 @@ function previewDayDeletion(date) {
       before,
       after: xpTotal(),
       will: roundXP(original.attrScores.WIL - state.attrScores.WIL),
-      cha: roundXP(original.attrScores.CHA - state.attrScores.CHA),
+      cha: roundAttribute(original.attrScores.CHA - state.attrScores.CHA),
     };
   } finally {
     state = original;

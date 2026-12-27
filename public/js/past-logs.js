@@ -221,7 +221,7 @@ function addPastCare(d, key, value, finish = finishLog) {
   state.care[d] = { ...c, ...update };
   const after = carePoints(d),
     totals = careCreditTotals(after);
-  const positive = Math.round((carePositive(after) - carePositive(before)) * 100) / 100;
+  const positive = roundAttribute(carePositive(after) - carePositive(before));
   const names = {
     bath: "Bathing",
     brush: "Brushing",

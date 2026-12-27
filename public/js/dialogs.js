@@ -43,7 +43,9 @@ function careItemDialog(group) {
   openDialog(
     "<h2>Add " +
       esc(careGroupNames[group]) +
-      ' checkbox</h2><form id="careItemForm"><div class="field"><label for="careItemName">Action name</label><input id="careItemName" maxlength="80" required placeholder="e.g. Hair mask"></div><p class="muted">Each session adds +0.05 CHA and +0.10 base XP immediately. Face and body care can be counted up to twice each day; other actions have one daily checkbox.</p><button class="primary" type="submit">Add checkbox</button></form>',
+      ' checkbox</h2><form id="careItemForm"><div class="field"><label for="careItemName">Action name</label><input id="careItemName" maxlength="80" required placeholder="e.g. Hair mask"></div><p class="muted">Each session adds +' +
+      fmt(careAttributeValue(viewDate(), 0.05)) +
+      ' CHA and +0.10 base XP. Face and body care can be counted up to twice each day; other actions have one daily checkbox.</p><button class="primary" type="submit">Add checkbox</button></form>',
   );
   $("careItemForm").onsubmit = (e) => {
     e.preventDefault();
