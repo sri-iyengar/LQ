@@ -151,6 +151,11 @@ function render() {
   renderTimeBudget(date);
   renderScoreLog();
   renderPenalties();
+  // Use the same awards as Activity History, including carry and recovery rates.
+  const dailyXP = new Map();
+  for (const log of state.logs) {
+    if (log.date === date) dailyXP.set(log.activity, (dailyXP.get(log.activity) ?? 0) + log.xp);
+  }
   $("tasks").innerHTML = act.length
     ? act
         .map((a) => {
@@ -188,7 +193,7 @@ function render() {
                 (did(a, date) ? " · ✓" : "")
               : "Not logged") +
             " · " +
-            fmt(a.xp) +
+            fmt(roundXP(dailyXP.get(a.id) ?? 0)) +
             ' XP</div><div class="muted tiny">' +
             esc(past ? (did(a, date) ? "Completed" : "Past day") : ruleStatus(a)) +
             " · minimum " +

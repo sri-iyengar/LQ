@@ -88,8 +88,18 @@ function run(sources) {
   }
   const questId=name=>active().find(a=>a.name===name).id;
   const freezeQuest=name=>changeFreeze(gameDay(),"quest:"+questId(name));
-  const nextFreezeDay=()=>advanceDay(dayAdd(gameDay(),1));
-  freezeGame(6)`);
+  const nextFreezeDay=()=>advanceDay(dayAdd(gameDay(),1));`);
+  // A daily quest must not pair today's minutes with the accumulated XP balance.
+  t(
+    'state=fresh("2026-12-26");logActivity(questId("Create"),60);nextFreezeDay();logActivity(questId("Create"),30)',
+  );
+  assert.equal(t('active().find(a=>a.name==="Create").xp'), 4.5);
+  assert(t('$("tasks").innerHTML.includes("30 min today · ✓ · 1.5 XP")'));
+  t('logActivity(questId("Create"),10)');
+  assert(t('$("tasks").innerHTML.includes("40 min today · ✓ · 2 XP")'));
+  t('selectDate("2026-12-26")');
+  assert(t('$("tasks").innerHTML.includes("60 min recorded · ✓ · 3 XP")'));
+  t("selectDate(null);freezeGame(6)");
   assert.equal(t("eggs()"), 6);
   assert.equal(t("freezeBalance().task"), 0);
   t('redeem(state.rewards[0].id);$("confirmRedeem").onclick()');
