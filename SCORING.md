@@ -33,6 +33,8 @@ When upgrading, the most recent unused miss after the last recorded two-day dedu
 
 ## Care XP
 
+**Catch and correct a habit** earns +0.02 XP immediately and +0.01 WIL at day close per deliberate correction. Check it once, then use + for each additional correction. For example, leave your phone locked when you catch yourself reaching for it, or put an item back instead of leaving it out. There is no cap, minimum, streak or missed-day penalty. Stop counting when the behavior becomes automatic. During Collapse recovery each correction earns +0.01 XP and the full +0.01 WIL.
+
 **Socialization** earns +0.40 XP and +0.20 CHA for each in-person meetup. **Step outside my comfort zone** earns +0.10 XP and +0.05 WIL for each deliberate step. This adds to the existing passive Willpower rule. Both are optional, with unlimited repeats and no missed-day penalty. XP posts immediately at half rate during recovery and full rate otherwise. Attributes settle at day close. Neither counter adds time.
 
 Bathing, brushing, hair, face, body skincare, getting ready and custom actions count immediately. Unchecking or reducing today's count removes the corresponding XP. Starting the next day settles CHA, WIL and Invisalign XP without paying again. A late entry earns only the increase at that date's recovery rate.

@@ -813,6 +813,26 @@ function run(sources) {
   assert(t("validate(state)"));
   assert(!t("validate({...state,care:{[gameDay()]:{comfortSteps:-1}}})"));
   assert(!t("validate({...state,care:{[gameDay()]:{socialization:1.5}}})"));
+  // Each optional counter supports corrections, late totals and day deletion.
+  for (const key of t("Object.keys(repeatableCare)")) {
+    t(`state=fresh("2026-12-26");render()`);
+    assert(t(`$("careChecks").innerHTML.includes('data-repeat="${key}"')`));
+    assert.equal(t(`repeatCount(gameDay(),"${key}")`), 0);
+    const { attr, points } = t(`repeatableCare["${key}"]`);
+    t(`changeRepeatCount("${key}",1);changeRepeatCount("${key}",1);changeRepeatCount("${key}",-1)`);
+    assert.equal(t("xpTotal()"), points * 2);
+    assert.equal(t(`attributeProjection(gameDay()).${attr}`), points);
+    t("state=migrate(JSON.parse(localStorage.getItem(KEY)));upgradeCareXP();nextFreezeDay()");
+    assert.equal(t("state.extraXP"), points * 2);
+    assert.equal(t(`state.attrScores.${attr}`), points);
+    assert(t(`addPastCare("2026-12-26","${key}",4)`));
+    assert(!t(`addPastCare("2026-12-26","${key}",4)`));
+    assert.equal(t("state.extraXP"), points * 8);
+    assert.equal(t(`state.attrScores.${attr}`), points * 4);
+    assert.equal(t(`previewDayDeletion("2026-12-26").draft.attrScores.${attr}`), 0);
+    assert.equal(t('previewDayDeletion("2026-12-26").draft.extraXP'), 0);
+    assert(t("validate(state)"));
+  }
   // Previously banked fractions and edits to the open day must survive every reload.
   t(
     'state=fresh("2026-12-26");state.careXP.essentials.carry=5;state.careXP.face.carry=10;state.careXP.hair.carry=10;state.care[gameDay()]={bath:true,brushCount:1,careitem_face_wash:true}',

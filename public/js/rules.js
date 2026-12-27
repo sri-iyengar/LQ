@@ -54,6 +54,13 @@ const repeatableCare = {
     attr: "WIL",
     points: 0.05,
   },
+  habitCorrections: {
+    name: "Catch and correct a habit",
+    detail:
+      "I caught myself and chose differently, like leaving my phone locked or putting something back. Skip logging once it feels automatic.",
+    attr: "WIL",
+    points: 0.01,
+  },
 };
 const LEGACY_CARE_XP_COST = 50; // Old saves held up to 49 hundredths of CHA per group.
 const careItemDefaults = [

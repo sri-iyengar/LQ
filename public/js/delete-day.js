@@ -62,12 +62,13 @@ function removeDayCare(date) {
     return false;
   });
   state.attrChanges = state.attrChanges.filter((entry) => {
+    // Remove direct Care rewards while keeping earned continuity milestones.
+    const repeatReward = Object.values(repeatableCare).some(
+      (action) => entry.attr === action.attr && entry.label.startsWith(action.name + " · "),
+    );
     if (
       entry.date !== date ||
-      (entry.attr !== "CHA" &&
-        !(
-          entry.attr === "WIL" && entry.label.startsWith(repeatableCare.comfortSteps.name + " · ")
-        )) ||
+      (entry.attr !== "CHA" && !repeatReward) ||
       entry.points <= 0 ||
       entry.label.startsWith("10 qualifying ")
     )
