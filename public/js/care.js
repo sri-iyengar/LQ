@@ -72,9 +72,6 @@ function checkedItems(date, group) {
     .map((x) => ({ ...x, count: careItemCount(date, x) }))
     .filter((x) => x.count > 0);
 }
-function careItemPoints(item) {
-  return item.points * item.count;
-}
 function careItemLabel(item) {
   return item.name + (item.count > 1 ? " ×" + item.count : "");
 }
@@ -93,6 +90,7 @@ function careCount(date, key) {
 
 function careAttributeValue(date, base, attr = "CHA", key) {
   if (attr !== "CHA" || date < CARE_CHA.since) return base;
+  if (base === 0.05) return CARE_CHA.smallReward;
   const scale = key === "socialization" ? CARE_CHA.socialization : CARE_CHA.routine;
   return roundAttribute(base * scale);
 }
@@ -101,13 +99,13 @@ function carePoints(date) {
   if (date < state.careStart && !state.care[date]) return [];
   const record = careRecord(date),
     items = [];
-  const add = (p, label) => {
-    if (p) items.push({ p, label });
+  const add = (p, label, count = 1) => {
+    if (p) items.push({ p, label, count });
   };
   for (const [key, name, , gap] of careDefaults) {
     const checked = key === "bath" ? [] : checkedItems(date, key);
     if (checked.length)
-      for (const item of checked) add(careItemPoints(item), name + " · " + careItemLabel(item));
+      for (const item of checked) add(item.points, name + " · " + careItemLabel(item), item.count);
     else if (record[key]) add(0.1, name + " · completed");
     else if (
       !careFrozen(date, key) &&
@@ -120,14 +118,15 @@ function carePoints(date) {
     const count = repeatCount(date, key);
     if (count)
       items.push({
-        p: roundXP(count * action.points),
+        p: action.points,
+        count,
         key,
         attr: action.attr,
         label: action.name + " · " + count + " completed",
       });
   }
   const brushes = brushCount(date);
-  if (brushes) add(0.05 * brushes, "Brushing · " + brushes + " completed");
+  if (brushes) add(0.05, "Brushing · " + brushes + " completed", brushes);
   if (
     !careFrozen(date, "brush") &&
     !brushed(date) &&
@@ -137,13 +136,13 @@ function carePoints(date) {
     add(-0.2, "Brushing · missed 2-day interval");
 
   const skin = checkedItems(date, "skin");
-  for (const item of skin) add(careItemPoints(item), "Body skincare · " + careItemLabel(item));
+  for (const item of skin) add(item.points, "Body skincare · " + careItemLabel(item), item.count);
   const stage = skinStage(date);
   if (!skin.length && state.skinLists[stage].every((_, i) => record["skin" + stage + "_" + i]))
     add(0.05, "Skincare · completed");
   const gettingReady = checkedItems(date, "extras");
   for (const item of gettingReady)
-    add(careItemPoints(item), "Getting ready · " + careItemLabel(item));
+    add(item.points, "Getting ready · " + careItemLabel(item), item.count);
   if (record.ready && !gettingReady.length) add(0.05, "Getting ready · previous entry");
 
   const wear = WEAR_RULES[record.wear];
@@ -159,10 +158,11 @@ function carePoints(date) {
     !(record.mirror === 0 && careFrozen(date, "mirror"))
   )
     add([-0.1, 0.05, 0.1][record.mirror], "Self-perception · logged");
-  return items.map((item) => ({
+  // Apply the CHA rate per action so two small rewards stay two small rewards.
+  return items.map(({ p, count = 1, ...item }) => ({
     ...item,
-    basePoints: item.p,
-    p: careAttributeValue(date, item.p, item.attr, item.key),
+    basePoints: roundXP(p * count),
+    p: roundAttribute(careAttributeValue(date, p, item.attr, item.key) * count),
   }));
 }
 

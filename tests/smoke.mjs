@@ -839,30 +839,39 @@ function run(sources) {
   t(
     'changeBrushCount(1);changeCareCount("face_wash",1);changeRepeatCount("socialization",1);changeRepeatCount("habitCorrections",1)',
   );
-  assert.equal(t("attributeProjection(gameDay()).CHA"), 0.165);
+  assert.equal(t("attributeProjection(gameDay()).CHA"), 0.161);
   assert.equal(t("attributeProjection(gameDay()).WIL"), 0.01);
   assert.equal(t("state.extraXP"), 0.82);
-  assert(t('$("careChecks").innerHTML.includes("+0.005 CHA · +0.1 XP per session")'));
+  assert(t('$("careChecks").innerHTML.includes("+0.001 CHA · +0.1 XP per session")'));
   assert(t('$("careChecks").innerHTML.includes("+0.10 CHA · +0.4 XP")'));
   const beforeChaReload = t("JSON.stringify(state)");
   t("state=migrate(JSON.parse(localStorage.getItem(KEY)));upgradeCareXP()");
   assert.equal(t("JSON.stringify(state)"), beforeChaReload);
   t("nextFreezeDay()");
-  assert.equal(t("state.attrScores.CHA"), 0.165);
-  assert.equal(t('scoreDays("2026-12-27")[0].totals.get("CHA")'), 0.115);
-  assert.equal(t('previewDayDeletion("2026-12-27").cha'), 0.115);
+  assert.equal(t("state.attrScores.CHA"), 0.161);
+  assert.equal(t('scoreDays("2026-12-27")[0].totals.get("CHA")'), 0.111);
+  assert.equal(t('previewDayDeletion("2026-12-27").cha'), 0.111);
   assert(t('addPastCare("2026-12-26","brush",2)'));
-  assert.equal(t("state.attrScores.CHA"), 0.215);
+  assert.equal(t("state.attrScores.CHA"), 0.211);
   assert(t('addPastCare("2026-12-27","brush",2)'));
-  assert.equal(t("state.attrScores.CHA"), 0.22);
+  assert.equal(t("state.attrScores.CHA"), 0.212);
   assert.equal(t("state.extraXP"), 1.02);
   assert(t('addPastCare("2026-12-27","socialization",2)'));
-  assert.equal(t("state.attrScores.CHA"), 0.32);
+  assert.equal(t("state.attrScores.CHA"), 0.312);
   assert.equal(t("state.extraXP"), 1.42);
   assert(t('addPastCare("2026-12-27","mirror",0)'));
-  assert.equal(t("state.attrScores.CHA"), 0.31);
+  assert.equal(t("state.attrScores.CHA"), 0.302);
   assert.equal(t("state.extraXP"), 1.42);
   assert(t("validate(state)"));
+  t(
+    'state=fresh("2026-12-27");changeBrushCount(3);changeCareCount("face_toner",1);changeCareCount("face_toner",1)',
+  );
+  assert.equal(t("attributeProjection(gameDay()).CHA"), 0.005);
+  assert.equal(t("xpTotal()"), 0.5);
+  t('setCare("mirror",1);changeRepeatCount("comfortSteps",1)');
+  assert.equal(t("attributeProjection(gameDay()).CHA"), 0.006);
+  assert.equal(t("attributeProjection(gameDay()).WIL"), 0.05);
+  assert.equal(t("xpTotal()"), 0.6);
   t('state=fresh("2026-12-27");advanceDay("2026-12-30")');
   assert(t('state.attrChanges.some(x=>x.attr==="CHA" && x.points===-0.02)'));
   // Previously banked fractions and edits to the open day must survive every reload.
@@ -1007,7 +1016,7 @@ function run(sources) {
   t('state.penaltyStart="2026-12-27"; state=migrate(state)');
   assert.equal(t("state.penaltyStart"), "2026-12-26");
   assert(t("validate(state)"));
-  for (const [wear, expected] of [-0.025, -0.01, 0.005, 0.01].entries()) {
+  for (const [wear, expected] of [-0.025, -0.01, 0.001, 0.01].entries()) {
     t(`state.care["2026-12-27"]={wear:${wear}}`);
     assert.equal(
       t('carePoints("2026-12-27").find(p=>p.label.startsWith("Invisalign")).p'),

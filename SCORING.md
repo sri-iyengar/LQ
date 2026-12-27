@@ -48,9 +48,9 @@ Start at 4,000 steps. Hit that goal on 10 consecutive game days to unlock 5,000 
 ## Attributes
 
 - Each ten qualifying days for an active attribute earn one point. A regular day with at least two qualifying activities and no qualifying consistency penalty counts toward END. Every ten such days earn one END point.
-- From the 27 December 2026 game date, routine Care earns or deducts 10% of its original CHA. Socialization earns 50%. Late entries use the rate for their recorded date. The original base values still determine XP. WIL stays unchanged.
-- Each repeat counts separately. Brushing (+0.005) and a face wash (+0.010) together add +0.015 CHA and +0.30 base XP. A missed Care interval costs 0.020 CHA.
-- Wear contributes −0.025, −0.010, +0.005 or +0.010 CHA in ascending bracket order. Self-perception contributes −0.010, +0.005 or +0.010 CHA.
+- From the 27 December 2026 game date, each Care action with an original +0.05 CHA reward earns +0.001 CHA. Socialization earns 50% of its original CHA. Other routine Care rewards and deductions use 10%. Late entries use the rate for their recorded date. The original base values still determine XP. WIL stays unchanged.
+- Each repeat counts separately. Brushing (+0.001) and a face wash (+0.010) together add +0.011 CHA and +0.30 base XP. A missed Care interval costs 0.020 CHA.
+- Wear contributes −0.025, −0.010, +0.001 or +0.010 CHA in ascending bracket order. Self-perception contributes −0.010, +0.001 or +0.010 CHA.
 - See [care.js](public/js/care.js) for care items and missed intervals. [Late entries](public/js/past-logs.js) credit the difference without replaying a closed day.
 
 ## Willpower from continuity

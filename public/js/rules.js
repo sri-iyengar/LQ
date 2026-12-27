@@ -42,7 +42,7 @@ const careGroupNames = {
 const careXPNames = { essentials: "Daily essentials", ...careGroupNames };
 const CARE_XP_PER_POINT = 2;
 // Scale only the CHA awarded for a Care entry. Saved base values still price XP.
-const CARE_CHA = { since: "2026-12-27", routine: 0.1, socialization: 0.5 };
+const CARE_CHA = { since: "2026-12-27", routine: 0.1, socialization: 0.5, smallReward: 0.001 };
 const repeatableCare = {
   socialization: {
     name: "Socialization",
