@@ -58,18 +58,17 @@ function renderCare() {
     Number(c.wear >= 0) +
     Number(c.mirror >= 0) +
     state.careItems.reduce((sum, item) => sum + careItemCount(d, item), 0);
+  $("careQuest").classList.toggle("done", logged > 0);
   $("careQuest").textContent = logged
-    ? logged + (logged === 1 ? " entry today" : " entries today")
+    ? logged +
+      (logged === 1 ? " entry today" : " entries today") +
+      " · ✓ · " +
+      fmt(roundXP(actionsToday)) +
+      " XP"
     : "Not logged today";
   const wearNote = wear ? " · Invisalign " + signedXP(wear) + " at day close" : "";
   $("careQuestScore").textContent =
-    signedXP(roundXP(actionsToday)) +
-    " earned · " +
-    (pending > 0 ? "+" : "") +
-    fmt(pending) +
-    " CHA pending" +
-    willText +
-    wearNote;
+    (pending > 0 ? "+" : "") + fmt(pending) + " CHA pending" + willText + wearNote;
   $("careXPNote").textContent =
     "Actions today " +
     signedXP(roundXP(actionsToday)) +
@@ -85,8 +84,9 @@ function renderCare() {
       .reduce((sum, x) => sum + x.xp, 0);
     $("careScore").textContent = fmt(cha);
     $("careHint").textContent = "Recorded CHA change · " + d;
-    $("careQuest").textContent = logged + " logged · " + d;
-    $("careQuestScore").textContent = signedXP(dayXP) + " · " + fmt(cha) + " CHA" + willText;
+    $("careQuest").textContent =
+      logged + " logged · " + d + (logged ? " · ✓" : "") + " · " + fmt(roundXP(dayXP)) + " XP";
+    $("careQuestScore").textContent = fmt(cha) + " CHA" + willText;
     $("careXPValue").textContent = signedXP(dayXP);
     $("careXPNote").textContent = "Recorded for this date. New entries apply immediately.";
   }

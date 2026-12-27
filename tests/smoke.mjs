@@ -932,8 +932,11 @@ function run(sources) {
   assert(!t('$("careChecks").innerHTML.includes("credits")'));
   assert(!t('$("careChecks").innerHTML.includes("toward next XP")'));
   t('setCare("wear", 3)');
-  assert.equal(t('$("careQuest").textContent'), "1 entry today");
+  assert.equal(t('$("careQuest").textContent'), "1 entry today · ✓ · 0 XP");
   assert(t('$("careQuestScore").textContent.includes("+0.5 XP")'));
+  t('setCare("habitCorrections",17)');
+  assert.equal(t('$("careQuest").textContent'), "18 entries today · ✓ · 0.34 XP");
+  t('setCare("habitCorrections",0)');
   const goal = () => t("requirements(walker, gameDay()).min");
   const nextDay = () => t("advanceDay(dayAdd(gameDay(),1))");
   for (let day = 1; day <= 31; day++) {
