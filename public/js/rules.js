@@ -4,7 +4,13 @@ const JOURNEY_END = "2027-12-31";
 const SPROUT_LEVEL = 1;
 const WALKING_GOALS = [4000, 5000, 6000];
 const WALKING_STREAK_DAYS = 10;
-const MISS_PAIR_WINDOW = 7;
+const MISS_WINDOW = 7;
+// Count the miss being settled plus the preceding six game dates.
+function missPenalty(count) {
+  if (count < 2) return null;
+  if (count === 2) return { label: "Mild penalty", xp: 0.5, end: 0.1 };
+  return { label: "Heavy penalty", xp: count === 3 ? 1.5 : 2 * (count - 3), end: 0.4 };
+}
 const WILLPOWER = { days: 10, overall: 0.5, perQuest: 1 };
 const definitions = [
   ["Walking", "🚶", "none", 0, 10, 1],

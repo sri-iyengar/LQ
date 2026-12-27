@@ -35,17 +35,24 @@ function closeDay(date, loggedDay) {
       }
       continue;
     }
-    if (usesMissPairs(activity)) {
-      const first = pendingMiss(activity, date);
-      if (did(activity, date)) {
-        activity.unpairedMiss = first;
-      } else if (!first) {
-        activity.unpairedMiss = date;
-      } else {
-        activity.unpairedMiss = null;
-        const reason = activity.name + " · Missed minimum on " + first + " and " + date;
-        adjust(date, reason, -1, activity);
-        addAttr(date, "END", -0.25, reason);
+    if (usesRollingMisses(activity)) {
+      const misses = recentMisses(activity, date);
+      delete activity.unpairedMiss;
+      activity.missedDates = misses;
+      if (did(activity, date)) continue;
+      misses.push(date);
+      const penalty = missPenalty(misses.length);
+      if (penalty) {
+        const reason =
+          activity.name +
+          " · " +
+          penalty.label +
+          " · " +
+          misses.length +
+          " misses in 7 days from " +
+          misses[0];
+        adjust(date, reason, -penalty.xp, activity);
+        addAttr(date, "END", -penalty.end, reason);
         penalized = true;
       }
       continue;

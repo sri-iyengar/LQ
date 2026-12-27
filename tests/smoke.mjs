@@ -307,7 +307,7 @@ function run(sources) {
   assert.equal(t('active().find(a=>a.name==="Study").lost'), 0);
   assert.equal(t('active().find(a=>a.name==="Walking").lost'), 1);
   t("nextFreezeDay()");
-  assert.equal(t('active().find(a=>a.name==="Study").lost'), 1);
+  assert.equal(t('active().find(a=>a.name==="Study").lost'), 0.5);
   assert(t("validate(state)"));
   t(
     'freezeGame();buyFreeze("task");buyFreeze("day");const freezeWalk=()=>active().find(a=>a.schedule==="walking");logSteps(freezeWalk(),4000);nextFreezeDay();freezeQuest("Walking");nextFreezeDay();changeFreeze(gameDay(),"day");nextFreezeDay()',
@@ -477,24 +477,24 @@ function run(sources) {
   for (const [i, minutes] of [30, 0, 30, 10, 30, 0, 0].entries()) {
     if (minutes) t(`logActivity(study().id,${minutes})`);
     if (i === 3) {
-      assert(t('ruleStatus(study()).includes("−1 XP")'));
+      assert(t('ruleStatus(study()).includes("−0.5 XP, −0.1 END")'));
       assert.equal(t("studyCharges().length"), 0);
     }
     t("advanceDay(dayAdd(gameDay(),1));state=migrate(JSON.parse(localStorage.getItem(KEY)))");
     assert(t("validate(state)"));
   }
-  assert.equal(t("studyCharges().map(e=>e.date).join()"), "2026-12-24,2026-12-27");
-  assert.equal(t("study().lost"), 2);
+  assert.equal(t("studyCharges().map(e=>e.date).join()"), "2026-12-24,2026-12-26,2026-12-27");
+  assert.equal(t("study().lost"), 4);
   assert.equal(
     t(
       'state.attrChanges.filter(e=>e.label.startsWith("Study ·") && e.attr==="END").reduce((n,e)=>n+e.points,0)',
     ),
-    -0.5,
+    -0.9,
   );
-  assert.equal(t("pendingMiss(study(),gameDay())"), null);
-  assert.equal(t("active().filter(usesMissPairs).length"), 3);
+  assert.equal(t("recentMisses(study(),gameDay()).length"), 4);
+  assert.equal(t("active().filter(usesRollingMisses).length"), 3);
   assert(!t("advanceDay(gameDay())"));
-  assert.equal(t("studyCharges().length"), 2);
+  assert.equal(t("studyCharges().length"), 3);
   // The seventh date counts, the eighth does not.
   for (const distance of [6, 7]) {
     t('state=fresh("2026-12-21");advanceDay("2026-12-22")');
@@ -503,18 +503,18 @@ function run(sources) {
     t("advanceDay(dayAdd(gameDay(),1))");
     assert.equal(t("studyCharges().length"), distance === 6 ? 1 : 0);
   }
-  // A late entry clears an unused miss. A multi-day jump still consumes pairs once.
+  // A late qualifying entry clears a pending miss before the next close.
   t(
     'state=fresh("2026-12-21");advanceDay("2026-12-22");addPastSession("2026-12-21",study().id,30);advanceDay("2026-12-23")',
   );
   assert.equal(t("studyCharges().length"), 0);
   t('advanceDay("2026-12-26")');
-  assert.equal(t("studyCharges().length"), 2);
+  assert.equal(t("studyCharges().length"), 3);
   t(
     'state=fresh("2026-12-21");state.gameDay="2026-12-23";adjust("2026-12-22","Study · missed 2-day interval",-1,study());advanceDay("2026-12-24")',
   );
   assert.equal(t("studyCharges().length"), 1);
-  assert.equal(t("study().unpairedMiss"), "2026-12-23");
+  assert.equal(t("study().missedDates.join()"), "2026-12-23");
   t(
     'state=fresh("2026-12-21");const custom={...study(),id:"custom",name:"Practice",schedule:"fixed",minimum:15,starts:"2026-12-22"};state.activities.push(custom);advanceDay("2026-12-23")',
   );
@@ -522,8 +522,57 @@ function run(sources) {
   t(
     'logActivity(custom.id,15);advanceDay("2026-12-24");logActivity(custom.id,14);advanceDay("2026-12-25")',
   );
-  assert.equal(t("custom.lost"), 1);
-  assert.equal(t("custom.unpairedMiss"), null);
+  assert.equal(t("custom.lost"), 0.5);
+  assert.equal(t("custom.missedDates.join()"), "2026-12-22,2026-12-24");
+  // Skipping a week escalates per quest. Day eight drops day one from the window.
+  t('state=fresh("2026-12-21");advanceDay("2026-12-28")');
+  for (const name of ["Study", "Meditate", "Clean / Organize"]) {
+    assert.equal(t(`skillByName("${name}").lost`), 22);
+    assert.equal(
+      t(`state.adjustments.filter(e=>e.label.startsWith("${name} ·")).map(e=>e.xp).join()`),
+      "-0.5,-1.5,-2,-4,-6,-8",
+    );
+    assert.equal(
+      t(
+        `state.attrChanges.filter(e=>e.attr==="END" && e.label.startsWith("${name} ·")).map(e=>e.points).join()`,
+      ),
+      "-0.1,-0.4,-0.4,-0.4,-0.4,-0.4",
+    );
+  }
+  assert(t('ruleStatus(study()).includes("−8 XP")'));
+  assert(t("validate(state)"));
+  t("nextFreezeDay()");
+  assert.equal(t("study().lost"), 30);
+  assert.equal(t("study().missedDates.length"), 7);
+  assert.equal(t('penaltyHistory().find(row=>row.category==="Study").attribute.points'), -0.4);
+  // A miss expires even after a mild charge. The next miss is mild again.
+  t('state=fresh("2026-12-21");advanceDay("2026-12-23")');
+  for (let i = 0; i < 5; i++) t("logActivity(study().id,30);nextFreezeDay()");
+  assert.equal(t("recentMisses(study(),gameDay()).join()"), "2026-12-22");
+  t("nextFreezeDay()");
+  assert.equal(t("studyCharges().map(e=>e.xp).join()"), "-0.5,-0.5");
+  // Existing saves can have one unused miss, including one from before the update.
+  t(`state=fresh("2026-12-26");state.gameDay="2026-12-27";
+    study().unpairedMiss="2026-12-26";
+    state=migrate(JSON.parse(JSON.stringify(state)));
+    logActivity(study().id,30);nextFreezeDay()`);
+  assert.equal(t("recentMisses(study(),gameDay()).join()"), "2026-12-26");
+  assert(t('ruleStatus(study()).includes("2027-01-02")'));
+  assert.equal(t("studyCharges().length"), 0);
+  assert(t("validate(state)"));
+  t("nextFreezeDay()");
+  assert.equal(t("studyCharges().length"), 1);
+  assert(t('addPastSession("2026-12-26",study().id,30)'));
+  assert.equal(t("recentMisses(study(),gameDay()).join()"), "2026-12-28");
+  assert.equal(t("studyCharges().length"), 1);
+  assert(t("validate(state)"));
+  for (const invalid of [["2026-12-28", "2026-12-28"], ["2026-12-29"], ["bad"]]) {
+    assert(
+      !t(
+        `validate({...state,activities:state.activities.map(a=>({...a,missedDates:${JSON.stringify(invalid)}}))})`,
+      ),
+    );
+  }
   t('state=fresh("2026-12-20");logDialog(ENT)');
   assert(t('$("timeChoices").innerHTML.includes(">60 min</button>")'));
   assert(!t('$("timeChoices").innerHTML.includes(" hr")'));

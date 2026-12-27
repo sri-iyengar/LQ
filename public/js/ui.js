@@ -713,11 +713,23 @@ function ruleStatus(a) {
       (stage.promote ? " · " + e.qualified + "/" + stage.promote + " to advance" : "")
     );
   }
-  if (usesMissPairs(a)) {
-    const first = pendingMiss(a, gameDay());
-    if (!first) return "No pending miss · Penalty for 2 misses in 7 days";
-    const status = did(a, gameDay()) ? "Today complete" : "Miss today: −1 XP, −0.25 END";
-    return "1 miss · Expires " + dayAdd(first, MISS_PAIR_WINDOW) + " · " + status;
+  if (usesRollingMisses(a)) {
+    const misses = recentMisses(a, gameDay());
+    const count = misses.length;
+    const summary = count
+      ? count +
+        (count === 1 ? " miss" : " misses") +
+        " in 7 days · Oldest expires " +
+        dayAdd(misses[0], MISS_WINDOW)
+      : "No misses in 7 days";
+    if (did(a, gameDay())) return summary + " · Today complete";
+    const penalty = missPenalty(count + 1);
+    return (
+      summary +
+      (penalty
+        ? " · Miss today: −" + fmt(penalty.xp) + " XP, −" + fmt(penalty.end) + " END"
+        : " · First miss is free")
+    );
   }
   const start = [a.starts, a.activation, state.journey.start].sort().at(-1),
     idle = idleRun(
