@@ -120,12 +120,13 @@ function canEditTime(log) {
   return log.steps === undefined && (!isProductive(log.activity) || log.date === gameDay());
 }
 
-function editTime(id, minutes, note) {
+function editTime(id, minutes, note, bankExtra) {
   const log = state.logs.find((entry) => entry.id === id);
   if (!log || !canEditTime(log) || !Number.isInteger(minutes) || minutes < 0 || minutes > 1440)
     return false;
   if (isProductive(log.activity) && !log.journalTime) {
-    if (minutes === log.minutes) return true;
+    if (log.cleanBank < 0 && minutes) return false;
+    if (minutes === log.minutes && !log.cleanBank && !bankExtra) return true;
     // Reconstruct the open day's starting carry. Never rewrite a settled session.
     const activity = state.activities.find((a) => a.id === log.activity);
     if (!activity || activity.archived || !activity.rate) return false;
@@ -134,14 +135,51 @@ function editTime(id, minutes, note) {
     if (!Number.isInteger(carry) || carry < 0 || carry >= activity.step) return false;
     activity.carry = carry;
     const earlier = [];
+    const cleaning = isCleaning(activity);
+    let balance = cleaning
+      ? cleaningBank(activity).balance - sessions.reduce((n, l) => n + (l.cleanBank || 0), 0)
+      : 0;
+    let remaining = activity.minimum;
     for (const session of sessions) {
       const duration = session === log ? minutes : session.minutes;
-      const award = duration
-        ? scoreMinutes(activity, log.date, duration, xpFactor(), earlier, activity.carry)
-        : { xp: 0, carryDelta: 0 };
+      // Rebuild the open day's transfers alongside its awards. Never create
+      // new withdrawals or increase a different session's deposit.
+      let transfer = 0;
+      if (cleaning) {
+        if (session.cleanBank < 0) {
+          if (session !== log) transfer = -Math.min(remaining, -session.cleanBank);
+        } else {
+          const requested =
+            session === log && bankExtra !== undefined
+              ? bankExtra
+                ? duration
+                : 0
+              : session.cleanBank || 0;
+          transfer = Math.max(
+            0,
+            Math.min(requested, duration - remaining, CLEAN_BANK_LIMIT - balance),
+          );
+        }
+        balance += transfer;
+        remaining = Math.max(0, remaining - duration + transfer);
+        if (transfer) session.cleanBank = transfer;
+        else delete session.cleanBank;
+      }
+      const award =
+        duration || transfer
+          ? scoreMinutes(
+              activity,
+              log.date,
+              duration - transfer,
+              xpFactor(),
+              earlier,
+              activity.carry,
+            )
+          : { xp: 0, carryDelta: 0 };
       applyTimedAward(activity, award, session.xp);
       Object.assign(session, award, { minutes: duration });
-      if (duration) earlier.push(session);
+      if (duration || transfer) earlier.push(session);
+      else if (session !== log) state.logs.splice(state.logs.indexOf(session), 1);
     }
   }
   if (minutes) {
@@ -171,17 +209,39 @@ function editTime(id, minutes, note) {
 function timeDialog(id) {
   const log = state.logs.find((l) => l.id === id);
   if (!log || !canEditTime(log)) return;
+  if (log.cleanBank < 0) {
+    openDialog(`<h2>Return ${-log.cleanBank} min to the Cleaning Bank?</h2>
+      <p class="muted">Today’s XP and cleaning requirement will update.</p>
+      <div class="form-actions"><button id="keepCleaning">Cancel</button>
+      <button class="primary" id="returnCleaning">Return minutes</button></div>`);
+    $("keepCleaning").onclick = closeDialog;
+    $("returnCleaning").onclick = () => {
+      if (editTime(id, 0)) closeDialog();
+    };
+    return;
+  }
   const life = log.activity === LIFE;
+  const cleaning = isCleaning(state.activities.find((a) => a.id === log.activity));
   openDialog(`<h2>Edit ${life ? "Life" : "session"} · ${esc(log.date)}</h2>
     <form id="editTimeForm">${durationField("editMinutes", "Duration")}
+    ${cleaning ? '<label><input type="checkbox" id="editBank"> Bank extra minutes after the daily minimum</label>' : ""}
     ${life ? '<div class="field"><label for="editLifeNote">Note (optional)</label><input id="editLifeNote" maxlength="300" placeholder="Add a note"></div>' : ""}
     <p class="muted" id="timeEditHint">${log.journalTime ? "Changing or deleting time leaves the Journaling checkbox unchanged." : life ? "Life counts toward your time budget only." : isProductive(log.activity) ? "This updates today's activity XP and minutes." : "Closed penalties and the entertainment bank stay unchanged."}</p>
     <div class="form-actions"><button class="primary" type="submit">Save</button>
     <button class="danger" id="removeSession" type="button">Delete</button></div></form>`);
   bindDuration("editMinutes", log.minutes);
+  if (cleaning) $("editBank").checked = log.cleanBank > 0;
   if (life) $("editLifeNote").value = log.note;
   function apply(minutes) {
-    if (editTime(id, minutes, life ? $("editLifeNote").value : undefined)) closeDialog();
+    if (
+      editTime(
+        id,
+        minutes,
+        life ? $("editLifeNote").value : undefined,
+        cleaning ? $("editBank").checked : undefined,
+      )
+    )
+      closeDialog();
     else
       $("timeEditHint").textContent =
         "This edit would change previously settled XP. No changes saved.";

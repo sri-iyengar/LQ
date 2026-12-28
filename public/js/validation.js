@@ -56,9 +56,11 @@ function validateV2(s, fractionalXP = false) {
         str(l.id) &&
         (ids.has(l.activity) || (s.version === 2 && !isProductive(l.activity))) &&
         dt(l.date) &&
-        (l.journal === true
-          ? l.minutes === 0 && [0.5, 1].includes(l.xp) && l.started === undefined
-          : int(l.minutes, 1, 1440)) &&
+        (l.cleanBank < 0 && fractionalXP
+          ? l.minutes === 0 && l.started === undefined
+          : l.journal === true
+            ? l.minutes === 0 && [0.5, 1].includes(l.xp) && l.started === undefined
+            : int(l.minutes, 1, 1440)) &&
         num(l.xp, 0) &&
         (l.activity !== LIFE || l.xp === 0) &&
         (l.started === undefined || (Number.isSafeInteger(l.started) && l.started >= 0)) &&
@@ -141,11 +143,59 @@ function validateV2(s, fractionalXP = false) {
   );
 }
 
+// Validate the running balance in game-date order. Deposits cannot cover
+// their own date, and withdrawals can only fill the outstanding minimum.
+function validCleaningBank(s) {
+  const transfers = s.logs.filter((l) => l?.cleanBank !== undefined);
+  if (!transfers.length) return true;
+  const ids = new Set(transfers.map((l) => l.activity));
+  for (const id of ids) {
+    const a = s.activities.find((a) => a?.id === id);
+    if (!isCleaning(a)) return false;
+    let balance = 0,
+      date,
+      available,
+      remaining;
+    const logs = s.logs
+      .filter((l) => l?.activity === id)
+      .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+    for (const log of logs) {
+      if (log.date !== date) {
+        date = log.date;
+        available = balance;
+        remaining = a.minimum;
+      }
+      if (log.cleanBank !== undefined) {
+        const amount = log.cleanBank;
+        if (
+          !Number.isInteger(amount) ||
+          !amount ||
+          date > s.gameDay ||
+          log.steps !== undefined ||
+          log.journal ||
+          log.journalTime ||
+          !Number.isInteger(log.carryDelta)
+        )
+          return false;
+        if (amount < 0) {
+          if (log.minutes !== 0 || -amount > remaining || -amount > available) return false;
+          available += amount;
+        } else if (amount > log.minutes - remaining || (log.minutes === amount && log.xp !== 0))
+          return false;
+        balance += amount;
+        if (balance < 0 || balance > CLEAN_BANK_LIMIT) return false;
+      }
+      remaining = Math.max(0, remaining - creditedMinutes(log));
+    }
+  }
+  return true;
+}
+
 function validate(s) {
   if (!s || ![1, 2, 3].includes(s.version)) return false;
   if (s.levelUpAt !== undefined && (!Number.isSafeInteger(s.levelUpAt) || s.levelUpAt < 0))
     return false;
-  if (s.version !== 3) return validateV2(s);
+  if (s.version !== 3) return validateV2(s) && s.logs.every((l) => l.cleanBank === undefined);
   const int = (n, min = 0, max = 1e9) => Number.isInteger(n) && n >= min && n <= max,
     dt = (x) =>
       typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) && Number.isFinite(ordinal(x)),
@@ -207,7 +257,7 @@ function validate(s) {
     return false;
   if (!validateV2({ ...s, version: 2, logs: s.logs.filter((l) => l.steps === undefined) }, true))
     return false;
-  if (!validFreezes(s)) return false;
+  if (!validFreezes(s) || !validCleaningBank(s)) return false;
   if (
     !dt(s.attrStart) ||
     !dt(s.careStart) ||

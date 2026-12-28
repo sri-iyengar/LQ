@@ -68,6 +68,8 @@ Choose **Today → Past day** or select an earlier date on the calendar. Enter t
 
 ### Take a break
 
+For **Clean / Organize**, enter more than today’s remaining minimum or finish a longer timer. Choose immediate XP or bank the excess for later. **Use bank** on the quest covers up to the remaining requirement. To undo a withdrawal, open **Activity history → Edit** before starting the next day. See the [Cleaning Bank rules](SCORING.md#cleaning-bank).
+
 In **Rewards → Freezes**, keep your eggs for purchases or exchange one egg for three task freezes or one full-day freeze. Confirming the exchange spends the egg permanently. Unused freezes stay available after Collapse.
 
 Use **Today → Freezes** to protect one task or the whole open date. You can undo a use until you close that date. Undo returns the freeze to your inventory. To switch from individual tasks to a full day, undo those tasks first. When catching up, open each date in turn before freezing it. **Jump** does not automatically spend freezes. Review past uses under **Rewards → Freeze history**.

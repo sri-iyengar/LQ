@@ -24,7 +24,11 @@ function scoreDays(dateFilter = "", type = "") {
         : session.steps === undefined
           ? duration(session.minutes)
           : fmt(session.steps) + " steps";
-      record(session.date, "XP", session.xp, activity + " · " + effort);
+      const description =
+        session.cleanBank < 0
+          ? bankDescription(session.cleanBank)
+          : effort + (session.cleanBank ? " · " + bankDescription(session.cleanBank) : "");
+      record(session.date, "XP", session.xp, activity + " · " + description);
     }
     for (const { date, label, xp, wearReason } of state.adjustments) {
       const wear =
