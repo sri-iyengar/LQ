@@ -192,6 +192,75 @@ function run(sources) {
   assert.equal(t("xpTotal()"), 1.67);
   t('adjust(gameDay(),"Penalty",-1,skillByName("Clean / Organize"))');
   assert(t("validate(state)"));
+  // Bank actual extra cleaning once. Redeemed minutes qualify without adding clock time.
+  t(`resetTimed();
+    const cleaner=()=>skillByName("Clean / Organize");
+    const cleanBalance=()=>cleaningBank(cleaner()).balance;
+    const cleanLog=(minutes,mode="bank")=>logActivity(cleaner().id,minutes,"",undefined,mode);
+    const redeemClean=()=>cleanLog(0,"use");
+    logDialog(cleaner().id);$("minutes").value="25";$("minutes").oninput()`);
+  assert.match(t('$("bankExtra").textContent'), /Bank 10 min/);
+  t('$("logForm").onsubmit({preventDefault(){},submitter:{id:"bankExtra"}})');
+  assert.equal(t("cleanBalance()"), 10);
+  assert.equal(t("cleaner().xp"), 1);
+  assert.equal(t("timeBudget(gameDay()).used"), 25);
+  assert(!t("redeemClean()"));
+  assert(!t('logActivity(questId("Study"),45,"",undefined,"bank")'));
+  t("nextFreezeDay();state=migrate(JSON.parse(localStorage.getItem(KEY)))");
+  assert(t("validate(state)"));
+  assert.match(t('$("tasks").innerHTML'), /5 min left after use/);
+  t('useCleaningDialog(cleaner().id);$("confirmUseClean").onclick()');
+  assert.equal(t("timeBudget(gameDay()).used"), 0);
+  assert.equal(t("cleaner().xp"), 1);
+  assert.equal(t("cleanBalance()"), 0);
+  assert(!t("did(cleaner(),gameDay())"));
+  t('cleanLog(5,"earn")');
+  assert(t("did(cleaner(),gameDay()) && validate(state)"));
+  assert.equal(t("cleaner().xp"), 2);
+  assert.equal(t("timeBudget(gameDay()).used"), 5);
+  assert.equal(t('historyReport("week").totals.get(cleaner().id)'), 30);
+  t("resetTimed();cleanLog(45);nextFreezeDay();redeemClean()");
+  assert(t("did(cleaner(),gameDay()) && validate(state)"));
+  assert(!t("redeemClean()"));
+  assert.equal(t("cleanBalance()"), 15);
+  assert.equal(t("timeBudget(gameDay()).used"), 0);
+  assert.equal(t("cleaner().xp"), 2);
+  assert.throws(() => t('previewDayDeletion("2026-12-27")'), /Cleaning Bank/);
+  t('timeDialog(state.logs.at(-1).id);$("returnCleaning").onclick()');
+  assert.equal(t("cleanBalance()"), 30);
+  assert.equal(t("cleaner().xp"), 1);
+  t("redeemClean();nextFreezeDay();redeemClean();nextFreezeDay()");
+  assert.equal(t("cleanBalance()"), 0);
+  assert.equal(t("cleaner().xp"), 3);
+  assert.equal(t("recentMisses(cleaner(),gameDay()).length"), 0);
+  assert.equal(t("adjacentDays(gameDay(),-1,cleaner().id)"), 3);
+  assert(t("validate(state)"));
+  t("resetTimed();cleanLog(135)");
+  assert.equal(t("cleanBalance()"), 105);
+  assert.equal(t("cleaner().xp"), 2);
+  assert(!t("validate({...state,logs:[{...state.logs[0],cleanBank:106}]})"));
+  assert(!t("validate({...state,logs:[{...state.logs[0],minutes:0,cleanBank:-15}]})"));
+  t("editTime(state.logs[0].id,25)");
+  assert.equal(t("cleanBalance()"), 10);
+  assert.equal(t("cleaner().xp"), 1);
+  t("editTime(state.logs[0].id,25,undefined,false)");
+  assert.equal(t("cleaner().xp"), 1.67);
+  assert.equal(t("cleanBalance()"), 0);
+  t(
+    'resetTimed();cleanLog(10,"earn");cleanLog(20);nextFreezeDay();cleanLog(5,"earn");redeemClean()',
+  );
+  assert.equal(t("cleaner().xp"), 2);
+  assert.equal(t("cleanBalance()"), 5);
+  t("editTime(state.logs.at(-2).id,15)");
+  assert.equal(t("cleanBalance()"), 15);
+  assert(t("validate(state)"));
+  t(
+    'resetTimed();state.timer={activity:cleaner().id,started:Date.now()-2700000};$("finishTimer").onclick();$("bankClean").onclick()',
+  );
+  assert(t("!state.timer && cleanBalance()===30 && validate(state)"));
+  t("nextFreezeDay();nextFreezeDay()");
+  assert.equal(t("cleanBalance()"), 30);
+  assert.equal(t("recentMisses(cleaner(),gameDay()).length"), 1);
   t('resetTimed();state.gameDay="2027-04-01";playMinutes("Meditate",15)');
   assert.equal(t("xpTotal()"), 0);
   t('playMinutes("Meditate",16)');
@@ -866,6 +935,42 @@ function run(sources) {
   assert(t('$("careChecks").innerHTML.includes("0.1 XP today")'));
   t('selectDate("2026-12-26")');
   assert.equal(t('$("careXPValue").textContent'), "+0.45 XP");
+  t("selectDate(gameDay())");
+
+  t(`state=fresh("2026-12-27");
+    changeCareCount("face_wash",1);changeCareCount("face_wash",1);
+    changeCareCount("face_oil",1);changeCareCount("skin_oil",1);
+    advanceDay("2026-12-28");selectDate("2026-12-27");
+    const originalCare=JSON.stringify(state), beforeRemoval=xpTotal(), beforeCHA=state.attrScores.CHA;
+    const washCount=()=>careItemCount(viewDate(),state.careItems.find(x=>x.id==="face_wash"));
+    const minusWash=()=>changeCareCount("face_wash",-1);
+    const removeWash=()=>{minusWash();$("removeOneCare").onclick()};
+    minusWash()`);
+  assert.match(t('$("dialogBody").innerHTML'), /2 → 1 sessions · −0.2 XP · −0.01 CHA/);
+  t('$("cancelCareRemoval").onclick()');
+  assert(t("JSON.stringify(state)===originalCare"));
+  t('removeWash();$("removeOneCare").onclick()');
+  assert.equal(t("washCount()"), 1);
+  assert.equal(t("roundXP(beforeRemoval-xpTotal())"), 0.2);
+  assert.equal(t("roundAttribute(beforeCHA-state.attrScores.CHA)"), 0.01);
+  assert(t("careRecord(viewDate()).careitem_face_oil && careRecord(viewDate()).careitem_skin_oil"));
+  assert(
+    t(
+      `["collapse","highest","bank","redemptions"].every(k=>JSON.stringify(state[k])===JSON.stringify(JSON.parse(originalCare)[k]))`,
+    ),
+  );
+  assert(t('state.adjustments.some(a=>a.label==="Face care · Wash · care XP" && a.xp===0.2)'));
+  t(
+    'state=migrate(JSON.parse(localStorage.getItem(KEY)));changeCareCount("face_wash",1);removeWash()',
+  );
+  assert.equal(t("washCount()"), 1);
+  assert.equal(t("roundXP(beforeRemoval-xpTotal())"), 0.2);
+  t("removeWash()");
+  assert.equal(t("washCount()"), 0);
+  t('addPastCare(viewDate(),"face_wash",2);removeWash()');
+  assert.equal(t("washCount()"), 1);
+  assert.equal(t("roundXP(beforeRemoval-xpTotal())"), 0.2);
+  assert(t("validate(state)"));
   t("selectDate(gameDay())");
 
   t('state=fresh("2026-12-26");setCare("socialization",true);setCare("socialization",true)');

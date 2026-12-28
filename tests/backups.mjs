@@ -140,6 +140,14 @@ try {
   assert.equal((await readdir(join(local, "Conflicts"))).length, 2);
   assert(!pendingCache.has("lifeQuest.v1.pending"));
   console.log("PASS: shared game, stale browser, concurrent edits and empty browser recovery.");
+  const cleaningTab = await browser();
+  await cleaningTab(`const clean=state.activities.find(isCleaning);
+    clean.xp=clean.lifetimeXp=2;
+    state.logs.push(
+      {id:"work",activity:clean.id,date:"2026-12-27",minutes:30,cleanBank:15,xp:1,carryDelta:0,note:""},
+      {id:"use",activity:clean.id,date:"2026-12-28",minutes:0,cleanBank:-15,xp:1,carryDelta:0,note:""}
+    );save();writeBackup()`);
+  assert.equal((await browser())("state.logs.at(-1).cleanBank"), -15);
   console.log("PASS: local history, Drive mirror, offline fallback and request validation.");
 } finally {
   server.close();

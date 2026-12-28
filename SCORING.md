@@ -25,6 +25,14 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 
 Recovery halves activity, walking and care action earnings. Direct wear adjustments and penalties stay fixed. Activity settings can override the defaults in [rules.js](public/js/rules.js). See [activities.js](public/js/activities.js), [day-cycle.js](public/js/day-cycle.js) and [game.js](public/js/game.js) for settlement.
 
+## Cleaning Bank
+
+Only Clean / Organize offers banking. On the open date, choose **Earn XP** for the normal calculation or **Bank** to save this session’s extra minutes after the daily minimum. For example, 25 minutes earns 1.67 base XP normally, or 1 base XP and 10 banked minutes. The bank holds 105 minutes. Overflow earns XP at the normal rate.
+
+Use **Use bank** on a later open date to cover the remaining requirement, up to the available balance. The bank never spends automatically. With 10 minutes available, redeeming them and cleaning for 5 minutes in either order completes a 15-minute day and earns 1 base XP. Spending 15 minutes covers a whole day. The normal minimum, recovery rate, carry, quest streaks and consistency rules apply on the date of use. Only actual cleaning counts toward the time budget.
+
+Partial withdrawals count toward that date only. If you cannot finish, return the minutes through **Activity history → Edit** before closing the date. A saved session’s optional `cleanBank` field records a deposit as positive minutes or a withdrawal as negative minutes. Older sessions have no transfer. Closed dates cannot originate new transfers. Deleting a date is blocked if it would invalidate later bank balances.
+
 ## Rolling seven-day rule
 
 Study, Meditate and Clean / Organize default to this rule. It also applies to custom timed activities with a two-day inactivity target. Each activity uses its own minimum and miss history. When closing a missed date, count that date and its previous six game dates. Only the new miss incurs the deduction for its position in the window.

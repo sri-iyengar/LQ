@@ -344,6 +344,13 @@ main {
   border-bottom: 1px solid var(--line);
 }
 
+.clean-use {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
 .task:last-child {
   border-bottom: 0;
 }

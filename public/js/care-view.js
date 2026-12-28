@@ -88,7 +88,8 @@ function renderCare() {
       logged + " logged · " + d + (logged ? " · ✓" : "") + " · " + fmt(roundXP(dayXP)) + " XP";
     $("careQuestScore").textContent = fmt(cha) + " CHA" + willText;
     $("careXPValue").textContent = signedXP(dayXP);
-    $("careXPNote").textContent = "Recorded for this date. New entries apply immediately.";
+    $("careXPNote").textContent =
+      "Use − to review a face or body care removal. Additions apply immediately.";
   }
   $("walkingCare").hidden = !walking;
   $("walkingCare").innerHTML = walking
@@ -232,7 +233,7 @@ function renderCare() {
   if (past) {
     document
       .querySelectorAll(
-        "#care input:checked,#care [data-careminus],#care [data-brushminus],#care [data-addcare],#care [data-wear='-1'],#care [data-mirror='-1']",
+        "#care input:checked,#care [data-brushminus],#care [data-addcare],#care [data-wear='-1'],#care [data-mirror='-1']",
       )
       .forEach((control) => (control.disabled = true));
     for (const key of ["wear", "mirror"])
@@ -273,6 +274,7 @@ function changeCareCount(id, delta) {
     next = Math.max(0, Math.min(2, current + delta));
   if (next === current) return;
   if (selectedDate) {
+    if (delta < 0) return confirmPastCareRemoval(d, item);
     if (!addPastCare(d, id, next)) notify("Check the saved session limit for this day.");
     return;
   }
