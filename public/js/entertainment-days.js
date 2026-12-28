@@ -44,11 +44,11 @@ function previewEntertainmentDay(hours) {
   const preview = entSettlement(hours);
   const title = hours ? "Claim a " + hours + "h day?" : "Undo today’s " + plan.hours + "h claim?";
   const info = hours
-    ? "Your bank stays untouched. Each full hour over " +
+    ? "Your bank stays untouched. Overtime beyond " +
       hours +
       "h costs " +
       (state.allowance === 240 ? 2 : 1) +
-      " XP. Other commitments stay active."
+      " XP per hour, calculated by the minute. Other commitments stay active."
     : "Your normal entertainment rules return. " +
       (next.started
         ? "This claim becomes available again."

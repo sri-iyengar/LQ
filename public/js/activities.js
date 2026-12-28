@@ -273,7 +273,8 @@ function entSettlement(hours = entertainmentPlan(state.entertainmentDays, gameDa
     excess,
     bank: hours ? state.bank : Math.min(600, Math.max(0, available - used)),
     overflow: hours ? 0 : Math.max(0, available - used - 600),
-    penalty: Math.floor(excess / 60) * rate,
+    // Round once on the whole day's overtime, regardless of session count.
+    penalty: Math.round((excess * rate * 100) / 60) / 100,
   };
 }
 
