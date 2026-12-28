@@ -148,6 +148,13 @@ try {
       {id:"use",activity:clean.id,date:"2026-12-28",minutes:0,cleanBank:-15,xp:1,carryDelta:0,note:""}
     );save();writeBackup()`);
   assert.equal((await browser())("state.logs.at(-1).cleanBank"), -15);
+  const stretchTab = await browser();
+  await stretchTab(`const morning=state.activities.find(a=>a.id==="stretch-morning");
+    morning.activation=morning.starts=state.gameDay;
+    morning.xp=morning.lifetimeXp=0.125;
+    state.logs.push({id:"stretch",activity:morning.id,date:state.gameDay,minutes:5,xp:0.125,carryDelta:0,note:""});
+    save();writeBackup()`);
+  assert.equal((await browser())("state.logs.at(-1).xp"), 0.125);
   console.log("PASS: local history, Drive mirror, offline fallback and request validation.");
 } finally {
   server.close();

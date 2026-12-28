@@ -7,11 +7,11 @@ function validCharacterXP(value, scale = 1000) {
 }
 function validateV2(s, fractionalXP = false) {
   const int = (n, min = 0, max = 1e12) => Number.isInteger(n) && n >= min && n <= max,
-    num = (n, min = -1e12, max = 1e12) =>
+    num = (n, min = -1e12, scale = 100) =>
       Number.isFinite(n) &&
       n >= min &&
-      n <= max &&
-      (fractionalXP ? validCharacterXP(n, 100) : Number.isInteger(n * 4)),
+      n <= 1e12 &&
+      (fractionalXP ? validCharacterXP(n, scale) : Number.isInteger(n * 4)),
     str = (x, max = 200) => typeof x === "string" && x.length > 0 && x.length <= max,
     dt = (x) =>
       typeof x === "string" &&
@@ -29,7 +29,7 @@ function validateV2(s, fractionalXP = false) {
     return false;
   if (
     s.activities.length < 1 ||
-    s.activities.length > 40 ||
+    s.activities.length > activityLimit ||
     s.rewards.length > 100 ||
     !s.activities.every(
       (a) =>
@@ -38,16 +38,17 @@ function validateV2(s, fractionalXP = false) {
         str(a.name, 60) &&
         str(a.icon, 12) &&
         typeof a.archived === "boolean" &&
-        num(a.xp) &&
+        num(a.xp, -1e12, a.schedule === "stretch" ? 1000 : 100) &&
         int(a.carry, 0, 59) &&
-        num(a.lifetimeXp, 0) &&
+        num(a.lifetimeXp, 0, a.schedule === "stretch" ? 1000 : 100) &&
         num(a.lost, 0) &&
-        Math.round((a.xp + a.lost) * 100) === Math.round(a.lifetimeXp * 100) &&
+        Math.round((a.xp + a.lost) * 1000) === Math.round(a.lifetimeXp * 1000) &&
         (a.last === null || dt(a.last)),
     )
   )
     return false;
   const ids = new Set(s.activities.map((a) => a.id));
+  const stretches = new Set(s.activities.filter((a) => a.schedule === "stretch").map((a) => a.id));
   if (ids.size !== s.activities.length) return false;
   if (
     !s.logs.every(
@@ -61,7 +62,7 @@ function validateV2(s, fractionalXP = false) {
           : l.journal === true
             ? l.minutes === 0 && [0.5, 1].includes(l.xp) && l.started === undefined
             : int(l.minutes, 1, 1440)) &&
-        num(l.xp, 0) &&
+        num(l.xp, 0, stretches.has(l.activity) ? 1000 : 100) &&
         (l.activity !== LIFE || l.xp === 0) &&
         (l.started === undefined || (Number.isSafeInteger(l.started) && l.started >= 0)) &&
         typeof l.note === "string" &&
@@ -274,7 +275,15 @@ function validate(s) {
         (a.createCap === undefined || a.createCap === true) &&
         int(a.minimum, 1, 100000) &&
         int(a.stretch, 0, 100000) &&
-        ["walking", "exercise", "study", "meditation", "fixed", "journal"].includes(a.schedule) &&
+        ["walking", "exercise", "study", "meditation", "fixed", "journal", "stretch"].includes(
+          a.schedule,
+        ) &&
+        (a.schedule !== "stretch" ||
+          (STRETCH_QUESTS.some((q) => q.id === a.id && q.target === a.target) &&
+            a.rule === "weekly" &&
+            a.minimum === STRETCH_MINUTES &&
+            a.step === 10 &&
+            a.rate === 0.5)) &&
         (a.activation === null || dt(a.activation)),
     )
   )

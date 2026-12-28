@@ -184,7 +184,15 @@ function logDialog(id) {
       .map((value) => `<button type="button" data-duration="${value}">${value} ${unit}</button>`)
       .join("");
   }
-  bindDuration("minutes", cleaning ? cleaningBank(a).remaining || a.minimum : hours ? 60 : 10, {
+  const initial =
+    a.schedule === "stretch"
+      ? a.minimum
+      : cleaning
+        ? cleaningBank(a).remaining || a.minimum
+        : hours
+          ? 60
+          : 10;
+  bindDuration("minutes", initial, {
     hours,
     onChange: hint,
     onUnit: renderChoices,
@@ -220,7 +228,8 @@ function logDialog(id) {
 }
 function activityDialog(id) {
   const a = state.activities.find((a) => a.id === id);
-  if (!a && state.activities.length >= 40) return notify("Maximum 40 activities");
+  if (!a && state.activities.length >= activityLimit)
+    return notify("Maximum " + activityLimit + " activities");
   openDialog(
     "<h2>" +
       (a ? "Edit activity" : "New activity") +
@@ -246,12 +255,36 @@ function activityDialog(id) {
           (a.archived ? "Restore" : "Archive") +
           "</button>"
         : "") +
-      '</div></form><p class="muted">With an inactivity target of 2, misses in 7 rolling days cost 0, 0.5, 1.5, 2, 4, 6 and 8 XP respectively. The second miss costs 0.10 END and each later miss costs 0.40 END. Other inactivity targets count consecutive misses. Exercise follows its own rolling schedule.</p>',
+      '</div></form><p class="muted" id="activityRules">With an inactivity target of 2, misses in 7 rolling days cost 0, 0.5, 1.5, 2, 4, 6 and 8 XP respectively. The second miss costs 0.10 END and each later miss costs 0.40 END. Other inactivity targets count consecutive misses. Exercise follows its own rolling schedule.</p>',
   );
   $("actRule").value = a?.rule || "none";
   $("actRate").value =
     a?.step === 60 ? "work" : a?.step === 15 ? "clean" : a?.rate === 0.5 ? "slow" : "normal";
   $("actAttr").value = a?.attr || guessAttr($("actName").value);
+  if (a?.schedule === "stretch") {
+    $("actRule").innerHTML = '<option value="weekly">Rolling seven days</option>';
+    $("actSchedule").innerHTML = '<option value="stretch">Stretching</option>';
+    $("actRate").innerHTML = '<option value="slow">0.25 XP / 5 minutes</option>';
+    for (const field of [
+      "actRule",
+      "actTarget",
+      "actSchedule",
+      "actMinimum",
+      "actActivation",
+      "actRate",
+    ])
+      $(field).disabled = true;
+    $("dialogBody").querySelector('label[for="actTarget"]').textContent =
+      "Qualifying days per rolling seven days";
+    $("dialogBody").querySelector('label[for="actActivation"]').textContent =
+      "Activated after the first 5-minute day";
+    $("dialogBody").querySelector('label[for="actStarts"]').textContent =
+      "Penalties start (blank = on activation)";
+    $("activityRules").textContent =
+      "The first " +
+      freeMisses(a) +
+      " misses in seven days are free. The next costs 0.5 XP and 0.10 END. Further misses escalate independently of Exercise.";
+  }
   if (a?.schedule === "journal") {
     $("actSchedule").innerHTML = '<option value="journal">Daily checkbox · 1 base XP</option>';
     $("actSchedule").disabled = true;
@@ -295,7 +328,7 @@ function activityDialog(id) {
       state.logs.some((l) => l.activity === a.id && l.steps !== undefined)
     )
       return notify("Create a separate minutes-based activity");
-    if (rule === "weekly" && schedule !== "exercise")
+    if (rule === "weekly" && schedule !== "exercise" && schedule !== "stretch")
       return notify("Choose continuous inactivity for this activity");
     const extra = { attr, minimum, stretch, schedule, activation };
     if (a) {

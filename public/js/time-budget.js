@@ -188,6 +188,11 @@ function editTime(id, minutes, note, bankExtra) {
   } else state.logs.splice(state.logs.indexOf(log), 1);
   if (isProductive(log.activity) && !log.journalTime) {
     const activity = state.activities.find((a) => a.id === log.activity);
+    if (activity.schedule === "stretch") {
+      if (activity.activation === gameDay() && timeFor(activity.id, gameDay()) < activity.minimum)
+        activity.activation = activity.starts = null;
+      else activateTimedQuest(activity, gameDay(), 0);
+    }
     activity.last =
       state.logs
         .filter((l) => l.activity === activity.id)

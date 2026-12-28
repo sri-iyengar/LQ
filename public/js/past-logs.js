@@ -106,8 +106,7 @@ function addPastSession(d, id, minutes, note = "", finish = finishLog) {
   applyTimedAward(a, award);
   if (!a.last || d > a.last) a.last = d;
   // A late first session starts the forward penalty clock, not retroactive penalties.
-  if (a.activation === null) a.activation = d >= state.journey.start ? d : gameDay();
-  if (a.starts === null) a.starts = gameDay();
+  activateTimedQuest(a, d, minutes);
   if (a.schedule === "exercise" && state.exercise.start === null) {
     state.exercise.start = gameDay();
     state.exercise.history.push({ date: gameDay(), stage: state.exercise.stage });
