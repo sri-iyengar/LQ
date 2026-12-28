@@ -258,7 +258,12 @@ function validate(s) {
     return false;
   if (!validateV2({ ...s, version: 2, logs: s.logs.filter((l) => l.steps === undefined) }, true))
     return false;
-  if (!validFreezes(s) || !validCleaningBank(s)) return false;
+  if (
+    !validFreezes(s) ||
+    !validCleaningBank(s) ||
+    !entertainmentPlan(s.entertainmentDays, s.gameDay)
+  )
+    return false;
   if (
     !dt(s.attrStart) ||
     !dt(s.careStart) ||

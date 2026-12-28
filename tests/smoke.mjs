@@ -493,6 +493,68 @@ function run(sources) {
   assert.equal(t('$("currentXp").textContent'), "12.3");
   assert.equal(t('$("lifetimeXp").textContent'), "13.8");
   assert.equal(t('$("lostXp").textContent'), "1.5");
+  // Fixed entertainment blocks begin only on the first confirmed 10h claim.
+  t(`closeDialog();state=fresh("2026-12-28");state.bank=120;render();
+    const entPlan=()=>entertainmentPlan(state.entertainmentDays,gameDay());
+    const claimEnt=hours=>{previewEntertainmentDay(hours);if($("dialog").open)$("confirmEntDay").onclick()}`);
+  assert(t('!entPlan().started && $("claimLight").disabled && !$("claimTen").disabled'));
+  assert.equal(t("entSettlement().available"), 480);
+  t('claimEnt(8);$("claimTen").onclick();$("cancelEntDay").onclick()');
+  assert(!t("entPlan().started"));
+  t("logActivity(ENT,660);claimEnt(10);claimEnt(8);claimEnt(10)");
+  assert.equal(t("state.entertainmentDays.length"), 1);
+  assert(t('$("claimTen").disabled && $("claimLight").disabled && entPlan().light===3'));
+  assert.equal(t("entPlan().next"), "2027-01-07");
+  assert.equal(t("entSettlement().penalty"), 1);
+  assert.equal(t("snapshotData().ent.available"), 600);
+  t("claimEnt(0)");
+  assert(t("!entPlan().started && entSettlement().penalty===3"));
+  t("claimEnt(10);state=migrate(JSON.parse(localStorage.getItem(KEY)));nextFreezeDay()");
+  assert(
+    t('state.bank===120 && validate(state) && !$("claimLight").disabled && $("claimTen").disabled'),
+  );
+  assert(
+    t(
+      'state.adjustments.filter(e=>e.label==="Entertainment exceeded allowance" && e.xp===-1).length===1',
+    ),
+  );
+  assert(t('penaltyHistory().some(row=>row.reason.includes("10h allowance"))'));
+  t("claimEnt(8);logActivity(ENT,539)");
+  assert(t("entSettlement().bank===120 && entSettlement().penalty===0"));
+  t("logActivity(ENT,1)");
+  assert.equal(t("entSettlement().penalty"), 1);
+  t("state.allowance=240");
+  assert.equal(t("entSettlement().penalty"), 2);
+  t("state.allowance=360;nextFreezeDay();claimEnt(8);nextFreezeDay()");
+  assert(t("state.bank===120 && entPlan().light===1"));
+  t('state.gameDay="2027-01-06";render()');
+  assert(!t("entPlan().canClaimTen"));
+  t('state.gameDay="2027-01-07";render()');
+  assert(t("entPlan().light===3 && entPlan().canClaimTen"));
+  t('claimEnt(8);state.gameDay="2027-01-09";claimEnt(10)');
+  assert(t('entPlan().next==="2027-01-17" && entPlan().light===2'));
+  t('state.gameDay="2027-01-17";render()');
+  assert(t("entPlan().light===4 && entPlan().canClaimTen && validate(state)"));
+  t('state.gameDay="2027-01-27";render()');
+  assert(t("entPlan().light===6 && entPlan().canClaimTen"));
+  t('selectDate("2026-12-28");claimEnt(10)');
+  assert(t('$("entDays").hidden && entPlan().canClaimTen'));
+  t("selectDate(gameDay())");
+  assert(!t("validate({...state,entertainmentDays:[{date:gameDay(),hours:8}]})"));
+  assert(
+    !t(
+      'validate({...state,entertainmentDays:[...state.entertainmentDays,{date:"2027-01-10",hours:10}]})',
+    ),
+  );
+  assert(
+    !t(
+      'validate({...state,entertainmentDays:[...state.entertainmentDays,{date:"2027-02-01",hours:10}]})',
+    ),
+  );
+  t('state=fresh("2026-12-28");claimEnt(10);for(let i=0;i<4;i++){nextFreezeDay();claimEnt(8)}');
+  assert(
+    t('state.entertainmentDays.length===4 && entPlan().light===0 && $("claimLight").disabled'),
+  );
   t('mode="current";freezeGame(6)');
   assert.equal(t("eggs()"), 6);
   assert.equal(t("freezeBalance().task"), 0);

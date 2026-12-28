@@ -26,6 +26,20 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 
 Recovery halves activity, walking and care action earnings. Direct wear adjustments and penalties stay fixed. Activity settings can override the defaults in [rules.js](public/js/rules.js). See [activities.js](public/js/activities.js), [day-cycle.js](public/js/day-cycle.js) and [game.js](public/js/game.js) for settlement.
 
+## Entertainment days
+
+The first confirmed 10-hour claim sets day 1. Each block covers ten consecutive game dates. A late claim in a later block never moves the next reset. Skipping dates advances the schedule. A computer clock crossing midnight does not close the open game date.
+
+| Days from activation | 10-hour days | New 8-hour days | Unused 8-hour days |
+| --- | ---: | ---: | --- |
+| 1–10 | 1 | 3 | Expire after day 10 |
+| 11–20 | 1 | 3 | Carry forward |
+| 21–30 and each later block | 1 | 2 | Carry forward |
+
+Unused 10-hour days always expire. Only one allowance can apply to a date. Choose or undo a claim on the open game day, even after logging time. Undoing the first claim cancels activation. The app saves confirmed choices as dated entries in `entertainmentDays`. Older saves begin with no claims.
+
+The claimed limit replaces the ordinary allowance for that date. Entertainment neither spends nor adds banked minutes. Each complete excess hour still costs 1 XP in the six-hour phase and 2 XP in the four-hour phase. For example, 9h on an 8h day before Level 0 costs 1 XP regardless of bank balance. Quests, streaks, full-day freezes and Collapse keep their normal rules.
+
 ## Morning and evening stretches
 
 Each quest activates the first time its sessions total 5 minutes on one game date. Shorter days before activation earn no XP and trigger no penalties. A first qualifying late entry starts the penalty clock on the open game day. Choose morning or evening when logging. The app does not enforce clock times.

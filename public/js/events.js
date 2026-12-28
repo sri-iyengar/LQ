@@ -70,6 +70,9 @@ $("historyFilter").onchange = () => {
   historyLimit = 8;
   render();
 };
+$("claimTen").onclick = () => previewEntertainmentDay(10);
+$("claimLight").onclick = () => previewEntertainmentDay(8);
+$("undoEntDay").onclick = () => previewEntertainmentDay(0);
 $("moreHistory").onclick = () => {
   historyLimit += 20;
   render();

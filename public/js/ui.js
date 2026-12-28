@@ -148,6 +148,7 @@ function render() {
     $("bankHint").textContent = "Late entries leave the bank unchanged.";
   }
   $("entFill").hidden = past;
+  renderEntertainmentDays(date);
   renderTimeBudget(date);
   renderScoreLog();
   renderPenalties();

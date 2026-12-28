@@ -161,7 +161,11 @@ function logDialog(id) {
         : ent
           ? past
             ? "History only. Bank unchanged."
-            : "Uses your shared entertainment allowance."
+            : entertainmentPlan(state.entertainmentDays, date).hours
+              ? "Today’s " +
+                duration(entSettlement().available) +
+                " allowance leaves your entertainment bank untouched."
+              : "Uses your shared entertainment allowance."
           : timedRewardHint(a, date, Math.max(0, m));
     $("xpHint").textContent = detail;
     if (cleaning) {

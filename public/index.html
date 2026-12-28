@@ -195,6 +195,14 @@
                 <span class="muted" id="bankText"></span><span class="muted" id="entPenalty"></span>
               </div>
               <p class="muted" id="bankHint" style="margin: 10px 0 0"></p>
+              <div id="entDays">
+                <div class="form-actions">
+                  <button id="claimTen">Claim 10h day</button>
+                  <button id="claimLight">Claim 8h day</button>
+                  <button id="undoEntDay" class="quiet" hidden>Undo claim</button>
+                </div>
+                <p id="entDayHint" class="muted" aria-live="polite"></p>
+              </div>
             </div>
             <div class="card" id="snapshotCard">
               <div class="row between">
@@ -467,11 +475,18 @@
             adds 0.05 WIL and 0.10 base XP. Each in-person meetup adds 0.10 CHA and 0.40 base XP.
             Each deliberate habit correction adds 0.01 WIL and 0.02 base XP. Noticing a habit slip
             earns 0.002 base XP and costs 0.005 WIL. All four counters are optional and unlimited.
-            Entertainment: 6 hours/day before level 0, 4 after; 10-hour bank, overflow discarded.
-            Excess costs 1 XP/hour before 0 then 2. Collapse: 15/10/5 XP drawdown thresholds for
-            repeat collapses in 30 days; loss of unspent eggs and bank, half XP for next 3 days,
-            checkpoint rollback from third collapse. Stable checkpoints every five levels secured
-            after 14 days. Mastery is preserved.
+          </p>
+          <p class="muted">
+            Entertainment allows 6 hours before Level 0 and 4 hours after, with a 10-hour bank.
+            Claiming a 10-hour day starts fixed 10-day blocks. Each block offers one 10-hour day and
+            three 8-hour days, dropping to two 8-hour days from block three onward. Only 8-hour days
+            from block two onward carry over. Claimed days leave the bank untouched. Every full
+            excess hour costs 1 XP before Level 0 and 2 XP after.
+          </p>
+          <p class="muted">
+            Collapse: 15/10/5 XP drawdown thresholds for repeat collapses in 30 days; loss of
+            unspent eggs and bank, half XP for next 3 days, checkpoint rollback from third collapse.
+            Stable checkpoints every five levels secured after 14 days. Mastery is preserved.
           </p>
         </div>
         <div class="card">
@@ -535,6 +550,7 @@
     <script src="js/storage.js"></script>
     <script src="js/game.js"></script>
     <script src="js/activities.js"></script>
+    <script src="js/entertainment-days.js"></script>
     <script src="js/cleaning-bank.js"></script>
     <script src="js/continuity.js"></script>
     <script src="js/perseverance.js"></script>

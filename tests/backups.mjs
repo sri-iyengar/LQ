@@ -163,6 +163,11 @@ try {
       {date:state.gameDay,attr:"PER",label:"Full WIL point",perSource:"WIL",points:0.1}
     );state.gameDay=dayAdd(state.gameDay,1);save();writeBackup()`);
   assert.equal((await browser())("state.attrScores.PER"), 0.11);
+  const allowanceTab = await browser();
+  await allowanceTab(
+    "state.entertainmentDays=[{date:state.gameDay,hours:10}];save();writeBackup()",
+  );
+  assert.equal((await browser())("state.entertainmentDays[0].hours"), 10);
   console.log("PASS: local history, Drive mirror, offline fallback and request validation.");
 } finally {
   server.close();
