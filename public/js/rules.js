@@ -1,6 +1,36 @@
 "use strict";
 // Activity defaults, progression stages and care scoring.
 const JOURNEY_END = "2027-12-31";
+// Optional session labels only. Scoring always uses the parent activity ID.
+const STUDY_TRACKS = { theory: "Study Theory", career: "Study Career" };
+const STUDY_MODES = {
+  theory: {
+    peruse: "Peruse",
+    reread: "Re-read",
+    recall: "Recall",
+    associate: "Associate",
+    answer: "Apply · Exam answer",
+  },
+  career: {
+    learn: "Learn a concept",
+    review: "Review code",
+    recall: "Recall",
+    associate: "Associate",
+    code: "Apply · Solve / code",
+    debug: "Debug",
+    interview: "Mock interview",
+  },
+};
+function validStudyTag(activity, tag) {
+  if (tag === undefined) return true;
+  if (activity?.schedule !== "study" || typeof tag !== "string") return false;
+  const [track, mode, ...extra] = tag.split(".");
+  return (
+    Object.hasOwn(STUDY_TRACKS, track) &&
+    !extra.length &&
+    (mode === undefined || Object.hasOwn(STUDY_MODES[track], mode))
+  );
+}
 const ENTERTAINMENT_BLOCK = 10;
 const REFLECTIONS = [
   { id: "fatigued", key: "fatiguedDates", label: "Fatigued" },

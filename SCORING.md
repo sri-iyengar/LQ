@@ -2,6 +2,14 @@
 
 The [score log](public/js/score-log.js) groups recorded changes by game date. Each unit has a separate daily total. A corrected walking total replaces its earlier value. Late entries appear on the date of the activity. Days with no score changes are omitted.
 
+## Study tracks
+
+Study Theory and Study Career are optional labels on the same Study quest. The existing date-specific minimum, carry, XP, attributes, streak and penalty history remain shared. With a 30-minute minimum, no carry and no recovery modifier, 20 minutes of Theory and 10 minutes of Career earn 1.5 XP together. The session that crosses the threshold can include XP for earlier minutes.
+
+Use **Today → Study → + Log** once per practice type. A timer retains its label. The whole-day form labels only the additional minutes. In Activity History use **Edit** for an open session or **Label** for a closed one. Earlier saves without labels stay unclassified. Sessions CSV includes track and practice. The daily CSV columns marked “Of Study” divide the parent total and should never be added to it.
+
+**Brain → Study** shows logged practice through the selected game date. Skill links illustrate possible task demands. The map, practice bars and dates of exam answers, coding problems and mock interviews do not assess performance or award points.
+
 ## Character XP
 
 | Source | Calculation |

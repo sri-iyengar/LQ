@@ -167,7 +167,9 @@ try {
   await allowanceTab(
     "state.fatiguedDates=[state.gameDay];state.procrastinatedDates=[state.gameDay];state.entertainmentDays=[{date:state.gameDay,hours:8}];save();writeBackup()",
   );
+  await allowanceTab(`state.timer={activity:state.activities.find(a=>a.schedule==="study").id,started:Date.now(),study:"career.code"};save();writeBackup()`);
   const restored = await browser();
+  assert.equal(restored("state.timer.study"), "career.code");
   assert.equal(restored("state.entertainmentDays[0].hours"), 8);
   assert(restored("state.procrastinatedDates[0]===state.gameDay && state.fatiguedDates[0]===state.gameDay"));
   console.log("PASS: local history, Drive mirror, offline fallback and request validation.");

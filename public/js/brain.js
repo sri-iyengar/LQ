@@ -71,6 +71,8 @@ const brainRoutes = {
 };
 
 const brainExamples = {
+  reasoning:
+    "Comparing relationships and testing a rule can engage regions across the frontal and parietal lobes.",
   attention:
     "Networks across the frontal and parietal lobes help direct attention back to a task.",
   planning:
@@ -115,7 +117,23 @@ function combinedBrain(quests, through) {
     route: brainRoute(a)[0].split(" "),
     practiced: history.get(a.id).size > 0,
   }));
-  return { days, paths };
+  const allPaths = paths.flatMap((path, i) => {
+    const a = quests[i];
+    if (a.schedule !== "study") return [path];
+    const modes = studyPractice(a, through).groups;
+    if (!modes.size) return [path];
+    return [...modes.keys()].map((tag) => ({
+      name: tag ? studyLabel(tag) : a.name + " (unclassified)",
+      route: studyRoute(tag),
+      practiced: true,
+      parent: a.id,
+    }));
+  });
+  return {
+    days,
+    paths: allPaths,
+    questCount: paths.filter((p) => p.practiced).length,
+  };
 }
 
 function brainHistory(activity, through) {
@@ -171,8 +189,10 @@ function renderBrain() {
   $("brainNow").onclick = () => move(null);
   picker.onchange = renderBrain;
 
+  $("brainStudy").hidden = quest?.schedule !== "study";
+  if (quest?.schedule === "study") return renderStudyBrain(quest, date, start);
   if (!quest) {
-    const { days, paths } = combinedBrain(quests, date);
+    const { days, paths, questCount } = combinedBrain(quests, date);
     const practiced = paths.filter((p) => p.practiced);
     const skills = Object.keys(brainNodes).filter((key) =>
       practiced.some((p) => p.route.includes(key)),
@@ -182,7 +202,7 @@ function renderBrain() {
       <div class="brain-numbers">
         <div><strong>${days.get(date) || 0}</strong>Quests on date</div>
         <div><strong>${days.size}</strong>Practice days</div>
-        <div><strong>${practiced.length}</strong>Distinct quests</div>
+        <div><strong>${questCount}</strong>Distinct quests</div>
       </div>
       ${brainBars(days, date, start, (n) => n + (n === 1 ? " quest" : " quests"))}
       <h2>Where your quests overlap</h2>

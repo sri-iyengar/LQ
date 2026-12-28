@@ -5,7 +5,9 @@ function pastDayFields(date) {
   const rows = [];
   function field(kind, id, label, saved, choices = null, checkbox = false) {
     const key = "pastRow" + rows.length;
-    rows.push({ key, kind, id, label, saved });
+    const studyRow =
+      kind === "time" && state.activities.some((a) => a.id === id && a.schedule === "study");
+    rows.push({ key, kind, id, label, saved, studyRow });
     const name = esc(label);
     if (checkbox) {
       return `<label class="past-check"><input type="checkbox" id="${key}"
@@ -26,6 +28,7 @@ function pastDayFields(date) {
         value="${saved}" required inputmode="numeric" /></label>`;
     }
     return `<div>${durationField(key, label)}
+      ${studyRow ? "<small>Label for additional minutes only</small>" + studyFields(key) : ""}
       <details><summary>Note</summary><input id="${key}Note" maxlength="300"
         aria-label="${name} note" placeholder="Optional session note" /></details></div>`;
   }
@@ -108,6 +111,7 @@ function pastChanges(rows) {
     entries.push({
       ...row,
       value: timed ? total - row.saved : total,
+      study: row.readStudy?.(),
       note: timed ? $(row.key + "Note").value : "",
     });
   }
@@ -137,6 +141,7 @@ function pastDialog(selected = dayAdd(gameDay(), -1)) {
     $("pastFields").innerHTML = fields.html;
     for (const row of rows) {
       if (row.kind === "time") bindDuration(row.key, row.saved || "", { saved: row.saved });
+      if (row.studyRow) row.readStudy = bindStudy(row.key);
     }
     $("pastError").textContent = "";
   }

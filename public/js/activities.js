@@ -469,7 +469,15 @@ function applyTimedAward(activity, award, previousXP = 0) {
   activity.lifetimeXp = roundXP(activity.lifetimeXp + delta);
 }
 
-function logActivity(id, minutes, note = "", started, choice = "earn") {
+function logActivity(id, minutes, note = "", started, choice = "earn", study) {
+  if (
+    study !== undefined &&
+    !validStudyTag(
+      active().find((a) => a.id === id),
+      study,
+    )
+  )
+    return false;
   const useBank = choice === "use";
   if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440 || (minutes === 0) !== useBank)
     return false;
@@ -514,6 +522,7 @@ function logActivity(id, minutes, note = "", started, choice = "earn") {
     minutes,
     ...award,
     ...(transfer ? { cleanBank: transfer } : {}),
+    ...(study ? { study } : {}),
     note: note.slice(0, 300),
     started,
   });

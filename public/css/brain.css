@@ -1,3 +1,47 @@
+@media (min-width: 811px) and (max-width: 949px), (min-width: 1061px) {
+  .brain-layout:has(#brainStudy:not([hidden])) .brain-map {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+  }
+}
+#brainStudy .study-fields {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+.study-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.study-fields label {
+  min-width: 0;
+}
+.study-fields select {
+  margin-top: 5px;
+  padding-inline: 6px;
+  font-size: 14px;
+}
+.study-row {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.study-row .track {
+  height: 5px;
+  margin-top: 5px;
+}
+.study-row .fill {
+  background: var(--mint);
+}
+@media (max-width: 510px) {
+  .study-fields,
+  #brainStudy .study-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  dialog:has(#sessionTrack) h2 {
+    font-size: 19px;
+  }
+}
 .brain-layout {
   display: grid;
   gap: 16px;
@@ -176,7 +220,8 @@
   .brain-detail label {
     order: -2;
   }
-  #brainQuest {
+  #brainQuest,
+  #brainStudy {
     order: -1;
   }
   #brainInfo {

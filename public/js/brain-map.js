@@ -4,6 +4,7 @@
 const brainNodes = {
   planning: [130, 173, 23, 151, "Planning", "#ffbf77"],
   attention: [246, 97, 119, 39, "Attention", "#f5ce80"],
+  reasoning: [232, 169, 19, 95, "Reasoning", "#d6a6ff"],
   movement: [368, 118, 398, 39, "Movement", "#87d9ff"],
   vision: [494, 219, 620, 162, "Vision", "#a4adff"],
   language: [207, 247, 68, 329, "Language", "#fa9cb1"],
@@ -30,14 +31,21 @@ const brainFolds = [
 // Merge only adjacent pairs from the same quest. Shared links are undirected.
 function brainLinks(paths) {
   const edges = new Map();
-  for (const { route, practiced } of paths) {
+  const used = new Map();
+  for (const { route, practiced, parent } of paths) {
     for (let i = 1; i < route.length; i++) {
       const from = route[i - 1],
         to = route[i];
       const key = [from, to].sort().join("-");
       if (!edges.has(key))
         edges.set(key, { from, to, uses: 0, bend: i === 1 ? -65 : 34 });
-      if (practiced) edges.get(key).uses++;
+      if (practiced) {
+        // Several modes of Study share one parent in All quests.
+        if (!used.has(key)) used.set(key, new Set());
+        const owners = used.get(key);
+        owners.add(parent ?? route);
+        edges.get(key).uses = owners.size;
+      }
     }
   }
   return [...edges.values()];
@@ -57,7 +65,7 @@ function brainDrawing(paths, count, combined = false) {
     return { a, b, x, y, cx, cy, uses, d: `M${a} ${b} Q${cx} ${cy} ${x} ${y}` };
   });
   const sparks = Array.from(
-    { length: combined ? 0 : Math.min(count, 30) },
+    { length: combined || !segments.length ? 0 : Math.min(count, 30) },
     (_, i) => {
       const { a, b, x, y, cx, cy } = segments[i % segments.length];
       const t = 0.13 + ((Math.floor(i / segments.length) * 4 + 6) % 15) * 0.053,

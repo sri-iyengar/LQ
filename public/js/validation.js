@@ -196,16 +196,26 @@ function validate(s) {
   if (!s || ![1, 2, 3].includes(s.version)) return false;
   if (s.levelUpAt !== undefined && (!Number.isSafeInteger(s.levelUpAt) || s.levelUpAt < 0))
     return false;
-  if (s.version !== 3) return validateV2(s) && s.logs.every((l) => l.cleanBank === undefined);
+  if (s.version !== 3)
+    return (
+      validateV2(s) &&
+      s.timer?.study === undefined &&
+      s.logs.every((l) => l.cleanBank === undefined && l.study === undefined)
+    );
   const int = (n, min = 0, max = 1e9) => Number.isInteger(n) && n >= min && n <= max,
     dt = (x) =>
       typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) && Number.isFinite(ordinal(x)),
     validString = (x, n = 200) => typeof x === "string" && x.length > 0 && x.length <= n;
   if (!Array.isArray(s.logs) || !Array.isArray(s.activities)) return false;
+  const studies = new Map(
+    s.activities.filter((a) => a?.schedule === "study").map((a) => [a.id, a]),
+  );
+  const validTag = (entry) => validStudyTag(studies.get(entry.activity), entry.study);
+  if (s.timer && !validTag(s.timer)) return false;
   const journalDates = new Map();
   const journals = new Set(s.activities.filter((a) => a?.schedule === "journal").map((a) => a.id));
   for (const log of s.logs) {
-    if (!log) return false;
+    if (!log || !validTag(log)) return false;
     if (
       log.carryDelta !== undefined &&
       (!int(log.carryDelta, -59, 59) ||

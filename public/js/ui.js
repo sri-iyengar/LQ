@@ -218,6 +218,7 @@ function render() {
                 ? ""
                 : " · minimum " + esc(minLabel(a, date))) +
             "</div>" +
+            (a.schedule === "study" && m ? studyDaySummary(a, date) : "") +
             (cleaning ? cleaningStatus(a, cleaning, m) : "") +
             '</div><button data-log="' +
             esc(a.id) +
@@ -237,7 +238,9 @@ function render() {
         ? "Life"
         : state.timer.activity === ENT
           ? "Entertainment"
-          : state.activities.find((a) => a.id === state.timer.activity)?.name || "Session";
+          : state.timer.study
+            ? studyLabel(state.timer.study)
+            : state.activities.find((a) => a.id === state.timer.activity)?.name || "Session";
     tick();
   }
   const lifeOnly = $("historyFilter").value === "life";
@@ -269,7 +272,9 @@ function render() {
       "</button>"
     );
   }).join("");
-  const sessions = reflectionsOnly ? [] : state.logs.filter((l) => !lifeOnly || l.activity === LIFE).reverse();
+  const sessions = reflectionsOnly
+    ? []
+    : state.logs.filter((l) => !lifeOnly || l.activity === LIFE).reverse();
   const logs = [...reflections, ...sessions]
     .filter((entry) => !past || entry.date === date)
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -310,7 +315,13 @@ function sessionRow(l) {
   return (
     '<div class="history"><div class="grow"><div class="name">' +
     esc(
-      l.activity === LIFE ? "Life" : l.activity === ENT ? "Entertainment" : a?.name || "Activity",
+      l.study
+        ? studyLabel(l.study)
+        : l.activity === LIFE
+          ? "Life"
+          : l.activity === ENT
+            ? "Entertainment"
+            : a?.name || "Activity",
     ) +
     '</div><div class="muted">' +
     '<button class="history-date" data-pastdate="' +
@@ -335,7 +346,9 @@ function sessionRow(l) {
         : "+" + fmt(l.xp) + " XP") +
     (canEditTime(l)
       ? '<button class="quiet session-edit" data-editminutes="' + esc(l.id) + '">Edit</button>'
-      : "") +
+      : a?.schedule === "study"
+        ? '<button class="quiet session-edit" data-retag="' + esc(l.id) + '">Label</button>'
+        : "") +
     "</div></div></div>"
   );
 }

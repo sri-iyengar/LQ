@@ -127,6 +127,7 @@ function logDialog(id) {
     };
     return;
   }
+  const study = a.schedule === "study";
   const hours = a.step === 60;
   const cleaning = !past && isCleaning(a);
   openDialog(
@@ -136,6 +137,7 @@ function logDialog(id) {
       esc(a.name) +
       (cleaning ? "" : " · " + date) +
       '</h2><form id="logForm"><div class="field">' +
+      (study ? studyFields("session") : "") +
       durationField("minutes", "Duration") +
       '</div><div class="grid3" id="timeChoices">' +
       '</div><p id="xpHint" class="muted"></p><div class="field"><label for="note">Note (optional)</label><input id="note" maxlength="300" placeholder="' +
@@ -146,6 +148,11 @@ function logDialog(id) {
       (state.timer || past ? "disabled" : "") +
       ">Start timer</button></div></form>",
   );
+  const lastTrack =
+    study && !past
+      ? state.logs.findLast((l) => l.activity === id && l.study)?.study.split(".")[0]
+      : undefined;
+  const readStudy = study ? bindStudy("session", lastTrack) : () => undefined;
   const mins = () => durationMinutes("minutes");
   const hint = () => {
     if (a.schedule === "journal") {
@@ -211,19 +218,21 @@ function logDialog(id) {
     e.preventDefault();
     if (
       past
-        ? addPastSession(date, id, mins(), $("note").value)
+        ? addPastSession(date, id, mins(), $("note").value, finishLog, readStudy())
         : logActivity(
             id,
             mins(),
             $("note").value,
             undefined,
             cleaning && e.submitter?.id === "bankExtra" ? "bank" : "earn",
+            readStudy(),
           )
     )
       closeDialog();
   };
   $("startTimer").onclick = () => {
-    state.timer = { activity: id, started: Date.now() };
+    const tag = readStudy();
+    state.timer = { activity: id, started: Date.now(), ...(tag ? { study: tag } : {}) };
     save();
     closeDialog();
     setTab("today");
@@ -336,6 +345,13 @@ function activityDialog(id) {
       return notify("Choose continuous inactivity for this activity");
     const extra = { attr, minimum, stretch, schedule, activation };
     if (a) {
+      if (
+        a.schedule === "study" &&
+        schedule !== "study" &&
+        (state.logs.some((l) => l.activity === a.id && l.study) ||
+          (state.timer?.activity === a.id && state.timer.study))
+      )
+        return notify("Changing the Study schedule would invalidate saved study labels.");
       if (isCleaning(a) && state.logs.some((l) => l.activity === a.id && l.cleanBank)) {
         const activities = state.activities.map((x) => (x === a ? { ...x, minimum, schedule } : x));
         if (!validCleaningBank({ ...state, activities }))

@@ -8,6 +8,7 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.thaw) {
     if (changeFreeze(gameDay(), action.thaw, true)) freezeDialog();
   } else if (action.editminutes) timeDialog(action.editminutes);
+  else if (action.retag) studyLabelDialog(action.retag);
   else if (action.pastdate) selectDate(action.pastdate);
   else if (action.repeatplus) changeRepeatCount(action.repeatplus, 1);
   else if (action.repeatminus) changeRepeatCount(action.repeatminus, -1);
@@ -107,7 +108,7 @@ $("finishTimer").onclick = () => {
     save();
     render();
     notify("Walking now uses steps; enter today’s step total.");
-  } else logActivity(t.activity, minutes, "Timed session", t.started);
+  } else logActivity(t.activity, minutes, "Timed session", t.started, "earn", t.study);
   if (m > 1440) notify("Session logged at the 24-hour limit");
 };
 $("cancelTimer").onclick = () => {
