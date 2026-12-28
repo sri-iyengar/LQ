@@ -868,6 +868,42 @@ function run(sources) {
   assert.equal(t('$("careXPValue").textContent'), "+0.45 XP");
   t("selectDate(gameDay())");
 
+  t(`state=fresh("2026-12-27");
+    changeCareCount("face_wash",1);changeCareCount("face_wash",1);
+    changeCareCount("face_oil",1);changeCareCount("skin_oil",1);
+    advanceDay("2026-12-28");selectDate("2026-12-27");
+    const originalCare=JSON.stringify(state), beforeRemoval=xpTotal(), beforeCHA=state.attrScores.CHA;
+    const washCount=()=>careItemCount(viewDate(),state.careItems.find(x=>x.id==="face_wash"));
+    const minusWash=()=>changeCareCount("face_wash",-1);
+    const removeWash=()=>{minusWash();$("removeOneCare").onclick()};
+    minusWash()`);
+  assert.match(t('$("dialogBody").innerHTML'), /2 → 1 sessions · −0.2 XP · −0.01 CHA/);
+  t('$("cancelCareRemoval").onclick()');
+  assert(t("JSON.stringify(state)===originalCare"));
+  t('removeWash();$("removeOneCare").onclick()');
+  assert.equal(t("washCount()"), 1);
+  assert.equal(t("roundXP(beforeRemoval-xpTotal())"), 0.2);
+  assert.equal(t("roundAttribute(beforeCHA-state.attrScores.CHA)"), 0.01);
+  assert(t("careRecord(viewDate()).careitem_face_oil && careRecord(viewDate()).careitem_skin_oil"));
+  assert(
+    t(
+      `["collapse","highest","bank","redemptions"].every(k=>JSON.stringify(state[k])===JSON.stringify(JSON.parse(originalCare)[k]))`,
+    ),
+  );
+  assert(t('state.adjustments.some(a=>a.label==="Face care · Wash · care XP" && a.xp===0.2)'));
+  t(
+    'state=migrate(JSON.parse(localStorage.getItem(KEY)));changeCareCount("face_wash",1);removeWash()',
+  );
+  assert.equal(t("washCount()"), 1);
+  assert.equal(t("roundXP(beforeRemoval-xpTotal())"), 0.2);
+  t("removeWash()");
+  assert.equal(t("washCount()"), 0);
+  t('addPastCare(viewDate(),"face_wash",2);removeWash()');
+  assert.equal(t("washCount()"), 1);
+  assert.equal(t("roundXP(beforeRemoval-xpTotal())"), 0.2);
+  assert(t("validate(state)"));
+  t("selectDate(gameDay())");
+
   t('state=fresh("2026-12-26");setCare("socialization",true);setCare("socialization",true)');
   assert(t('$("careChecks").innerHTML.includes("Socialization")'));
   assert.equal(t("xpTotal()"), 0.4);
