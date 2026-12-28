@@ -120,7 +120,12 @@
               </div>
               <div id="tasks"></div>
             </div>
-            <h2 class="section-title">Activity history</h2>
+            <div class="row between">
+              <h2 class="section-title">Activity history</h2>
+              <button class="quiet" id="exportHistory" aria-label="Export activity history">
+                Export
+              </button>
+            </div>
             <div class="card">
               <div class="row between">
                 <div class="name">Last 28 days</div>
@@ -525,6 +530,7 @@
     <script src="js/ui.js"></script>
     <script src="js/care-view.js"></script>
     <script src="js/dialogs.js"></script>
+    <script src="js/history-export.js"></script>
     <script src="js/events.js"></script>
   </body>
 </html>
