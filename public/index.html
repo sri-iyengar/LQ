@@ -465,10 +465,10 @@
           <p class="muted" id="backupDetail" role="status"></p>
           <button id="backupNow">Back up now</button>
           <p class="muted">
-            Clearing site data or closing private windows can erase the browser copy. On localhost,
-            automatic JSON backups also persist outside this browser, including in private mode.
-            Look in Life Quest Backups in your home folder and Google My Drive. Check Drive online
-            to confirm upload. To recover, import a dated JSON file below.
+            On localhost, all browsers on this computer share one game, including private windows.
+            Wait for a save confirmation before switching. Standalone HTML uses browser storage
+            only. Look in Life Quest Backups in your home folder and Google My Drive. Check Drive
+            online to confirm upload. To recover, import a dated JSON file below.
           </p>
           <div class="grid2">
             <button id="export" class="primary">Export backup</button
@@ -478,9 +478,7 @@
         </div>
         <div class="card dangerzone">
           <div class="name">Reset game</div>
-          <p class="muted">
-            Deletes all progress, rewards and custom activities from this browser.
-          </p>
+          <p class="muted">On localhost, resetting affects all browsers on this computer.</p>
           <button id="reset" class="danger">Reset everything</button>
         </div>
       </section>
@@ -493,6 +491,14 @@
       ><button data-tab="rewards"><span>✦</span>Rewards</button
       ><button data-tab="settings"><span>⚙</span>Settings</button>
     </nav>
+    <dialog id="syncDialog" aria-labelledby="syncTitle">
+      <h2 id="syncTitle">Loading shared game…</h2>
+      <p id="syncMessage"></p>
+      <div class="form-actions">
+        <button id="exportDraft" hidden>Export this copy</button>
+        <button class="primary" id="retrySync" hidden>Retry</button>
+      </div>
+    </dialog>
     <dialog id="celebration" aria-labelledby="levelCongrats" aria-describedby="levelJourney">
       <div id="levelSparks" aria-hidden="true"></div>
       <div class="eyebrow">Level up</div>

@@ -16,7 +16,7 @@ This is the desktop-first Life Quest RPG. The local server adds automatic JSON b
 
 On Windows, you can also double-click **Start Life Quest.bat** to start the local server, and **Build Standalone HTML.bat** to generate the portable file. Both require Node.js to be installed.
 
-You don't need `npm install`. The server only listens on your own computer. Keep using the same URL, browser profile, and port to retain the same localStorage data.
+You don't need `npm install`. The server only listens on your own computer. Browsers using this server share one game, including private windows. Wait for **Shared game saved** before switching.
 
 ## Which file to edit
 
@@ -120,7 +120,9 @@ This bundles the HTML, CSS and JavaScript into **dist/Life_Quest.html**. It work
 
 ## Back up and recover your game
 
-The working save is in the browser. With the local server running, loading an existing game or saving a change also schedules a dated JSON snapshot after a short pause. Snapshots are outside the repository in **Life Quest Backups** under your user home folder. They include your notes and care history in plain text, even in private browsing. Old snapshots are retained across resets. Keep the folders private and check disk space occasionally.
+The server reads **Life Quest Backups/current.txt** in your home folder to find the active JSON snapshot. Each save writes a new dated snapshot before updating that reference. Opening another browser loads the shared game. Tabs check for changes on focus and every five seconds. If two browsers edit the same version, the first save wins. The second draft goes into **Life Quest Backups/Conflicts** for review. Re-enter missing changes after loading the shared game. Importing a backup or resetting affects every connected browser.
+
+If there is no active save yet, use **Back up now** in the browser with the correct game or import a known good JSON before logging anything elsewhere. Older browser versions can create dated backups without changing the active game. Avoid choosing by file time alone. Snapshots include notes and Care history in plain text, even in private browsing. Old snapshots are retained across resets. Keep the folders private and check disk space occasionally.
 
 1. Sign in to Google Drive for desktop. Create **Life Quest Backups** directly in **My Drive**. On Windows the server checks mounted drive letters for that folder. If there are multiple matches or you use a custom path, set `LIFE_QUEST_DRIVE` to the absolute My Drive path before starting the server.
 2. In **Settings → Your data**, choose **Back up now**. The status reports folder writes. Check for the dated JSON on drive.google.com to verify upload. With Drive offline the server still writes locally and the open app checks for reconnection each minute.
@@ -136,7 +138,7 @@ The HTML file and a localhost page have different browser storage origins. They 
 2. On the localhost page, choose Settings > Import backup and select that JSON.
 3. Verify your level, logs and eggs before deleting or replacing anything.
 
-Progress is stored under `lifeQuest.v1` in browser local storage. Use the same browser profile, address and port each time. A normal restart usually preserves saved entries. Unsaved form edits can be lost. Clearing site data or closing the last private window removes the corresponding save. Export a JSON backup before switching devices, clearing data or leaving private browsing. The standalone build and snapshot PNG cannot restore your saved progress.
+The localhost app uses `lifeQuest.v1` as a cache and keeps pending changes locally until confirmed. Clearing browser data can lose unconfirmed changes. Standalone HTML uses browser storage and manual JSON backups. Export a JSON backup before switching devices, clearing data or leaving private browsing. A snapshot PNG cannot restore progress.
 
 ## Tests
 

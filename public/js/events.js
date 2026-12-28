@@ -208,7 +208,13 @@ $("fileInput").onchange = async (e) => {
     if (!validate(data)) throw Error();
     const updated = migrate(data);
     if (!validate(updated)) throw Error();
-    if (confirm("Replace current progress with this backup?")) {
+    if (
+      confirm(
+        backupServer
+          ? "Replace the shared game for every browser with this backup?"
+          : "Replace current progress with this backup?",
+      )
+    ) {
       selectedDate = null;
       state = updated;
       upgradeCareXP();
@@ -224,7 +230,11 @@ $("fileInput").onchange = async (e) => {
 };
 $("reset").onclick = () => {
   if (
-    confirm("Reset all progress permanently? Export a backup first if you want to keep it.") &&
+    confirm(
+      backupServer
+        ? "Reset the shared game for every browser? Earlier backups will remain."
+        : "Reset all progress permanently? Export a backup first if you want to keep it.",
+    ) &&
     confirm("Confirm reset to level −35?")
   ) {
     selectedDate = null;
@@ -249,7 +259,9 @@ setInterval(() => {
   refreshLevelBadge();
   $("newDay").disabled = day() <= gameDay() || !!state.timer;
 }, 1000);
-if (hadSavedGame && storageOK && upgradeCareXP()) save();
-applyDecay();
-render();
+function showGame() {
+  if (hadSavedGame && upgradeCareXP()) save();
+  applyDecay();
+  render();
+}
 startBackups();
