@@ -79,22 +79,26 @@ function historyRows(report, daily) {
       "Session XP",
       "Timer start (UTC)",
       "Note",
+      "Cleaning bank change (min)",
     ],
     ...logs.map((l) => [
       l.date,
       names.get(l.activity),
-      l.journal
-        ? "Completion"
-        : l.steps !== undefined
-          ? "Steps"
-          : l.started !== undefined
-            ? "Timer"
-            : "Manual",
+      l.cleanBank < 0
+        ? "Cleaning bank"
+        : l.journal
+          ? "Completion"
+          : l.steps !== undefined
+            ? "Steps"
+            : l.started !== undefined
+              ? "Timer"
+              : "Manual",
       l.minutes || "",
       l.steps ?? "",
       l.xp,
       l.started === undefined ? "" : new Date(l.started).toISOString(),
       l.note,
+      l.cleanBank ?? "",
     ]),
   ];
 }

@@ -19,6 +19,7 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.milestone) milestoneDialog(action.milestone);
   else if (action.wear !== undefined) setCare("wear", Number(action.wear));
   else if (action.mirror !== undefined) setCare("mirror", Number(action.mirror));
+  else if (action.useclean) useCleaningDialog(action.useclean);
   else if (action.log) logDialog(action.log);
   else if (action.mode) {
     mode = action.mode;
@@ -79,8 +80,10 @@ $("finishTimer").onclick = () => {
     m = Math.floor((Date.now() - t.started) / 60000);
   if (m < 1) return notify("Log at least one full minute");
   const minutes = Math.min(m, 1440);
-  state.timer = null;
   const a = state.activities.find((x) => x.id === t.activity);
+  const choice = isCleaning(a) && cleaningChoice(a, minutes);
+  if (choice) return finishCleaningTimer(t, minutes, choice);
+  state.timer = null;
   if (a?.schedule === "walking") {
     save();
     render();

@@ -175,6 +175,8 @@ function render() {
             </label><button data-log="${esc(a.id)}">+ Time</button></div>`;
           }
           const m = a.schedule === "walking" ? stepTotal(a.id, date) : timeFor(a.id, date);
+          const cleaning = isCleaning(a) && !past ? cleaningBank(a) : null;
+          const covered = !m && isCleaning(a) && did(a, date);
           const earned = roundXP(dailyXP.get(a.id) ?? 0);
           const limit = dailyBaseCap(a) * (past ? pastFactor(date) : xpFactor());
           return (
@@ -183,7 +185,7 @@ function render() {
             '</div><div class="grow"><div class="name">' +
             esc(a.name) +
             '</div><div class="muted ' +
-            (m ? "done" : "") +
+            (m || covered ? "done" : "") +
             '">' +
             (m
               ? (a.schedule === "walking"
@@ -193,7 +195,11 @@ function render() {
                     : fmt(m) + " min") +
                 (past ? " recorded" : " today") +
                 (did(a, date) ? " · ✓" : "")
-              : "Not logged") +
+              : covered
+                ? "Covered by bank · ✓"
+                : cleaning?.used
+                  ? bankDescription(-cleaning.used)
+                  : "Not logged") +
             " · " +
             fmt(earned) +
             " XP" +
@@ -202,9 +208,12 @@ function render() {
               : "") +
             '</div><div class="muted tiny">' +
             esc(past ? (did(a, date) ? "Completed" : "Past day") : ruleStatus(a)) +
-            " · minimum " +
-            esc(minLabel(a, date)) +
-            '</div></div><button data-log="' +
+            (cleaning
+              ? " · " + cleaning.remaining + " min left"
+              : " · minimum " + esc(minLabel(a, date))) +
+            "</div>" +
+            (cleaning ? cleaningStatus(a, cleaning, m) : "") +
+            '</div><button data-log="' +
             esc(a.id) +
             '" aria-label="Log ' +
             esc(a.name) +
@@ -286,7 +295,9 @@ function sessionRow(l) {
       ? "Completed"
       : l.steps !== undefined
         ? fmt(l.steps) + " steps"
-        : l.minutes + " min") +
+        : l.cleanBank < 0
+          ? bankDescription(l.cleanBank)
+          : l.minutes + " min" + (l.cleanBank ? " · " + bankDescription(l.cleanBank) : "")) +
     '</div><div class="muted">' +
     (l.activity === LIFE || l.journalTime
       ? "Time only"

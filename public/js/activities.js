@@ -108,7 +108,7 @@ function did(a, d) {
 function meetsTimedMinimum(rule, sessions) {
   if (rule.sessions > 1)
     return sessions.filter((l) => l.minutes >= rule.min).length >= rule.sessions;
-  return sessions.reduce((sum, l) => sum + l.minutes, 0) >= rule.min;
+  return sessions.reduce((sum, l) => sum + creditedMinutes(l), 0) >= rule.min;
 }
 function minLabel(a, d) {
   const r = requirements(a, d);
@@ -393,7 +393,10 @@ function scoreMinutes(activity, date, minutes, factor, sessions, carry) {
   const waiting =
     office || meetsTimedMinimum(goal, sessions)
       ? 0
-      : sessions.reduce((sum, l) => sum + (l.carryDelta === 0 && !l.xp ? l.minutes : 0), 0);
+      : sessions.reduce(
+          (sum, l) => sum + (l.carryDelta === 0 && !l.xp ? creditedMinutes(l) : 0),
+          0,
+        );
   const total = carry + waiting + minutes;
   const paid = roundXP(sessions.reduce((sum, l) => sum + l.xp, 0));
   const limit = cap * factor;
@@ -411,11 +414,13 @@ function timedRewardHint(activity, date, minutes) {
   const { goal, office, increment, cap } = timedRules(activity, date);
   const sessions = state.logs.filter((l) => l.date === date && l.activity === activity.id);
   if (!office && !meetsTimedMinimum(goal, [...sessions, { minutes }]))
-    return (
-      "0 XP until " +
-      minLabel(activity, date) +
-      " on this date. Earlier sessions on this date count."
-    );
+    return isCleaning(activity) && date === gameDay()
+      ? "0 XP · " +
+          (cleaningBank(activity).remaining - minutes) +
+          " more min needed after this session."
+      : "0 XP until " +
+          minLabel(activity, date) +
+          " on this date. Earlier sessions on this date count.";
   const factor = date === gameDay() ? xpFactor() : pastFactor(date);
   const award = scoreMinutes(activity, date, minutes, factor, sessions, activity.carry);
   const paid = sessions.reduce((sum, l) => sum + l.xp, 0);
@@ -430,7 +435,9 @@ function timedSkillHint(activity) {
   const { increment, cap, office } = timedRules(activity, gameDay());
   const hint =
     !office && !did(activity, gameDay())
-      ? "XP at " + minLabel(activity, gameDay())
+      ? isCleaning(activity)
+        ? cleaningBank(activity).remaining + " min to XP"
+        : "XP at " + minLabel(activity, gameDay())
       : activity.carry + "/" + increment + " min to XP";
   return hint + (Number.isFinite(cap) ? " · " + fmt(cap * xpFactor()) + " XP/day max" : "");
 }
@@ -442,8 +449,18 @@ function applyTimedAward(activity, award, previousXP = 0) {
   activity.lifetimeXp = roundXP(activity.lifetimeXp + delta);
 }
 
-function logActivity(id, minutes, note = "", started) {
-  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return false;
+function logActivity(id, minutes, note = "", started, choice = "earn") {
+  const useBank = choice === "use";
+  if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440 || (minutes === 0) !== useBank)
+    return false;
+  let transfer = 0;
+  if (choice !== "earn") {
+    const cleaning = active().find((a) => a.id === id);
+    if (!isCleaning(cleaning)) return false;
+    const bank = cleaningBank(cleaning);
+    transfer = useBank ? -bank.use : bank.deposit(minutes);
+    if (!transfer || (useBank && started !== undefined)) return false;
+  }
   if (!isProductive(id)) {
     state.logs.push({
       id: uid(),
@@ -463,7 +480,7 @@ function logActivity(id, minutes, note = "", started) {
   if (!a || a.archived || a.schedule === "walking") return false;
   if (a.schedule === "journal") return logJournalTime(a, gameDay(), minutes, note, started);
   if (a.activation === null) a.activation = gameDay();
-  const award = timedAward(a, gameDay(), minutes);
+  const award = timedAward(a, gameDay(), minutes - transfer);
   applyTimedAward(a, award);
   a.last = gameDay();
   if (a.starts === null) a.starts = gameDay();
@@ -477,6 +494,7 @@ function logActivity(id, minutes, note = "", started) {
     date: gameDay(),
     minutes,
     ...award,
+    ...(transfer ? { cleanBank: transfer } : {}),
     note: note.slice(0, 300),
     started,
   });
@@ -486,7 +504,10 @@ function logActivity(id, minutes, note = "", started) {
   notify(
     gained
       ? "Level up! +" + gained + " golden " + (gained === 1 ? "egg" : "eggs")
-      : duration(minutes) + " logged · +" + fmt(award.xp) + " XP",
+      : (transfer ? bankDescription(transfer) : duration(minutes) + " logged") +
+          " · +" +
+          fmt(award.xp) +
+          " XP",
   );
   return true;
 }
