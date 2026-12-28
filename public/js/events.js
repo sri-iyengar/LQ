@@ -32,6 +32,20 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.redeem) redeem(action.redeem);
 });
 
+$("fatigued").onchange = () => {
+  const previous = state.fatiguedDates;
+  const dates = new Set(previous);
+  if ($("fatigued").checked) dates.add(viewDate());
+  else dates.delete(viewDate());
+  state.fatiguedDates = [...dates].sort();
+  save({ requireBrowserSave: true });
+  if (!storageOK) {
+    state.fatiguedDates = previous;
+    notify("Could not save your fatigue entry.");
+  }
+  render();
+};
+
 $("viewDate").onchange = (event) => selectDate(event.target.value);
 $("previousDate").onclick = () => selectDate(dayAdd(viewDate(), -1));
 $("nextDate").onclick = () => selectDate(dayAdd(viewDate(), 1));

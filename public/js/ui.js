@@ -276,6 +276,11 @@ function render() {
   $("moreHistory").hidden = logs.length <= historyLimit;
   renderAttributes();
   renderCare();
+  const fatigue = state.fatiguedDates ?? [];
+  $("fatigued").disabled = false;
+  $("fatigued").checked = fatigue.includes(date);
+  $("fatigueCount").textContent =
+    date + " ? " + fatigue.length + (fatigue.length === 1 ? " day" : " days") + " marked all time";
   renderSkills();
   renderRewards();
   renderSettings();

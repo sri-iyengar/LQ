@@ -259,6 +259,10 @@ function validate(s) {
   if (!validateV2({ ...s, version: 2, logs: s.logs.filter((l) => l.steps === undefined) }, true))
     return false;
   if (
+    (s.fatiguedDates !== undefined &&
+      (!Array.isArray(s.fatiguedDates) ||
+        !s.fatiguedDates.every((date) => dt(date) && dayAdd(date, 0) === date && date <= s.gameDay) ||
+        new Set(s.fatiguedDates).size !== s.fatiguedDates.length)) ||
     !validFreezes(s) ||
     !validCleaningBank(s) ||
     !entertainmentPlan(s.entertainmentDays, s.gameDay)

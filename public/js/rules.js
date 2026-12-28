@@ -12,9 +12,8 @@ function lightDaysGranted(block) {
 // Replay only claims, never game scores. This also validates imported history.
 function entertainmentPlan(claims = [], today) {
   if (!Array.isArray(claims)) return null;
-  if (!claims.length) return { started: false, canClaimTen: true, light: 0 };
-  if (claims[0]?.hours !== 10) return null;
-  const start = claims[0].date;
+  if (!claims.length) return { started: false, canClaimTen: true, light: lightDaysGranted(0) };
+  const start = claims[0]?.date;
   let previous = "",
     lastTen = -1,
     firstUsed = 0,

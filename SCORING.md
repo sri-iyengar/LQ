@@ -28,7 +28,7 @@ Recovery halves activity, walking and care action earnings. Direct wear adjustme
 
 ## Entertainment days
 
-The first confirmed 10-hour claim sets day 1. Each block covers ten consecutive game dates. A late claim in a later block never moves the next reset. Skipping dates advances the schedule. A computer clock crossing midnight does not close the open game date.
+The first confirmed 8-hour or 10-hour claim sets day 1. Each block covers ten consecutive game dates. A late claim in a later block never moves the next reset. Skipping dates advances the schedule. A computer clock crossing midnight does not close the open game date.
 
 | Days from activation | 10-hour days | New 8-hour days | Unused 8-hour days |
 | --- | ---: | ---: | --- |

@@ -493,13 +493,27 @@ function run(sources) {
   assert.equal(t('$("currentXp").textContent'), "12.3");
   assert.equal(t('$("lifetimeXp").textContent'), "13.8");
   assert.equal(t('$("lostXp").textContent'), "1.5");
-  // Fixed entertainment blocks begin only on the first confirmed 10h claim.
+  // Fixed entertainment blocks begin only on the first confirmed claim.
   t(`closeDialog();state=fresh("2026-12-28");state.bank=120;render();
     const entPlan=()=>entertainmentPlan(state.entertainmentDays,gameDay());
     const claimEnt=hours=>{previewEntertainmentDay(hours);if($("dialog").open)$("confirmEntDay").onclick()}`);
-  assert(t('!entPlan().started && $("claimLight").disabled && !$("claimTen").disabled'));
+  assert(t('!entPlan().started && !$("claimLight").disabled && !$("claimTen").disabled'));
   assert.equal(t("entSettlement().available"), 480);
-  t('claimEnt(8);$("claimTen").onclick();$("cancelEntDay").onclick()');
+  t(`const beforeFatigue=xpTotal();
+    const markFatigue=value=>{$("fatigued").checked=value;$("fatigued").onchange()};
+    markFatigue(true);markFatigue(true);selectDate("2026-12-27")`);
+  assert(t('!$("fatigued").checked && state.fatiguedDates.length===1'));
+  t('markFatigue(true);state=migrate(JSON.parse(localStorage.getItem(KEY)));render()');
+  assert(t('$("fatigued").checked && !$("fatigued").disabled && state.fatiguedDates.length===2'));
+  t("markFatigue(false);selectDate(gameDay())");
+  assert(t('$("fatigued").checked && xpTotal()===beforeFatigue && validate(state)'));
+  assert(!t("validate({...state,fatiguedDates:[gameDay(),gameDay()]})"));
+  t("logActivity(ENT,475);claimEnt(8)");
+  assert(t("entPlan().light===2 && entPlan().canClaimTen && validate(state)"));
+  assert(t("entSettlement().penalty===0 && entSettlement().available===480"));
+  t("nextFreezeDay()");
+  assert(t('state.bank===120 && !$("claimTen").disabled && !$("claimLight").disabled'));
+  t('state=fresh("2026-12-28");state.bank=120;render();$("claimTen").onclick();$("cancelEntDay").onclick()');
   assert(!t("entPlan().started"));
   t("logActivity(ENT,660);claimEnt(10);claimEnt(8);claimEnt(10)");
   assert.equal(t("state.entertainmentDays.length"), 1);
@@ -540,7 +554,7 @@ function run(sources) {
   t('selectDate("2026-12-28");claimEnt(10)');
   assert(t('$("entDays").hidden && entPlan().canClaimTen'));
   t("selectDate(gameDay())");
-  assert(!t("validate({...state,entertainmentDays:[{date:gameDay(),hours:8}]})"));
+  assert(!t("validate({...state,entertainmentDays:[{date:gameDay(),hours:9}]})"));
   assert(
     !t(
       'validate({...state,entertainmentDays:[...state.entertainmentDays,{date:"2027-01-10",hours:10}]})',

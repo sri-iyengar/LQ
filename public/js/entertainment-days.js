@@ -29,7 +29,7 @@ function renderEntertainmentDays(date) {
       (plan.block === 0 ? 3 : 2) +
       " new 8h days." +
       (plan.block === 0 ? " Unused 8h days expire." : " Unused 8h days carry over.")
-    : "Your first 10h claim starts a 10-day block and unlocks three 8h days.";
+    : "Either claim starts 10 days with one 10h day and three 8h days.";
 }
 
 function previewEntertainmentDay(hours) {
@@ -56,7 +56,7 @@ function previewEntertainmentDay(hours) {
   openDialog(`<h2>${title}</h2>
     <p>${date} · ${duration(preview.used)} logged · ${duration(preview.available)} total allowance</p>
     <p class="muted">${info}</p>
-    ${hours && !plan.started ? `<p>Three 8h days unlock for this block. The next block starts ${next.next}.</p>` : ""}
+    ${hours && !plan.started ? `<p>${next.light} light days (8h) remain in this block.${next.canClaimTen ? ' Your 10h day is still available.' : ''} The next block starts ${next.next}.</p>` : ""}
     <p>Pending penalty · ${entSettlement().penalty} XP → ${preview.penalty} XP</p>
     <div class="form-actions"><button id="cancelEntDay">Cancel</button>
     <button class="primary" id="confirmEntDay">${hours ? "Claim " + hours + "h" : "Undo claim"}</button></div>`);
