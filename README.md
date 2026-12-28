@@ -34,6 +34,7 @@ You don't need `npm install`. The server only listens on your own computer. Brow
 | care.js, day-cycle.js | Preview care points and settle each finished day |
 | past-dialog.js, past-logs.js | Collect late entries and credit the difference |
 | continuity.js | Calculate overall and per-quest Willpower streaks and late corrections |
+| perseverance.js | Count extra daily effort and separate END and WIL milestones for PER |
 | freezes.js | Exchange eggs, track freeze balances and manage protection on the open day |
 | time-budget.js | Merge timer intervals and edit sessions |
 | penalties.js | Pair XP and attribute deductions in the penalty history |

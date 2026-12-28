@@ -120,6 +120,7 @@ function addPastSession(d, id, minutes, note = "", finish = finishLog) {
     note: note.slice(0, 300),
   });
   creditPastQualification(d, before);
+  settleEffort(a, d);
   return finish(d, "Past session logged · +" + fmt(award.xp) + " XP");
 }
 function addPastSteps(d, id, total, finish = finishLog) {
@@ -162,6 +163,7 @@ function addPastSteps(d, id, total, finish = finishLog) {
       note: "Daily step band",
     });
   creditPastQualification(d, before);
+  settleEffort(a, d);
   let message = "Past walking updated · " + signedXP(earned);
   if (today) {
     const newGoal = walkingProgress(a, gameDay()).goal;

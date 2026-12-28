@@ -39,6 +39,8 @@ function scoreDays(dateFilter = "", type = "") {
   if (type !== "xp") {
     for (const { date, attr, points, label } of state.attrChanges)
       record(date, attr, points, label);
+    for (const award of dailyEffort(gameDay()))
+      record(gameDay(), "PER", award.points, award.label + " · pending");
   }
   return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
 }

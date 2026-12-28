@@ -263,7 +263,11 @@ function validate(s) {
     !dt(s.attrStart) ||
     !dt(s.careStart) ||
     !s.attrScores ||
-    !ATTRS.every(([k]) => Number.isFinite(s.attrScores[k])) ||
+    !ATTRS.every(
+      ([k]) =>
+        (k === "PER" && s.perStart === undefined && s.attrScores.PER === undefined) ||
+        Number.isFinite(s.attrScores[k]),
+    ) ||
     !s.qualDays ||
     !ACTIVE.every((k) => int(s.qualDays[k]))
   )
@@ -300,6 +304,7 @@ function validate(s) {
     )
   )
     return false;
+  if (!validPerseverance(s)) return false;
   if (
     !s.care ||
     typeof s.care !== "object" ||
@@ -442,4 +447,46 @@ function validate(s) {
         (m.completed === null || dt(m.completed)),
     )
   );
+}
+
+// Saves without any PER fields predate the feature and are migrated on load.
+function validPerseverance(s) {
+  const awards = s.attrChanges.filter(
+    (e) => e.attr === "PER" || e.perActivity !== undefined || e.perSource !== undefined,
+  );
+  if (s.perStart === undefined) return s.attrScores.PER === undefined && !awards.length;
+  if (
+    typeof s.perStart !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(s.perStart) ||
+    !Number.isFinite(ordinal(s.perStart)) ||
+    dayAdd(s.perStart, 0) !== s.perStart ||
+    s.perStart > s.gameDay
+  )
+    return false;
+  const seen = new Set();
+  let total = 0;
+  for (const e of awards) {
+    if (
+      e.attr !== "PER" ||
+      e.date < s.perStart ||
+      e.date > s.gameDay ||
+      e.points <= 0 ||
+      !validCharacterXP(e.points, 100)
+    )
+      return false;
+    if (e.perActivity !== undefined) {
+      const key = e.date + "|" + e.perActivity;
+      if (
+        e.date === s.gameDay ||
+        seen.has(key) ||
+        e.perSource !== undefined ||
+        !s.activities.some((a) => a.id === e.perActivity)
+      )
+        return false;
+      seen.add(key);
+    } else if (!["END", "WIL"].includes(e.perSource) || !validCharacterXP(e.points, 10))
+      return false;
+    total += e.points;
+  }
+  return roundAttribute(total) === s.attrScores.PER;
 }

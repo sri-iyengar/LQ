@@ -43,8 +43,19 @@ const ATTRS = [
   ["CHA", "Charisma"],
   ["END", "Endurance"],
   ["WIL", "Willpower"],
+  ["PER", "Perseverance"],
 ];
 const ACTIVE = ATTRS.slice(0, 5).map((x) => x[0]);
+
+const PER_BLOCK = 0.01;
+const PER_ATTRIBUTE = 0.1;
+function perseveranceBlock(a) {
+  if (a.schedule === "journal") return 0;
+  if (a.schedule === "walking") return 1000;
+  if (["exercise", "meditation", "stretch"].includes(a.schedule)) return 2;
+  if (isCleaning(a)) return 5;
+  return a.step === 60 ? 60 : 10;
+}
 
 const careDefaults = [
   ["bath", "Bathing", 5, 2],

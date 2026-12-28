@@ -120,10 +120,12 @@ function minLabel(a, d) {
         ? duration(r.min)
         : r.min + " min";
 }
-function addAttr(date, attr, points, label) {
+function addAttr(date, attr, points, label, details = {}) {
   if (!points) return;
   state.attrScores[attr] = roundAttribute(state.attrScores[attr] + points);
-  state.attrChanges.push({ date, attr, points, label });
+  state.attrChanges.push({ date, attr, points, label, ...details });
+  if (date >= state.perStart && points > 0 && (attr === "END" || attr === "WIL"))
+    creditPerseverance(date, attr);
 }
 
 function qualifying(d) {
@@ -133,6 +135,8 @@ function attributeProjection(d) {
   const scores = { ...state.attrScores },
     q = qualifying(d);
   if (d < state.attrStart) return scores;
+  if (d === gameDay())
+    scores.PER = roundAttribute(scores.PER + dailyEffort(d).reduce((n, e) => n + e.points, 0));
   for (const k of new Set(q.map((a) => a.attr)))
     if ((state.qualDays[k] + 1) % 10 === 0) scores[k]++;
   if (q.length >= 2 && (state.journey.endDays + 1) % 10 === 0) scores.END++;
@@ -144,6 +148,7 @@ function attributeProjection(d) {
 }
 function settleAttributes(d, penalized) {
   if (d < state.attrStart) return;
+  for (const a of state.activities) settleEffort(a, d);
   const q = qualifying(d);
   for (const k of new Set(q.map((a) => a.attr))) {
     state.qualDays[k]++;
