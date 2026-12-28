@@ -93,14 +93,37 @@ function brainRoute(a) {
   return brainRoutes.other;
 }
 
+function isBrainPractice(l, through) {
+  return (
+    l.date <= through &&
+    !(l.cleanBank < 0) &&
+    (l.minutes > 0 || l.steps > 0 || l.journal)
+  );
+}
+
+function combinedBrain(quests, through) {
+  const history = new Map(quests.map((a) => [a.id, new Set()]));
+  const days = new Map();
+  for (const l of state.logs) {
+    const dates = history.get(l.activity);
+    if (!dates || dates.has(l.date) || !isBrainPractice(l, through)) continue;
+    dates.add(l.date);
+    days.set(l.date, (days.get(l.date) || 0) + 1);
+  }
+  const paths = quests.map((a) => ({
+    name: a.name,
+    route: brainRoute(a)[0].split(" "),
+    practiced: history.get(a.id).size > 0,
+  }));
+  return { days, paths };
+}
+
 function brainHistory(activity, through) {
   const days = new Map();
   let minutes = 0,
     steps = 0;
   for (const l of state.logs) {
-    if (l.activity !== activity.id || l.date > through || l.cleanBank < 0)
-      continue;
-    if (!(l.minutes > 0 || l.steps > 0 || l.journal)) continue;
+    if (l.activity !== activity.id || !isBrainPractice(l, through)) continue;
     const amount = l.steps || l.minutes || 1;
     days.set(l.date, (days.get(l.date) || 0) + amount);
     minutes += l.minutes || 0;
@@ -115,20 +138,13 @@ function renderBrain() {
   const quests = state.activities.filter(
     (a) => !a.archived || state.logs.some((l) => l.activity === a.id),
   );
-  const quest =
-    quests.find((a) => a.id === picker.value) ??
-    quests.find((a) => norm(a.name) === "readlearn") ??
-    quests[0];
-  if (!quest) {
-    picker.innerHTML = "";
-    $("brainArt").innerHTML = "";
-    $("brainInfo").textContent = "Add a quest to explore practice pathways.";
-    return;
-  }
-  picker.innerHTML = quests
-    .map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`)
-    .join("");
-  picker.value = quest.id;
+  const quest = quests.find((a) => a.id === picker.value);
+  picker.innerHTML =
+    '<option value="">All quests</option>' +
+    quests
+      .map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`)
+      .join("");
+  picker.value = quest?.id ?? "";
   const today = gameDay();
   const start = state.logs.reduce(
     (d, l) => (l.date < d ? l.date : d),
@@ -155,10 +171,48 @@ function renderBrain() {
   $("brainNow").onclick = () => move(null);
   picker.onchange = renderBrain;
 
+  if (!quest) {
+    const { days, paths } = combinedBrain(quests, date);
+    const practiced = paths.filter((p) => p.practiced);
+    const skills = Object.keys(brainNodes).filter((key) =>
+      practiced.some((p) => p.route.includes(key)),
+    );
+    $("brainArt").innerHTML = brainDrawing(paths, days.size, true);
+    $("brainInfo").innerHTML = `
+      <div class="brain-numbers">
+        <div><strong>${days.get(date) || 0}</strong>Quests on date</div>
+        <div><strong>${days.size}</strong>Practice days</div>
+        <div><strong>${practiced.length}</strong>Distinct quests</div>
+      </div>
+      ${brainBars(days, date, start, (n) => n + (n === 1 ? " quest" : " quests"))}
+      <h2>Where your quests overlap</h2>
+      <div class="brain-legend"><span>One quest</span><span>Shared path</span><span>Preview</span></div>
+      <p class="muted">Each bar counts different quests that day. The map combines practice through the selected date. Each date adds once to the ring.</p>
+      ${
+        skills.length
+          ? `<p>Open a skill to see which quests light it up.</p>
+      <div class="brain-keys">${skills
+        .map(
+          (key) => `<details>
+        <summary style="color:${brainNodes[key][5]}">${brainNodes[key][4]}</summary>
+        <p>${practiced
+          .filter((p) => p.route.includes(key))
+          .map((p) => esc(p.name))
+          .join(" · ")}</p>
+        <p class="muted">${brainExamples[key]}</p></details>`,
+        )
+        .join("")}</div>`
+          : "<p>No practice logged yet. The dotted paths preview your quests.</p>"
+      }`;
+    return;
+  }
   const { days, minutes, steps } = brainHistory(quest, date);
   const [path, title, explanation, prompt] = brainRoute(quest);
   const route = path.split(" ");
-  $("brainArt").innerHTML = brainDrawing(route, days.size);
+  $("brainArt").innerHTML = brainDrawing(
+    [{ route, practiced: days.size > 0 }],
+    days.size,
+  );
   const walking = quest.schedule === "walking",
     journal = quest.schedule === "journal";
   const amount = (n) =>
@@ -168,23 +222,13 @@ function renderBrain() {
     : minutes >= 60
       ? duration(minutes)
       : minutes + " min";
-  const dates = Array.from({ length: 14 }, (_, i) => dayAdd(date, i - 13));
-  const peak = Math.max(1, ...dates.map((d) => days.get(d) || 0));
-  const bars = dates
-    .map((d) => {
-      const value = days.get(d) || 0;
-      const label = d + " · " + (d < start ? "Before start" : amount(value));
-      return `<span role="img" aria-label="${label}" title="${label}" style="height:${value ? (journal ? 100 : Math.max(10, (100 * value) / peak)) : 5}%;background:${value ? "var(--mint)" : "var(--line)"}"></span>`;
-    })
-    .join("");
   $("brainInfo").innerHTML = `
     <div class="brain-numbers">
       <div><strong>${amount(days.get(date) || 0)}</strong>On this date</div>
       <div><strong>${days.size}</strong>Practice days</div>
       <div><strong>${total}</strong>Total logged</div>
     </div>
-    <div class="brain-bars">${bars}</div>
-    <div class="row between muted"><span>Last 14 days</span><span>${dates.filter((d) => days.has(d)).length} days logged</span></div>
+    ${brainBars(days, date, start, amount, journal)}
     <h2>${title}</h2><p>${explanation}</p>
     <div class="brain-keys">${route
       .map(
@@ -195,4 +239,18 @@ function renderBrain() {
       .join("")}</div>
     <div class="brain-tip"><div class="eyebrow">Try next time</div>${prompt}</div>
     ${days.size ? "" : '<p class="muted">No practice logged through this date. The dotted path is a preview.</p>'}`;
+}
+
+function brainBars(days, date, start, amount, journal = false) {
+  const dates = Array.from({ length: 14 }, (_, i) => dayAdd(date, i - 13));
+  const peak = Math.max(1, ...dates.map((d) => days.get(d) || 0));
+  const bars = dates
+    .map((d) => {
+      const value = days.get(d) || 0;
+      const label = d + " · " + (d < start ? "Before start" : amount(value));
+      return `<span role="img" aria-label="${label}" title="${label}" style="height:${value ? (journal ? 100 : Math.max(10, (100 * value) / peak)) : 5}%;background:${value ? "var(--mint)" : "var(--line)"}"></span>`;
+    })
+    .join("");
+  return `<div class="brain-bars">${bars}</div>
+    <div class="row between muted"><span>Last 14 days</span><span>${dates.filter((d) => days.has(d)).length} days logged</span></div>`;
 }

@@ -27,26 +27,53 @@ const brainFolds = [
   "M303 281 Q305 254 277 249 T274 219 M255 283 Q251 264 272 267",
   "M363 268 Q343 247 366 229 T397 206 Q407 191 425 207 M386 250 Q418 226 401 221",
 ];
-function brainDrawing(route, count) {
-  const points = route.map((key) => brainNodes[key]);
-  const segments = points.slice(1).map(([x, y], i) => {
-    const [a, b] = points[i];
+// Merge only adjacent pairs from the same quest. Shared links are undirected.
+function brainLinks(paths) {
+  const edges = new Map();
+  for (const { route, practiced } of paths) {
+    for (let i = 1; i < route.length; i++) {
+      const from = route[i - 1],
+        to = route[i];
+      const key = [from, to].sort().join("-");
+      if (!edges.has(key))
+        edges.set(key, { from, to, uses: 0, bend: i === 1 ? -65 : 34 });
+      if (practiced) edges.get(key).uses++;
+    }
+  }
+  return [...edges.values()];
+}
+
+function brainDrawing(paths, count, combined = false) {
+  const route = [
+    ...new Set(
+      paths.filter((p) => !combined || p.practiced).flatMap((p) => p.route),
+    ),
+  ];
+  const segments = brainLinks(paths).map(({ from, to, uses, bend }) => {
+    const [a, b] = brainNodes[from],
+      [x, y] = brainNodes[to];
     const cx = (a + x) / 2,
-      cy = (b + y) / 2 + (i === 0 ? -65 : 34);
-    return { a, b, x, y, cx, cy, d: `M${a} ${b} Q${cx} ${cy} ${x} ${y}` };
+      cy = (b + y) / 2 + bend;
+    return { a, b, x, y, cx, cy, uses, d: `M${a} ${b} Q${cx} ${cy} ${x} ${y}` };
   });
-  const sparks = Array.from({ length: Math.min(count, 30) }, (_, i) => {
-    const { a, b, x, y, cx, cy } = segments[i % segments.length];
-    const t = 0.13 + ((Math.floor(i / segments.length) * 4 + 6) % 15) * 0.053,
-      u = 1 - t;
-    const px = u * u * a + 2 * u * t * cx + t * t * x,
-      py = u * u * b + 2 * u * t * cy + t * t * y;
-    return `<circle cx="${px}" cy="${py}" r="3.3" fill="#fff4ca" stroke="#725537"/>`;
-  }).join("");
+  const sparks = Array.from(
+    { length: combined ? 0 : Math.min(count, 30) },
+    (_, i) => {
+      const { a, b, x, y, cx, cy } = segments[i % segments.length];
+      const t = 0.13 + ((Math.floor(i / segments.length) * 4 + 6) % 15) * 0.053,
+        u = 1 - t;
+      const px = u * u * a + 2 * u * t * cx + t * t * x,
+        py = u * u * b + 2 * u * t * cy + t * t * y;
+      return `<circle cx="${px}" cy="${py}" r="3.3" fill="#fff4ca" stroke="#725537"/>`;
+    },
+  ).join("");
   const links = segments
     .map(
-      ({ d }) => `<path d="${d}" class="brain-link" />
-    ${count ? `<path d="${d}" class="brain-flow"/>` : ""}`,
+      (
+        { d, uses },
+        i,
+      ) => `<path d="${d}" class="brain-link ${uses > 1 ? "shared" : uses ? "used" : "preview"}"/>
+    ${uses ? `<path d="${d}" class="brain-flow" style="animation-delay:-${(i * 1.7) % 5}s"/>` : ""}`,
     )
     .join("");
   const nodes = Object.entries(brainNodes)
@@ -62,7 +89,7 @@ function brainDrawing(route, count) {
     </g>`;
     })
     .join("");
-  return `<svg viewBox="0 0 640 405" role="img" aria-label="${route.join(", ")} · ${count} practice days" class="${count ? "lit" : ""}">
+  return `<svg viewBox="0 0 640 405" role="img" aria-label="${route.join(", ") || "Quest preview"} · ${count} practice days" class="${combined ? "combined" : ""}">
     <defs>
       <linearGradient id="brainTint" x2=".45" y2="1"><stop stop-color="#274351"/><stop offset="1" stop-color="#122332"/></linearGradient>
       <filter id="brainGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="10"/></filter>

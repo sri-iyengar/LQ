@@ -26,11 +26,40 @@
   stroke-width: 2;
   stroke-dasharray: 4 6;
 }
-.lit .brain-link {
+.combined .preview {
+  opacity: 0.36;
+}
+.brain-link.used,
+.brain-link.shared {
   stroke: var(--mint);
   stroke-dasharray: none;
   stroke-width: 3;
   filter: drop-shadow(0 0 5px #73f7e8);
+}
+.brain-link.shared {
+  stroke: var(--gold);
+  stroke-width: 4;
+  filter: drop-shadow(0 0 5px #e4b66b99);
+}
+.brain-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.brain-legend span {
+  border-bottom: 2px solid currentColor;
+}
+.brain-legend span:first-child {
+  color: var(--mint);
+}
+.brain-legend span:nth-child(2) {
+  color: var(--gold);
+}
+.brain-legend span:last-child {
+  color: var(--muted);
+  border-bottom-style: dashed;
 }
 .brain-flow {
   stroke: #fff;

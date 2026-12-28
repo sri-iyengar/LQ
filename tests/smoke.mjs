@@ -79,6 +79,13 @@ function run(sources) {
       [brainClean,0,45,{cleanBank:30}],[brainClean,1,0,{cleanBank:-15}]
     ].map(([a,n,minutes,extra])=>({id:uid(),activity:a.id,date:dayAdd(state.journey.start,n),minutes,xp:0,...extra}));
     render();const beforeBrain=JSON.stringify(state)`);
+  assert(t('$("brainQuest").value==="" && $("brainArt").innerHTML.includes("3 practice days")'));
+  assert(t('$("brainArt").innerHTML.includes("brain-link shared") && $("brainInfo").innerHTML.includes("2026-12-28 · 1 quest")'));
+  assert(t('combinedBrain(state.activities,gameDay()).days.get("2026-12-27")===2'));
+  assert(t('brainLinks([{route:["vision","language"],practiced:true},{route:["language","vision"],practiced:true}]).length===1'));
+  t('$("brainTime").value="0";$("brainTime").oninput()');
+  assert(t('!$("brainArt").innerHTML.includes("brain-link shared") && !$("brainInfo").innerHTML.includes("Walking")'));
+  t('$("brainNow").onclick();$("brainQuest").value=brainBook.id;$("brainQuest").onchange()');
   assert(t('$("brainInfo").innerHTML.includes("30 min") && $("brainArt").innerHTML.includes("2 practice days")'));
   assert(t('brainHistory(brainWalk,gameDay()).steps===4200 && brainHistory(brainJournal,gameDay()).days.size===1'));
   assert(t('brainHistory(brainClean,gameDay()).minutes===45 && brainHistory(brainClean,gameDay()).days.size===1'));
