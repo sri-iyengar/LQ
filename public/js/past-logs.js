@@ -1,6 +1,6 @@
 "use strict";
 // Credit late entries without replaying previous day settlements.
-// Dated entries are additive. Closed-day settlements, checkpoint history and bank balances are not replayed.
+// Closed-day settlements, checkpoint history and bank balances are not replayed.
 function validPast(d) {
   return (
     typeof d === "string" &&
@@ -232,8 +232,11 @@ function addPastCare(d, key, value, finish = finishLog) {
     wear: "Invisalign",
     mirror: "Self-perception",
   };
-  const label =
-    repeat?.name ?? names[key] ?? state.careItems.find((item) => item.id === key)?.name ?? "Care";
+  const item = state.careItems.find((item) => item.id === key);
+  // Qualify names like Wash and Oil, which also exist in Hair.
+  const label = item && twiceCare(item.group)
+    ? careGroupNames[item.group] + " · " + item.name
+    : repeat?.name ?? names[key] ?? item?.name ?? "Care";
   if (change > 0 || (repeat && change < 0)) {
     addAttr(d, repeat?.attr ?? "CHA", change, label + " · late entry");
   }
