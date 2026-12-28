@@ -69,6 +69,7 @@ function renderLevelUp() {
 }
 
 function render() {
+  if (tab === "brain") renderBrain();
   const date = viewDate(),
     past = date !== gameDay(),
     lv = getLevel(xpTotal()),

@@ -1,0 +1,83 @@
+"use strict";
+
+// Hand-drawn side profile. Coordinates are for the illustration only.
+const brainNodes = {
+  planning: [130, 173, 23, 151, "Planning", "#ffbf77"],
+  attention: [246, 97, 119, 39, "Attention", "#f5ce80"],
+  movement: [368, 118, 398, 39, "Movement", "#87d9ff"],
+  vision: [494, 219, 620, 162, "Vision", "#a4adff"],
+  language: [207, 247, 68, 329, "Language", "#fa9cb1"],
+  memory: [325, 230, 248, 379, "Memory", "#69ead3"],
+  balance: [425, 306, 583, 351, "Balance", "#99e3a1"],
+};
+const brainOutline =
+  "M95 239 Q61 224 74 193 Q57 153 99 131 Q109 92 157 90 Q179 57 221 67 Q251 41 293 62 Q340 41 374 74 Q421 64 445 99 Q486 99 502 143 Q544 158 537 196 Q563 235 526 257 Q512 284 454 270 Q411 288 363 268 Q333 277 303 281 Q262 318 226 296 Q183 307 164 257 Q120 270 95 239Z";
+const brainFolds = [
+  "M98 131 Q118 111 141 128 T187 124 Q212 108 195 88 M141 128 Q134 140 117 142",
+  "M157 90 Q146 112 170 107 M221 67 Q207 95 225 119 Q241 148 211 155 T175 193",
+  "M293 62 Q314 82 285 103 Q262 122 284 153 T268 184 M278 89 Q251 90 262 63",
+  "M374 74 Q333 84 335 122 Q336 144 310 158 M319 106 Q298 122 310 133",
+  "M445 99 Q441 129 409 135 T373 163 Q348 179 325 164 M404 93 Q390 105 399 118",
+  "M502 143 Q462 134 449 169 T397 184 Q388 167 404 155",
+  "M537 196 Q519 176 498 189 Q475 204 459 193 M481 156 Q462 180 494 172",
+  "M526 257 Q506 234 469 250 T429 234 Q436 207 457 217 M479 230 Q454 217 466 205",
+  "M74 193 Q106 172 95 154 M95 239 Q98 215 130 221 T171 210 Q213 175 266 195 Q311 210 354 184",
+  "M157 159 Q177 134 197 144 M111 203 Q143 186 155 207",
+  "M164 257 Q163 224 190 221 M226 296 Q249 282 234 257 T252 212 M187 271 Q209 291 220 269",
+  "M303 281 Q305 254 277 249 T274 219 M255 283 Q251 264 272 267",
+  "M363 268 Q343 247 366 229 T397 206 Q407 191 425 207 M386 250 Q418 226 401 221",
+];
+function brainDrawing(route, count) {
+  const points = route.map((key) => brainNodes[key]);
+  const segments = points.slice(1).map(([x, y], i) => {
+    const [a, b] = points[i];
+    const cx = (a + x) / 2,
+      cy = (b + y) / 2 + (i === 0 ? -65 : 34);
+    return { a, b, x, y, cx, cy, d: `M${a} ${b} Q${cx} ${cy} ${x} ${y}` };
+  });
+  const sparks = Array.from({ length: Math.min(count, 30) }, (_, i) => {
+    const { a, b, x, y, cx, cy } = segments[i % segments.length];
+    const t = 0.13 + ((Math.floor(i / segments.length) * 4 + 6) % 15) * 0.053,
+      u = 1 - t;
+    const px = u * u * a + 2 * u * t * cx + t * t * x,
+      py = u * u * b + 2 * u * t * cy + t * t * y;
+    return `<circle cx="${px}" cy="${py}" r="3.3" fill="#fff4ca" stroke="#725537"/>`;
+  }).join("");
+  const links = segments
+    .map(
+      ({ d }) => `<path d="${d}" class="brain-link" />
+    ${count ? `<path d="${d}" class="brain-flow"/>` : ""}`,
+    )
+    .join("");
+  const nodes = Object.entries(brainNodes)
+    .map(([key, [x, y, tx, ty, name, color]]) => {
+      const active = route.includes(key),
+        lit = active && count;
+      return `<g style="color:${active ? color : "#849aaa"}">
+      <path d="M${x} ${y} L${(x + tx) / 2} ${ty + 9} H${tx}" fill="none" stroke="currentColor" opacity=".6"/>
+      <text x="${tx}" y="${ty}" text-anchor="${tx > x ? "end" : "start"}" fill="currentColor" font-size="17" font-weight="600">${name}</text>
+      ${lit ? `<circle cx="${x}" cy="${y}" r="33" fill="currentColor" opacity=".28" filter="url(#brainGlow)"/>` : ""}
+      <circle cx="${x}" cy="${y}" r="${active ? 13 : 6}" stroke="currentColor" stroke-width="1.5" fill="#142730"/>
+      ${active ? `<circle cx="${x}" cy="${y}" r="7" fill="${lit ? "currentColor" : "none"}" stroke="currentColor"/>` : ""}
+    </g>`;
+    })
+    .join("");
+  return `<svg viewBox="0 0 640 405" role="img" aria-label="${route.join(", ")} · ${count} practice days" class="${count ? "lit" : ""}">
+    <defs>
+      <linearGradient id="brainTint" x2=".45" y2="1"><stop stop-color="#274351"/><stop offset="1" stop-color="#122332"/></linearGradient>
+      <filter id="brainGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="10"/></filter>
+    </defs>
+    <g fill="none" stroke="#8ad0d8" opacity=".12"><circle cx="311" cy="199" r="185" stroke-dasharray="1 5"/><ellipse cx="309" cy="201" rx="281" ry="160"/></g>
+    <g fill="url(#brainTint)" stroke="#719ca8" stroke-width="2">
+      <path d="M319 254 Q364 304 363 362 L393 366 Q372 311 407 263Z"/>
+      <path d="M346 264 C389 362 496 361 497 263Z"/>
+      <path d="${brainOutline}"/>
+    </g>
+    <g fill="none" stroke-linecap="round" stroke="#78a3ae" opacity=".58" stroke-width="2.5">
+      ${brainFolds.map((d) => `<path d="${d}"/>`).join("")}
+      ${[0, 8, 16, 24].map((n) => `<path d="M${370 + n} ${280 + n} q55 38 98 -2"/>`).join("")}
+    </g>
+    <circle cx="311" cy="199" r="185" transform="rotate(-90 311 199)" fill="none" stroke="#e4b66b" stroke-width="2" pathLength="365" stroke-dasharray="${Math.min(count, 365)} 365"/>
+    <g fill="none">${links}</g>${sparks}${nodes}
+  </svg>`;
+}

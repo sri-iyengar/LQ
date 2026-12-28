@@ -21,6 +21,7 @@ function run(sources) {
     innerHTML: "",
     style: {},
     classList: { toggle() {} },
+    setAttribute() {},
     addEventListener() {},
     showModal() {
       this.open = true;
@@ -64,6 +65,29 @@ function run(sources) {
   });
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });
   const t = (s) => vm.runInContext(s, ctx);
+  // Brain is a read-only projection, including late logs and non-timed quests.
+  t('state=fresh("2026-12-26");setTab("brain")');
+  assert(t('$("brainTime").disabled && $("brainInfo").innerHTML.includes("preview")'));
+  t(`const brainBook=state.activities.find(a=>norm(a.name)==="readlearn");
+    const brainWalk=state.activities.find(a=>a.schedule==="walking");
+    const brainJournal=state.activities.find(a=>a.schedule==="journal");
+    const brainClean=state.activities.find(isCleaning);
+    state.gameDay="2026-12-28";
+    state.logs=[
+      [brainBook,0,10],[brainBook,2,15],[brainBook,2,15],
+      [brainWalk,1,0,{steps:4200}],[brainJournal,1,0,{journal:true}],
+      [brainClean,0,45,{cleanBank:30}],[brainClean,1,0,{cleanBank:-15}]
+    ].map(([a,n,minutes,extra])=>({id:uid(),activity:a.id,date:dayAdd(state.journey.start,n),minutes,xp:0,...extra}));
+    render();const beforeBrain=JSON.stringify(state)`);
+  assert(t('$("brainInfo").innerHTML.includes("30 min") && $("brainArt").innerHTML.includes("2 practice days")'));
+  assert(t('brainHistory(brainWalk,gameDay()).steps===4200 && brainHistory(brainJournal,gameDay()).days.size===1'));
+  assert(t('brainHistory(brainClean,gameDay()).minutes===45 && brainHistory(brainClean,gameDay()).days.size===1'));
+  t('$("brainTime").value="1";$("brainTime").oninput()');
+  assert(t('$("brainInfo").innerHTML.includes("10 min") && !$("brainInfo").innerHTML.includes("30 min")'));
+  t('$("brainQuest").value=brainWalk.id;$("brainQuest").onchange()');
+  assert(t('$("brainInfo").innerHTML.includes("4,200 steps")'));
+  t('$("brainNow").onclick();setTab("today")');
+  assert(t('JSON.stringify(state)===beforeBrain && !brainThrough'));
   // A live record opens one dialog. Only its 24-hour badge survives reloading.
   t("state=fresh();state.extraXP=threshold(1);syncHighest();save();render()");
   assert(t('$("celebration").open && !$("newLevel").hidden'));

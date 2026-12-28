@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#10151b" />
     <title>Life Quest</title>
     <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/brain.css" />
   </head>
   <body>
     <main>
@@ -406,6 +407,44 @@
           </div>
         </div>
       </section>
+      <section class="page" id="brain" hidden>
+        <div class="row between">
+          <h1 class="section-title">Brain</h1>
+          <span class="muted">Practice history · No scoring</span>
+        </div>
+        <div class="brain-layout">
+          <div class="card brain-map">
+            <div class="row between">
+              <div class="eyebrow">Practice pathways</div>
+              <output id="brainDate" for="brainTime"></output>
+            </div>
+            <div id="brainArt"></div>
+            <div class="brain-controls">
+              <button id="brainPrev" aria-label="Previous game date">‹</button>
+              <input id="brainTime" type="range" min="0" aria-label="Explore practice through game date">
+              <button id="brainNext" aria-label="Next game date">›</button>
+              <button id="brainNow">Today</button>
+            </div>
+            <p class="muted">The gold ring tracks 365 practice days. The lights illustrate your logs. They can't measure brain activity, attention or memory.</p>
+          </div>
+          <div class="card brain-detail">
+            <label class="eyebrow" for="brainQuest">Explore a quest</label>
+            <select id="brainQuest"></select>
+            <div id="brainInfo" aria-live="polite"></div>
+          </div>
+        </div>
+        <details class="card">
+          <summary>How to read the map</summary>
+          <p>Each quest has an illustrative route through a few skills it can use. The dots stand for skills. Their positions and connecting lines are symbolic. Real tasks involve many interacting brain regions.</p>
+          <p>One day of practice counts once per quest, even with multiple sessions. The first 30 days add individual sparks. The ring fills over 365 practice days and the total keeps growing after that. The timeline includes previous-day entries. Redeeming banked cleaning time adds no practice.</p>
+          <p>Explore the science behind the examples in
+            <a href="https://www.ninds.nih.gov/health-information/public-education/brain-basics/brain-basics-know-your-brain" target="_blank" rel="noopener noreferrer">Know Your Brain</a>,
+            <a href="https://www.hopkinsmedicine.org/health/conditions-and-diseases/anatomy-of-the-brain" target="_blank" rel="noopener noreferrer">Johns Hopkins’ brain anatomy guide</a>,
+            <a href="https://pubmed.ncbi.nlm.nih.gov/18276894/" target="_blank" rel="noopener noreferrer">retrieval practice research</a> and
+            <a href="https://pubmed.ncbi.nlm.nih.gov/21782031/" target="_blank" rel="noopener noreferrer">focused meditation research</a>.
+          </p>
+        </details>
+      </section>
       <section class="page" id="rewards" hidden>
         <h1 class="section-title" style="margin-top: 0">Reward shop</h1>
         <div class="card hero">
@@ -524,6 +563,7 @@
       <div class="desktop-brand">Life Quest</div>
       <button class="active" data-tab="today"><span>⌂</span>Today</button
       ><button data-tab="skills"><span>◇</span>Skills</button
+      ><button data-tab="brain"><span>✧</span>Brain</button
       ><button data-tab="care"><span>♡</span>Care</button
       ><button data-tab="rewards"><span>✦</span>Rewards</button
       ><button data-tab="settings"><span>⚙</span>Settings</button>
@@ -575,6 +615,8 @@
     <script src="js/score-log.js"></script>
     <script src="js/penalties.js"></script>
     <script src="js/ui.js"></script>
+    <script src="js/brain-map.js"></script>
+    <script src="js/brain.js"></script>
     <script src="js/care-view.js"></script>
     <script src="js/dialogs.js"></script>
     <script src="js/history-export.js"></script>
