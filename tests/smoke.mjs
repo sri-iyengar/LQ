@@ -435,8 +435,8 @@ function run(sources) {
     const beforeExport=JSON.stringify(state), exportWeek=historyReport("week");
     const exportDays=historyRows(exportWeek,true), exportText=historyCSV(historyRows(exportWeek,false))`);
   assert.equal(t("exportDays.length"), 8);
-  assert.equal(t("exportDays[1].join()"), "2026-12-21,30,930,0,0,0,30");
-  assert.equal(t("exportDays.at(-1).join()"), "2026-12-27,90,870,0,60,60,0");
+  assert.equal(t("exportDays[1].join()"), "2026-12-21,30,930,0,0,0,30,,");
+  assert.equal(t("exportDays.at(-1).join()"), "2026-12-27,90,870,0,60,60,0,,");
   assert.equal(t("exportWeek.logs.length"), 5);
   assert(t("exportText").includes('"a,""b""\nc"'));
   assert(t("exportText").includes('"\'=2+2"'));
@@ -507,8 +507,17 @@ function run(sources) {
   assert(t('$("fatigued").checked && !$("fatigued").disabled && state.fatiguedDates.length===2'));
   t('const markDelay=value=>{$("procrastinated").checked=value;$("procrastinated").onchange()};markDelay(true);markDelay(true)');
   assert(t('$("fatigued").checked && $("procrastinatedCount").textContent==="1 day marked all time"'));
+  assert(t('["Fatigued","Procrastinated"].every(label=>$("history").innerHTML.includes(label))'));
+  t('$("historyFilter").value="life";render()');
+  assert(!t('$("history").innerHTML.includes("Care reflection")'));
+  t('$("historyFilter").value="reflections";render()');
+  assert.equal(t('$("history").innerHTML.match(/Care reflection/g).length'), 2);
+  assert.equal(t('historyRows(historyReport("today"),true).at(-1).slice(-2).join()'), "Yes,");
+  assert.equal(t('historyRows(historyReport("week"),false).filter(row=>row[2]==="Care reflection").length'), 3);
+  t('$("historyFilter").value="all"');
   t("markFatigue(false);state=migrate(JSON.parse(localStorage.getItem(KEY)));render()");
   assert(t('!$("fatigued").checked && $("procrastinated").checked && validate(state)'));
+  assert(t('!$("history").innerHTML.includes("Fatigued") && $("history").innerHTML.includes("Procrastinated")'));
   assert(!t("validate({...state,procrastinatedDates:['2026-12-29']})"));
   t("markDelay(false);selectDate(gameDay())");
   assert(t('!$("procrastinated").checked && state.procrastinatedDates.length===0'));
