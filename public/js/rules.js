@@ -112,6 +112,12 @@ const attrDefaults = {
   officework: ["INT", 60, 0, "fixed"],
 };
 const CREATE_DAILY_XP = 9;
+const CLEAN_BANK_LIMIT = 105;
+function isCleaning(a) {
+  return a?.schedule === "fixed" && (a.cleaning === true || norm(a.name) === "cleanorganize");
+}
+// A deposit is positive, a withdrawal negative. Recorded time always stays actual.
+const creditedMinutes = (log) => log.minutes - (log.cleanBank || 0);
 const PLAN = {
   walking: [1, 10, 1],
   exercise: [2, 10, 1],

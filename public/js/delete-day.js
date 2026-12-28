@@ -95,6 +95,8 @@ function previewDayDeletion(date) {
     }
     removeDaySessions(date);
     removeDayCare(date);
+    if (!validCleaningBank(state))
+      throw Error("This date is needed for later Cleaning Bank entries. Nothing deleted.");
     if (!validate(state)) throw Error("The updated save failed validation. No changes saved.");
     return {
       draft: state,
@@ -131,11 +133,14 @@ function deleteDayDialog(date) {
       return (
         esc(name) +
         " · " +
-        (log.journal
-          ? "Completed"
-          : log.steps === undefined
-            ? duration(log.minutes)
-            : fmt(log.steps) + " steps")
+        (log.cleanBank < 0
+          ? bankDescription(log.cleanBank)
+          : log.journal
+            ? "Completed"
+            : log.steps === undefined
+              ? duration(log.minutes) +
+                (log.cleanBank ? " · " + bankDescription(log.cleanBank) : "")
+              : fmt(log.steps) + " steps")
       );
     });
   if (state.care[date]) {

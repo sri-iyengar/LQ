@@ -128,19 +128,21 @@ function logDialog(id) {
     return;
   }
   const hours = a.step === 60;
+  const cleaning = !past && isCleaning(a);
   openDialog(
     "<h2>" +
       esc(a.icon) +
       " " +
       esc(a.name) +
-      " · " +
-      date +
+      (cleaning ? "" : " · " + date) +
       '</h2><form id="logForm"><div class="field">' +
       durationField("minutes", "Duration") +
       '</div><div class="grid3" id="timeChoices">' +
       '</div><p id="xpHint" class="muted"></p><div class="field"><label for="note">Note (optional)</label><input id="note" maxlength="300" placeholder="' +
       (id === LIFE ? "Optional" : ent ? "Gaming, webtoons, TV…" : "What did you work on?") +
-      '"></div><div class="form-actions"><button type="submit" class="primary">Log session</button><button type="button" id="startTimer" ' +
+      '"></div><div class="form-actions"><button type="submit" class="primary" id="logSession">Log session</button>' +
+      (cleaning ? '<button type="submit" id="bankExtra" hidden>Bank extra</button>' : "") +
+      '<button type="button" id="startTimer" ' +
       (state.timer || past ? "disabled" : "") +
       ">Start timer</button></div></form>",
   );
@@ -162,6 +164,18 @@ function logDialog(id) {
             : "Uses your shared entertainment allowance."
           : timedRewardHint(a, date, Math.max(0, m));
     $("xpHint").textContent = detail;
+    if (cleaning) {
+      const choice = cleaningChoice(a, m);
+      $("bankExtra").hidden = !choice;
+      $("logSession").textContent = choice ? choice.earn : "Log session";
+      if (choice) {
+        $("bankExtra").textContent = choice.bank;
+        $("xpHint").textContent = choice.hint;
+      } else {
+        $("xpHint").textContent +=
+          " · Cleaning bank " + cleaningBank(a).balance + "/" + CLEAN_BANK_LIMIT + " min";
+      }
+    }
   };
   function renderChoices(asHours) {
     const values = asHours ? [0.5, 1, 2, 4, 6, 8] : [5, 10, 15, 20, 30, 60];
@@ -170,7 +184,11 @@ function logDialog(id) {
       .map((value) => `<button type="button" data-duration="${value}">${value} ${unit}</button>`)
       .join("");
   }
-  bindDuration("minutes", hours ? 60 : 10, { hours, onChange: hint, onUnit: renderChoices });
+  bindDuration("minutes", cleaning ? cleaningBank(a).remaining || a.minimum : hours ? 60 : 10, {
+    hours,
+    onChange: hint,
+    onUnit: renderChoices,
+  });
   $("timeChoices").onclick = (event) => {
     const value = event.target.dataset.duration;
     if (!value) return;
@@ -182,7 +200,13 @@ function logDialog(id) {
     if (
       past
         ? addPastSession(date, id, mins(), $("note").value)
-        : logActivity(id, mins(), $("note").value)
+        : logActivity(
+            id,
+            mins(),
+            $("note").value,
+            undefined,
+            cleaning && e.submitter?.id === "bankExtra" ? "bank" : "earn",
+          )
     )
       closeDialog();
   };
@@ -275,6 +299,12 @@ function activityDialog(id) {
       return notify("Choose continuous inactivity for this activity");
     const extra = { attr, minimum, stretch, schedule, activation };
     if (a) {
+      if (isCleaning(a) && state.logs.some((l) => l.activity === a.id && l.cleanBank)) {
+        const activities = state.activities.map((x) => (x === a ? { ...x, minimum, schedule } : x));
+        if (!validCleaningBank({ ...state, activities }))
+          return notify("This change would invalidate past Cleaning Bank entries.");
+        a.cleaning = true;
+      }
       if (norm(a.name) === "create") a.createCap = true;
       if (a.rule !== rule || a.target !== target || a.schedule !== schedule) {
         delete a.unpairedMiss;
