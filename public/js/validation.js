@@ -259,10 +259,15 @@ function validate(s) {
   if (!validateV2({ ...s, version: 2, logs: s.logs.filter((l) => l.steps === undefined) }, true))
     return false;
   if (
-    (s.fatiguedDates !== undefined &&
-      (!Array.isArray(s.fatiguedDates) ||
-        !s.fatiguedDates.every((date) => dt(date) && dayAdd(date, 0) === date && date <= s.gameDay) ||
-        new Set(s.fatiguedDates).size !== s.fatiguedDates.length)) ||
+    !REFLECTIONS.every(({ key }) => {
+      const dates = s[key];
+      return (
+        dates === undefined ||
+        (Array.isArray(dates) &&
+          dates.every((d) => dt(d) && dayAdd(d, 0) === d && d <= s.gameDay) &&
+          new Set(dates).size === dates.length)
+      );
+    }) ||
     !validFreezes(s) ||
     !validCleaningBank(s) ||
     !entertainmentPlan(s.entertainmentDays, s.gameDay)

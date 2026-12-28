@@ -165,9 +165,11 @@ try {
   assert.equal((await browser())("state.attrScores.PER"), 0.11);
   const allowanceTab = await browser();
   await allowanceTab(
-    "state.fatiguedDates=[state.gameDay];state.entertainmentDays=[{date:state.gameDay,hours:8}];save();writeBackup()",
+    "state.fatiguedDates=[state.gameDay];state.procrastinatedDates=[state.gameDay];state.entertainmentDays=[{date:state.gameDay,hours:8}];save();writeBackup()",
   );
-  assert.equal((await browser())("state.entertainmentDays[0].hours"), 8);
+  const restored = await browser();
+  assert.equal(restored("state.entertainmentDays[0].hours"), 8);
+  assert(restored("state.procrastinatedDates[0]===state.gameDay && state.fatiguedDates[0]===state.gameDay"));
   console.log("PASS: local history, Drive mirror, offline fallback and request validation.");
 } finally {
   server.close();

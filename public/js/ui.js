@@ -276,11 +276,13 @@ function render() {
   $("moreHistory").hidden = logs.length <= historyLimit;
   renderAttributes();
   renderCare();
-  const fatigue = state.fatiguedDates ?? [];
-  $("fatigued").disabled = false;
-  $("fatigued").checked = fatigue.includes(date);
-  $("fatigueCount").textContent =
-    date + " ? " + fatigue.length + (fatigue.length === 1 ? " day" : " days") + " marked all time";
+  for (const { id, key } of REFLECTIONS) {
+    const dates = state[key] ?? [];
+    $(id).disabled = false;
+    $(id).checked = dates.includes(date);
+    $(id + "Count").textContent =
+      dates.length + (dates.length === 1 ? " day" : " days") + " marked all time";
+  }
   renderSkills();
   renderRewards();
   renderSettings();

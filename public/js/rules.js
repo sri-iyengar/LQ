@@ -2,6 +2,10 @@
 // Activity defaults, progression stages and care scoring.
 const JOURNEY_END = "2027-12-31";
 const ENTERTAINMENT_BLOCK = 10;
+const REFLECTIONS = [
+  { id: "fatigued", key: "fatiguedDates", label: "Fatigued" },
+  { id: "procrastinated", key: "procrastinatedDates", label: "Procrastinated" },
+];
 
 // Block zero has its own expiring pool. Block one starts a new pool that
 // receives two more light days at every subsequent fixed boundary.

@@ -505,7 +505,13 @@ function run(sources) {
   assert(t('!$("fatigued").checked && state.fatiguedDates.length===1'));
   t('markFatigue(true);state=migrate(JSON.parse(localStorage.getItem(KEY)));render()');
   assert(t('$("fatigued").checked && !$("fatigued").disabled && state.fatiguedDates.length===2'));
-  t("markFatigue(false);selectDate(gameDay())");
+  t('const markDelay=value=>{$("procrastinated").checked=value;$("procrastinated").onchange()};markDelay(true);markDelay(true)');
+  assert(t('$("fatigued").checked && $("procrastinatedCount").textContent==="1 day marked all time"'));
+  t("markFatigue(false);state=migrate(JSON.parse(localStorage.getItem(KEY)));render()");
+  assert(t('!$("fatigued").checked && $("procrastinated").checked && validate(state)'));
+  assert(!t("validate({...state,procrastinatedDates:['2026-12-29']})"));
+  t("markDelay(false);selectDate(gameDay())");
+  assert(t('!$("procrastinated").checked && state.procrastinatedDates.length===0'));
   assert(t('$("fatigued").checked && xpTotal()===beforeFatigue && validate(state)'));
   assert(!t("validate({...state,fatiguedDates:[gameDay(),gameDay()]})"));
   t("logActivity(ENT,475);claimEnt(8)");
