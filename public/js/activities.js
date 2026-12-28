@@ -259,10 +259,10 @@ function streak(a, d) {
   for (let i = 0; i < 3650 && did(a, dayAdd(d, -i)); i++) n++;
   return n;
 }
-function entSettlement() {
+function entSettlement(hours = entertainmentPlan(state.entertainmentDays, gameDay()).hours) {
   const used = timeFor(ENT, gameDay()),
     limit = state.allowance,
-    available = limit + state.bank,
+    available = hours ? hours * 60 : limit + state.bank,
     excess = Math.max(0, used - available),
     rate = limit === 240 ? 2 : 1;
   if (frozen(gameDay()))
@@ -271,9 +271,10 @@ function entSettlement() {
     used,
     available,
     excess,
-    bank: Math.min(600, Math.max(0, available - used)),
-    overflow: Math.max(0, available - used - 600),
-    penalty: Math.floor(excess / 60) * rate,
+    bank: hours ? state.bank : Math.min(600, Math.max(0, available - used)),
+    overflow: hours ? 0 : Math.max(0, available - used - 600),
+    // Round once on the whole day's overtime, regardless of session count.
+    penalty: Math.round((excess * rate * 100) / 60) / 100,
   };
 }
 

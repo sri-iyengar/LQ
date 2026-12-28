@@ -37,21 +37,24 @@ function historyReport(range) {
     if (log.minutes) totals.set(log.activity, (totals.get(log.activity) || 0) + log.minutes);
   }
   const activities = [...totals.keys()].sort((a, b) => totals.get(b) - totals.get(a));
+  const reflections = reflectionEntries().filter((r) => r.date >= start && r.date <= end);
   const days = [];
   // Don't count time before the journey began as missing. Keep backdated sessions.
   for (let date = start; date <= end; date = dayAdd(date, 1)) {
     const entries = byDate.get(date) || [];
-    if (date < state.journey.start && !entries.length) continue;
+    const marks = reflections.filter((r) => r.date === date).map((r) => r.label);
+    if (date < state.journey.start && !entries.length && !marks.length) continue;
     const minutes = new Map();
     for (const log of entries)
       minutes.set(log.activity, (minutes.get(log.activity) || 0) + log.minutes);
-    days.push({ date, minutes, ...timeBudget(date, entries) });
+    days.push({ date, marks, minutes, ...timeBudget(date, entries) });
   }
-  return { start, end, logs, names, activities, totals, days };
+  const entries = [...logs, ...reflections].sort((a, b) => a.date.localeCompare(b.date));
+  return { start, end, logs, entries, names, activities, totals, days };
 }
 
 function historyRows(report, daily) {
-  const { logs, names, activities, days } = report;
+  const { entries, names, activities, days } = report;
   if (daily)
     return [
       [
@@ -60,6 +63,7 @@ function historyRows(report, daily) {
         "Unaccounted (min)",
         "Over 16h (min)",
         ...activities.map((id) => names.get(id) + " (logged min)"),
+        ...REFLECTIONS.map((r) => r.label),
       ],
       ...days.map((d) => [
         d.date,
@@ -67,6 +71,7 @@ function historyRows(report, daily) {
         d.remaining,
         d.excess,
         ...activities.map((id) => d.minutes.get(id) || 0),
+        ...REFLECTIONS.map((r) => d.marks.includes(r.label) ? "Yes" : ""),
       ]),
     ];
   return [
@@ -81,25 +86,29 @@ function historyRows(report, daily) {
       "Note",
       "Cleaning bank change (min)",
     ],
-    ...logs.map((l) => [
-      l.date,
-      names.get(l.activity),
-      l.cleanBank < 0
-        ? "Cleaning bank"
-        : l.journal
-          ? "Completion"
-          : l.steps !== undefined
-            ? "Steps"
-            : l.started !== undefined
-              ? "Timer"
-              : "Manual",
-      l.minutes || "",
-      l.steps ?? "",
-      l.xp,
-      l.started === undefined ? "" : new Date(l.started).toISOString(),
-      l.note,
-      l.cleanBank ?? "",
-    ]),
+    ...entries.map((l) => {
+      if (l.activity === undefined)
+        return [l.date, l.label, "Care reflection", "", "", "", "", "", ""];
+      return [
+        l.date,
+        names.get(l.activity),
+        l.cleanBank < 0
+          ? "Cleaning bank"
+          : l.journal
+            ? "Completion"
+            : l.steps !== undefined
+              ? "Steps"
+              : l.started !== undefined
+                ? "Timer"
+                : "Manual",
+        l.minutes || "",
+        l.steps ?? "",
+        l.xp,
+        l.started === undefined ? "" : new Date(l.started).toISOString(),
+        l.note,
+        l.cleanBank ?? "",
+      ];
+    }),
   ];
 }
 
@@ -131,24 +140,24 @@ function historyExportDialog() {
     <label for="historyRange">Period ending on your open game day</label>
     <select id="historyRange">${historyRanges.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select>
     <div id="historySummary" aria-live="polite"></div>
-    <p class="muted">Sessions include all activity history entries and notes. Daily totals show minutes by activity and the 16-hour time budget.</p>
+    <p class="muted">Both files include Care reflections. Daily totals show activity minutes and the 16-hour budget. Blank reflections are unmarked.</p>
     <div class="form-actions"><button id="saveSessions" class="primary">Sessions CSV</button>
     <button id="saveDaily">Daily totals CSV</button></div>`);
   const select = $("historyRange");
   select.value = "week";
   function update() {
     const report = historyReport(select.value);
-    const { start, end, activities, totals, names, days, logs } = report;
+    const { start, end, activities, totals, names, days, entries } = report;
     const used = days.reduce((sum, d) => sum + d.used, 0);
     const remaining = days.reduce((sum, d) => sum + d.remaining, 0);
     const overlap = [...totals.values()].reduce((sum, m) => sum + m, 0) - used;
     $("historySummary").innerHTML =
-      `<p class="muted">${start === end ? end : start + " – " + end} · ${logs.length} ${logs.length === 1 ? "entry" : "entries"} · ${days.length} game ${days.length === 1 ? "day" : "days"}</p>
+      `<p class="muted">${start === end ? end : start + " – " + end} · ${entries.length} ${entries.length === 1 ? "entry" : "entries"} · ${days.length} game ${days.length === 1 ? "day" : "days"}</p>
       <strong>${duration(used)} accounted · ${duration(remaining)} unaccounted</strong>
       ${activities.map((id) => `<div class="row between skillrow"><span>${esc(names.get(id))}</span><span class="num">${duration(totals.get(id))}</span></div>`).join("")}
       ${overlap ? `<p class="muted">Activity times include ${duration(overlap)} of overlapping timers. Accounted time counts it once.</p>` : ""}
-      ${logs.length ? "" : '<p class="muted">No sessions logged for this period.</p>'}`;
-    $("saveSessions").disabled = !logs.length;
+      ${entries.length ? "" : '<p class="muted">No entries for this period.</p>'}`;
+    $("saveSessions").disabled = !entries.length;
     $("saveDaily").disabled = !days.length;
     $("saveSessions").onclick = () => downloadHistory(report, false);
     $("saveDaily").onclick = () => downloadHistory(report, true);

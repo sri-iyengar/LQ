@@ -16,7 +16,8 @@ function penaltyHistory() {
     let [category, ...reason] = label.split(" · ");
     if (label === "Entertainment exceeded allowance") {
       category = "Entertainment";
-      reason = ["Exceeded allowance"];
+      const claim = state.entertainmentDays?.find((c) => c.date === date);
+      reason = [claim ? "Exceeded " + claim.hours + "h allowance" : "Exceeded allowance"];
     }
     if (label === WEAR_XP_LABEL)
       reason = [entry.wearReason || WEAR_RULES[careRecord(date).wear]?.label || "Logged wear"];

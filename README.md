@@ -69,6 +69,8 @@ Choose **Today → Past day** or select an earlier date on the calendar. Enter t
 
 ### Take a break
 
+Under **Today → Entertainment**, choose **Claim 8h day** or **Claim 10h day** to start the fixed ten-day schedule. The first block includes three 8-hour days. Only one allowance applies per day. You can preview the entertainment penalty before confirming and undo a claim until you close the day. See [Entertainment days](SCORING.md#entertainment-days) for carryover and limits.
+
 For **Clean / Organize**, enter more than today’s remaining minimum or finish a longer timer. Choose immediate XP or bank the excess for later. **Use bank** on the quest covers up to the remaining requirement. To undo a withdrawal, open **Activity history → Edit** before starting the next day. See the [Cleaning Bank rules](SCORING.md#cleaning-bank).
 
 In **Rewards → Freezes**, keep your eggs for purchases or exchange one egg for three task freezes or one full-day freeze. Confirming the exchange spends the egg permanently. Unused freezes stay available after Collapse.

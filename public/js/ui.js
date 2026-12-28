@@ -148,6 +148,7 @@ function render() {
     $("bankHint").textContent = "Late entries leave the bank unchanged.";
   }
   $("entFill").hidden = past;
+  renderEntertainmentDays(date);
   renderTimeBudget(date);
   renderScoreLog();
   renderPenalties();
@@ -239,14 +240,18 @@ function render() {
     tick();
   }
   const lifeOnly = $("historyFilter").value === "life";
+  const reflectionsOnly = $("historyFilter").value === "reflections";
+  const reflections = lifeOnly ? [] : reflectionEntries();
   $("calendar").innerHTML = Array.from({ length: 28 }, (_, i) => {
     const d = dayAdd(gameDay(), i - 27),
       count = state.logs
         .filter((l) => l.date === d && (!lifeOnly || l.activity === LIFE))
         .reduce((sum, l) => sum + l.minutes, 0);
+    const marks = reflections.filter((r) => r.date === d).map((r) => r.label);
+    const hit = reflectionsOnly ? marks.length > 0 : lifeOnly ? count > 0 : journey.logged.has(d);
     return (
       '<button class="day ' +
-      ((lifeOnly ? count > 0 : journey.logged.has(d)) ? "hit " : "") +
+      (hit ? "hit " : "") +
       (d === date ? "now" : "") +
       '" data-pastdate="' +
       d +
@@ -255,30 +260,49 @@ function render() {
       ' title="' +
       d +
       ": " +
-      count +
-      ' min" aria-label="Open logs for ' +
+      (reflectionsOnly ? marks.join(", ") || "Unmarked" : [count + " min", ...marks].join(", ")) +
+      '" aria-label="Open logs for ' +
       d +
       '">' +
       Number(d.slice(-2)) +
       "</button>"
     );
   }).join("");
-  const logs = state.logs
-    .filter((log) => (!past || log.date === date) && (!lifeOnly || log.activity === LIFE))
-    .reverse()
+  const sessions = reflectionsOnly ? [] : state.logs.filter((l) => !lifeOnly || l.activity === LIFE).reverse();
+  const logs = [...reflections, ...sessions]
+    .filter((entry) => !past || entry.date === date)
     .sort((a, b) => b.date.localeCompare(a.date));
   $("history").innerHTML = logs.length
-    ? logs.slice(0, historyLimit).map(sessionRow).join("")
+    ? logs.slice(0, historyLimit).map(historyRow).join("")
     : lifeOnly
       ? '<div class="empty">No Life sessions here. Use + Life above to log one.</div>'
-      : '<div class="empty">No sessions logged.</div>';
+      : '<div class="empty">No entries for this view.</div>';
   $("moreHistory").hidden = logs.length <= historyLimit;
   renderAttributes();
   renderCare();
+  for (const { id, key } of REFLECTIONS) {
+    const dates = state[key] ?? [];
+    $(id).disabled = false;
+    $(id).checked = dates.includes(date);
+    $(id + "Count").textContent =
+      dates.length + (dates.length === 1 ? " day" : " days") + " marked all time";
+  }
   renderSkills();
   renderRewards();
   renderSettings();
   renderSnapshot();
+}
+// Reflections are dated notes, separate from timed and scored sessions.
+function reflectionEntries() {
+  return REFLECTIONS.flatMap(({ key, label }) =>
+    (state[key] ?? []).map((date) => ({ date, label })),
+  );
+}
+function historyRow(entry) {
+  if (entry.activity !== undefined) return sessionRow(entry);
+  return `<div class="history"><div class="grow"><div class="name">${esc(entry.label)}</div>
+    <button class="history-date" data-pastdate="${esc(entry.date)}">${esc(entry.date)}</button>
+    </div><span class="muted">Care reflection</span></div>`;
 }
 function sessionRow(l) {
   const a = state.activities.find((a) => a.id === l.activity);

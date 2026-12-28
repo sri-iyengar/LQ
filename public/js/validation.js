@@ -258,7 +258,21 @@ function validate(s) {
     return false;
   if (!validateV2({ ...s, version: 2, logs: s.logs.filter((l) => l.steps === undefined) }, true))
     return false;
-  if (!validFreezes(s) || !validCleaningBank(s)) return false;
+  if (
+    !REFLECTIONS.every(({ key }) => {
+      const dates = s[key];
+      return (
+        dates === undefined ||
+        (Array.isArray(dates) &&
+          dates.every((d) => dt(d) && dayAdd(d, 0) === d && d <= s.gameDay) &&
+          new Set(dates).size === dates.length)
+      );
+    }) ||
+    !validFreezes(s) ||
+    !validCleaningBank(s) ||
+    !entertainmentPlan(s.entertainmentDays, s.gameDay)
+  )
+    return false;
   if (
     !dt(s.attrStart) ||
     !dt(s.careStart) ||

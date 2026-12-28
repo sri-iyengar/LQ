@@ -32,6 +32,22 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.redeem) redeem(action.redeem);
 });
 
+for (const { id, key } of REFLECTIONS) {
+  $(id).onchange = () => {
+    const previous = state[key];
+    const dates = new Set(previous);
+    if ($(id).checked) dates.add(viewDate());
+    else dates.delete(viewDate());
+    state[key] = [...dates].sort();
+    save({ requireBrowserSave: true });
+    if (!storageOK) {
+      state[key] = previous;
+      notify("Could not save your reflection.");
+    }
+    render();
+  };
+}
+
 $("viewDate").onchange = (event) => selectDate(event.target.value);
 $("previousDate").onclick = () => selectDate(dayAdd(viewDate(), -1));
 $("nextDate").onclick = () => selectDate(dayAdd(viewDate(), 1));
@@ -70,6 +86,9 @@ $("historyFilter").onchange = () => {
   historyLimit = 8;
   render();
 };
+$("claimTen").onclick = () => previewEntertainmentDay(10);
+$("claimLight").onclick = () => previewEntertainmentDay(8);
+$("undoEntDay").onclick = () => previewEntertainmentDay(0);
 $("moreHistory").onclick = () => {
   historyLimit += 20;
   render();

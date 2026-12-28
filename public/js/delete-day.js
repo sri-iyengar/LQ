@@ -1,7 +1,11 @@
 "use strict";
 
 function hasDayEntries(date) {
-  return Object.hasOwn(state.care, date) || state.logs.some((log) => log.date === date);
+  return (
+    Object.hasOwn(state.care, date) ||
+    REFLECTIONS.some(({ key }) => state[key]?.includes(date)) ||
+    state.logs.some((log) => log.date === date)
+  );
 }
 
 // The old care ledger used group names. Earlier late entries used the action name.
@@ -56,6 +60,8 @@ function removeDayCare(date) {
       entry.wearReason ??= wear.label;
   }
   delete state.care[date];
+  for (const { key } of REFLECTIONS)
+    if (state[key]) state[key] = state[key].filter((d) => d !== date);
   state.adjustments = state.adjustments.filter((entry) => {
     if (entry.date !== date || entry.xp <= 0) return true;
     if (entry.label !== WEAR_XP_LABEL) {
@@ -149,6 +155,8 @@ function deleteDayDialog(date) {
               : fmt(log.steps) + " steps")
       );
     });
+  for (const { key, label } of REFLECTIONS)
+    if (state[key]?.includes(date)) rows.push(label);
   if (state.care[date]) {
     const actions = carePoints(date).filter(
       (point) =>

@@ -19,12 +19,26 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Two-day consistency targets | The first miss per activity in seven rolling game days is free. Later misses follow the escalating deductions below. |
 | Other inactivity intervals | Each completed interval of consecutive misses costs 1 XP and 0.25 END. |
 | Exercise | After seven days, missing the rolling stage target costs 1 XP and 0.25 END, at most once every three days. |
-| Entertainment | Each full hour beyond the allowance and bank costs 1 XP, or 2 XP with the four-hour allowance. |
+| Entertainment | Overtime beyond the allowance and bank costs 1 XP per hour, or 2 XP with the four-hour allowance. Count every excess minute and round the daily deduction once to 0.01 XP. With six hours and no bank, 7h 55m costs 1.92 XP. |
 | Care actions | Ordinary Care rewards earn twice their original base value in XP, before CHA scaling. Brushing earns +0.10 base XP, face wash +0.20 and socialization +0.40. Self-perception affects CHA only. Habit slips have a separate +0.002 XP reward. |
 | Invisalign | Under 8 hours costs 0.50 XP from 27 December 2026 (0.25 XP for earlier dates). 8 to under 15 costs 0.25 XP. 15 to under 20 earns 0.25 XP. 20+ earns 0.50 XP. A cleared or absent entry scores zero. |
 | Collapse | A third or later collapse within the rolling window can remove XP above the stable checkpoint. The recorded rollback appears once. |
 
 Recovery halves activity, walking and care action earnings. Direct wear adjustments and penalties stay fixed. Activity settings can override the defaults in [rules.js](public/js/rules.js). See [activities.js](public/js/activities.js), [day-cycle.js](public/js/day-cycle.js) and [game.js](public/js/game.js) for settlement.
+
+## Entertainment days
+
+The first confirmed 8-hour or 10-hour claim sets day 1. Each block covers ten consecutive game dates. A late claim in a later block never moves the next reset. Skipping dates advances the schedule. A computer clock crossing midnight does not close the open game date.
+
+| Days from activation | 10-hour days | New 8-hour days | Unused 8-hour days |
+| --- | ---: | ---: | --- |
+| 1–10 | 1 | 3 | Expire after day 10 |
+| 11–20 | 1 | 3 | Carry forward |
+| 21–30 and each later block | 1 | 2 | Carry forward |
+
+Unused 10-hour days always expire. Only one allowance can apply to a date. Choose or undo a claim on the open game day, even after logging time. Undoing the first claim cancels activation. The app saves confirmed choices as dated entries in `entertainmentDays`. Older saves begin with no claims.
+
+The claimed limit replaces the ordinary allowance for that date. Entertainment neither spends nor adds banked minutes. The same per-minute calculation applies at 1 XP per hour in the six-hour phase and 2 XP per hour in the four-hour phase. For example, 9h on an 8h day before Level 0 costs 1 XP regardless of bank balance. Quests, streaks, full-day freezes and Collapse keep their normal rules.
 
 ## Morning and evening stretches
 

@@ -1,6 +1,59 @@
 "use strict";
 // Activity defaults, progression stages and care scoring.
 const JOURNEY_END = "2027-12-31";
+const ENTERTAINMENT_BLOCK = 10;
+const REFLECTIONS = [
+  { id: "fatigued", key: "fatiguedDates", label: "Fatigued" },
+  { id: "procrastinated", key: "procrastinatedDates", label: "Procrastinated" },
+];
+
+// Block zero has its own expiring pool. Block one starts a new pool that
+// receives two more light days at every subsequent fixed boundary.
+function lightDaysGranted(block) {
+  return 3 + Math.max(0, block - 1) * 2;
+}
+
+// Replay only claims, never game scores. This also validates imported history.
+function entertainmentPlan(claims = [], today) {
+  if (!Array.isArray(claims)) return null;
+  if (!claims.length) return { started: false, canClaimTen: true, light: lightDaysGranted(0) };
+  const start = claims[0]?.date;
+  let previous = "",
+    lastTen = -1,
+    firstUsed = 0,
+    laterUsed = 0;
+  for (const claim of claims) {
+    const date = claim?.date;
+    if (
+      typeof date !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !Number.isFinite(ordinal(date)) ||
+      dayAdd(date, 0) !== date ||
+      date <= previous ||
+      date > today
+    )
+      return null;
+    previous = date;
+    const block = Math.floor(diff(date, start) / ENTERTAINMENT_BLOCK);
+    if (claim.hours === 10) {
+      if (lastTen === block) return null;
+      lastTen = block;
+    } else if (claim.hours === 8) {
+      const used = block === 0 ? ++firstUsed : ++laterUsed;
+      if (used > lightDaysGranted(block)) return null;
+    } else return null;
+  }
+  const elapsed = diff(today, start);
+  const block = Math.floor(elapsed / ENTERTAINMENT_BLOCK);
+  return {
+    started: true,
+    block,
+    next: dayAdd(today, ENTERTAINMENT_BLOCK - (elapsed % ENTERTAINMENT_BLOCK)),
+    canClaimTen: lastTen !== block,
+    light: lightDaysGranted(block) - (block === 0 ? firstUsed : laterUsed),
+    hours: previous === today ? claims.at(-1).hours : 0,
+  };
+}
 const SPROUT_LEVEL = 1;
 const WALKING_GOALS = [4000, 5000, 6000];
 const WALKING_STREAK_DAYS = 10;
