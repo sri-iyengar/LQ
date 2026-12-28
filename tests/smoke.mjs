@@ -852,6 +852,21 @@ function run(sources) {
   assert.equal(t("state.extraXP"), 0.45);
   assert.equal(t("state.attrScores.CHA"), 0.1);
   assert(t("validate(state)"));
+  t("renderCare()");
+  assert.equal(t('$("careScore").textContent'), "0");
+  assert.equal(t('$("careXPValue").textContent'), "0 XP");
+  assert(!t('$("careChecks").innerHTML.includes("0.3 XP")'));
+  t('setCare("wear",1)');
+  assert.equal(t('$("careScore").textContent'), "-0.01");
+  assert.equal(t('$("careXPValue").textContent'), "0 XP");
+  assert.match(t('$("careXPNote").textContent'), /Invisalign -0\.25 XP at day close/);
+  t("changeBrushCount(1)");
+  assert.equal(t('$("careScore").textContent'), "-0.009");
+  assert.equal(t('$("careXPValue").textContent'), "0.1 XP");
+  assert(t('$("careChecks").innerHTML.includes("0.1 XP today")'));
+  t('selectDate("2026-12-26")');
+  assert.equal(t('$("careXPValue").textContent'), "+0.45 XP");
+  t("selectDate(gameDay())");
 
   t('state=fresh("2026-12-26");setCare("socialization",true);setCare("socialization",true)');
   assert(t('$("careChecks").innerHTML.includes("Socialization")'));

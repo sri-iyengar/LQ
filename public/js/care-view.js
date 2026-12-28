@@ -25,17 +25,9 @@ function renderCare() {
   const willText = will
     ? " · " + (will > 0 ? "+" : "") + fmt(will) + " WIL" + (past ? "" : " pending")
     : "";
-  $("careScore").textContent = fmt(attributeProjection(d).CHA);
+  $("careScore").textContent = fmt(pending);
   $("careDate").textContent = d;
-  $("careHint").textContent =
-    (state.attrScores.CHA < 0 ? "Personal-care consistency needs attention. " : "") +
-    "Confirmed: " +
-    fmt(state.attrScores.CHA) +
-    " CHA · today’s pending " +
-    (pending >= 0 ? "+" : "") +
-    fmt(pending) +
-    " CHA" +
-    willText;
+  $("careHint").textContent = "Today’s CHA settles at day close" + willText;
 
   const factor = past ? pastFactor(d) : xpFactor(d);
   const reward = (base, attr = "CHA", key) => {
@@ -49,20 +41,18 @@ function renderCare() {
       signedXP(roundXP(careBaseXP(base, key) * factor))
     );
   };
-  const xpLine = (group) =>
-    past ? "Recorded on " + d : fmt(state.careXP[group].xp) + " XP earned";
-  let wearTotal = 0,
-    actionsToday = 0,
-    converted = 0;
+  // Count this date's action awards only. Carry conversions belong to earlier work.
+  const groupXP = new Map();
+  let actionsToday = 0;
   for (const entry of state.adjustments) {
-    if (entry.label === WEAR_XP_LABEL) wearTotal += entry.xp;
-    if (entry.date !== d) continue;
-    if (entry.careAction) actionsToday += entry.xp;
-    if (entry.label.endsWith("· carried care XP")) converted += entry.xp;
+    if (entry.date !== d || !entry.careAction) continue;
+    actionsToday += entry.xp;
+    groupXP.set(entry.careAction, (groupXP.get(entry.careAction) || 0) + entry.xp);
   }
-  const earned = Object.values(state.careXP).reduce((sum, group) => sum + group.xp, wearTotal);
+  const xpLine = (group) =>
+    past ? "Recorded on " + d : fmt(roundXP(groupXP.get(group) || 0)) + " XP today";
   const wear = wearXP(points);
-  $("careXPValue").textContent = fmt(roundXP(earned)) + " XP";
+  $("careXPValue").textContent = fmt(roundXP(actionsToday)) + " XP";
   const logged =
     Number(!!c.bath) +
     Object.keys(repeatableCare).reduce((sum, key) => sum + repeatCount(d, key), 0) +
@@ -82,9 +72,7 @@ function renderCare() {
   $("careQuestScore").textContent =
     (pending > 0 ? "+" : "") + fmt(pending) + " CHA pending" + willText + wearNote;
   $("careXPNote").textContent =
-    "Actions today " +
-    signedXP(roundXP(actionsToday)) +
-    (converted ? " · Prior progress " + signedXP(roundXP(converted)) : "") +
+    "Today’s actions" +
     wearNote +
     (factor < 1 ? " · Recovery rate" : "");
   const walking = active().find((a) => a.schedule === "walking");
