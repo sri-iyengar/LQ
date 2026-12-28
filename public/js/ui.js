@@ -153,6 +153,7 @@ function render() {
   renderPenalties();
   // Use the same awards as Activity History, including carry and recovery rates.
   const dailyXP = new Map();
+  const dailyPER = new Map(dailyEffort(date).map((e) => [e.perActivity, e.points]));
   for (const log of state.logs) {
     if (log.date === date) dailyXP.set(log.activity, (dailyXP.get(log.activity) ?? 0) + log.xp);
   }
@@ -203,6 +204,7 @@ function render() {
             " · " +
             fmt(earned) +
             " XP" +
+            (dailyPER.has(a.id) ? " · +" + fmt(dailyPER.get(a.id)) + " PER" : "") +
             (Number.isFinite(limit)
               ? " · " + fmt(limit) + " XP cap" + (earned >= limit ? " reached" : "")
               : "") +
@@ -666,7 +668,12 @@ function renderAttributes() {
         ? (state.qualDays[k] % 10) + "/10 qualifying days"
         : k === "WIL"
           ? "Any quest · " + continuityLabel()
-          : "Passive") +
+          : k === "PER"
+            ? "Next bonuses · " +
+              ["END", "WIL"]
+                .map((source) => fmt(perseveranceProgress(source).partial) + "/1 " + source)
+                .join(" · ")
+            : "Passive") +
       "</span></div>",
   ).join("");
   $("milestones").innerHTML = state.milestones.length

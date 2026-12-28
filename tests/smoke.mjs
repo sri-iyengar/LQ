@@ -257,6 +257,69 @@ function run(sources) {
   assert.equal(t("xpTotal()"), 1.67);
   t('adjust(gameDay(),"Penalty",-1,skillByName("Clean / Organize"))');
   assert(t("validate(state)"));
+  // PER starts on the open date, including qualifying work already logged.
+  t(`resetTimed();
+    const livePER=()=>attributeProjection(gameDay()).PER;
+    const settledPER=()=>state.attrScores.PER;
+    playMinutes("Study",90);
+    delete state.perStart;delete state.attrScores.PER;
+    addAttr("2026-12-26","WIL",2,"Previous streak");
+    addAttr("2026-12-26","END",1,"Previous consistency")`);
+  assert(t("validate(state)"));
+  t("state=migrate(JSON.parse(JSON.stringify(state)));render()");
+  assert.equal(t("state.perStart"), "2026-12-27");
+  assert.equal(t("livePER()"), 0.06);
+  assert(
+    t('$("attrRadar").innerHTML.includes(">PER<") && $("tasks").innerHTML.includes("+0.06 PER")'),
+  );
+  assert.match(t("snapshotText()"), /Perseverance 0.06/);
+  assert.equal(t('scoreDays(gameDay(),"attr")[0].totals.get("PER")'), 0.06);
+  t("editTime(state.logs[0].id,40);nextFreezeDay()");
+  assert.equal(t("settledPER()"), 0.01);
+  t(
+    'addPastSession("2026-12-26",questId("Study"),90);addPastSession("2026-12-27",questId("Study"),20)',
+  );
+  assert.equal(t("settledPER()"), 0.03);
+  assert.equal(t('previewDayDeletion("2026-12-27").draft.attrScores.PER'), 0);
+  assert(t("validate(state) && !validate({...state,attrScores:{...state.attrScores,PER:99}})"));
+  t("state=migrate(JSON.parse(localStorage.getItem(KEY)))");
+  assert.equal(t("livePER()"), 0.03);
+  for (const [name, minutes, expected] of [
+    ["Clean / Organize", 45, 0.06],
+    ["Read / Learn", 25, 0.01],
+    ["Create", 200, 0.18],
+    ["Exercise", 30, 0.1],
+    ["Meditate", 20, 0.05],
+    ["Morning stretches", 7, 0.01],
+    ["Evening stretches", 8, 0.01],
+    ["Office work", 120, 0.01],
+    ["Journaling", 90, 0],
+  ]) {
+    t(`resetTimed();playMinutes("${name}",${minutes})`);
+    assert.equal(t("livePER()"), expected, name);
+  }
+  t('resetTimed();logSteps(skillByName("Walking"),6000)');
+  assert.equal(t("livePER()"), 0.02);
+  t('logSteps(skillByName("Walking"),4000);logActivity(LIFE,120);logActivity(ENT,60)');
+  assert.equal(t("livePER()"), 0);
+  t(`resetTimed();state.gameDay="2027-04-01";playMinutes("Meditate",40)`);
+  assert.equal(t("livePER()"), 0);
+  t('playMinutes("Meditate",16)');
+  assert.equal(t("livePER()"), 0.13);
+  t(`resetTimed();changeRepeatCount("comfortSteps",19);changeRepeatCount("habitCorrections",5);
+    changeRepeatCount("habitSlips",2);nextFreezeDay()`);
+  assert.equal(t("settledPER()"), 0.1);
+  assert.equal(t("state.attrScores.WIL"), 0.99);
+  t(`addAttr(gameDay(),"END",0.5,"Partial");addAttr(gameDay(),"WIL",0.5,"Streak")`);
+  assert.equal(t("settledPER()"), 0.1);
+  t(`addAttr(gameDay(),"END",-0.1,"Loss");addAttr(gameDay(),"END",0.5,"Consistency");
+     addAttr(gameDay(),"WIL",1.5,"Streak");save();state=migrate(JSON.parse(localStorage.getItem(KEY)))`);
+  assert.equal(t("settledPER()"), 0.4);
+  assert(t('validate(state) && perseveranceProgress("WIL").due===0'));
+  t('addPastCare("2026-12-27","comfortSteps",39)');
+  assert.equal(t("settledPER()"), 0.5);
+  assert(!t('addPastCare("2026-12-27","comfortSteps",39)'));
+  assert.equal(t("settledPER()"), 0.5);
   // Bank actual extra cleaning once. Redeemed minutes qualify without adding clock time.
   t(`resetTimed();
     const cleaner=()=>skillByName("Clean / Organize");
@@ -285,6 +348,8 @@ function run(sources) {
   assert.equal(t("timeBudget(gameDay()).used"), 5);
   assert.equal(t('historyReport("week").totals.get(cleaner().id)'), 30);
   t("resetTimed();cleanLog(45);nextFreezeDay();redeemClean()");
+  assert.equal(t("settledPER()"), 0.06);
+  assert.equal(t("livePER()"), 0.06);
   assert(t("did(cleaner(),gameDay()) && validate(state)"));
   assert(!t("redeemClean()"));
   assert.equal(t("cleanBalance()"), 15);

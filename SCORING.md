@@ -87,6 +87,24 @@ Start at 4,000 steps. Hit that goal on 10 consecutive game days to unlock 5,000 
 - Wear contributes −0.025, −0.010, +0.001 or +0.010 CHA in ascending bracket order. Self-perception contributes −0.010, +0.001 or +0.010 CHA.
 - See [care.js](public/js/care.js) for care items and missed intervals. [Late entries](public/js/past-logs.js) credit the difference without replaying a closed day.
 
+## Perseverance (PER)
+
+PER starts on the open game date when the update loads. Work already logged on that date counts. Earlier dates and pre-existing attribute balances are excluded. This passive attribute leaves XP, levels, penalties and the other attributes unchanged.
+
+| Quest | Extra effort for +0.01 PER |
+| --- | --- |
+| Exercise, Meditate and each stretch quest | 2 minutes |
+| Clean / Organize | 5 minutes |
+| Study, Read / Learn, Create and other ordinary timed quests | 10 minutes |
+| Office work | 60 minutes |
+| Walking | 1,000 steps |
+
+Combine actual sessions per quest per game date. Subtract that date’s minimum, then count only complete extra blocks. A two-session meditation target requires both qualifying sessions and deducts both minimums. Carry from other dates, recovery multipliers and the Create XP cap do not affect PER. Journaling, Life, entertainment and Care actions earn no direct PER.
+
+For example, 45 minutes of cleaning with a 15-minute target earns +0.06 PER whether the 30 extra minutes are banked or paid in XP. Redeeming them later adds no physical minutes. Open-day effort is previewed live and settles at day close. Later additions credit the difference for that quest and date. Deleting a date removes its direct effort awards.
+
+Separately, each full point of positive END awards and each full point of positive WIL awards earns +0.10 PER. Fractions accumulate independently across dates. All positive WIL entries count, including comfort-zone steps and habit corrections. Penalties do not reduce these counters. Bonuses post when their source awards settle. Previously paid milestones stay credited after day deletion and cannot be paid twice on re-entry.
+
 ## Willpower from continuity
 
 - Each block of 10 consecutive game days with at least one qualifying quest earns +0.5 WIL. Different quests can qualify on different days. A second quest on the same day does not advance the overall streak twice.

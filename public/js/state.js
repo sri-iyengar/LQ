@@ -164,6 +164,7 @@ function extendState(s, d) {
   s.version = 3;
   s.activities = s.activities.map((a) => extendActivity(a, d));
   s.attrStart = d;
+  s.perStart = s.gameDay;
   s.attrScores = Object.fromEntries(ATTRS.map((x) => [x[0], 0]));
   s.qualDays = Object.fromEntries(ACTIVE.map((x) => [x, 0]));
   s.attrChanges = [];
@@ -249,6 +250,8 @@ function migrate(s, d = day()) {
   );
   // Legacy willDays stays frozen. Its unfinished block seeds the overall streak.
   updated.journey.continuity ??= { start: updated.gameDay, days: {} };
+  updated.perStart ??= updated.gameDay;
+  updated.attrScores.PER ??= 0;
   // Retain legacy timed entries, balances and custom settings.
   for (const a of updated.activities) {
     if (a.schedule === "fixed" && norm(a.name) === "journaling") a.schedule = "journal";

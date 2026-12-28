@@ -155,6 +155,14 @@ try {
     state.logs.push({id:"stretch",activity:morning.id,date:state.gameDay,minutes:5,xp:0.125,carryDelta:0,note:""});
     save();writeBackup()`);
   assert.equal((await browser())("state.logs.at(-1).xp"), 0.125);
+  const perTab = await browser();
+  await perTab(`state.attrScores.PER=0.11;
+    state.attrChanges.push(
+      {date:state.gameDay,attr:"PER",label:"Cleaning effort",perActivity:state.activities.find(isCleaning).id,points:0.01},
+      {date:state.gameDay,attr:"WIL",label:"Consistency",points:1},
+      {date:state.gameDay,attr:"PER",label:"Full WIL point",perSource:"WIL",points:0.1}
+    );state.gameDay=dayAdd(state.gameDay,1);save();writeBackup()`);
+  assert.equal((await browser())("state.attrScores.PER"), 0.11);
   console.log("PASS: local history, Drive mirror, offline fallback and request validation.");
 } finally {
   server.close();

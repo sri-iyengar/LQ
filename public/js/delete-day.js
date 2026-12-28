@@ -21,6 +21,11 @@ function recordedCareGroup(entry) {
 function removeDaySessions(date) {
   const removed = state.logs.filter((log) => log.date === date);
   state.logs = state.logs.filter((log) => log.date !== date);
+  state.attrChanges = state.attrChanges.filter((entry) => {
+    if (entry.date !== date || !entry.perActivity) return true;
+    state.attrScores.PER = roundAttribute(state.attrScores.PER - entry.points);
+    return false;
+  });
   for (const activity of state.activities) {
     const sessions = removed.filter((log) => log.activity === activity.id);
     if (!sessions.length) continue;
@@ -103,6 +108,7 @@ function previewDayDeletion(date) {
       before,
       after: xpTotal(),
       will: roundAttribute(original.attrScores.WIL - state.attrScores.WIL),
+      per: roundAttribute(original.attrScores.PER - state.attrScores.PER),
       cha: roundAttribute(original.attrScores.CHA - state.attrScores.CHA),
     };
   } finally {
@@ -119,7 +125,7 @@ function deleteDayDialog(date) {
     return;
   }
   if (!preview) return;
-  const { draft, before, after, cha, will } = preview;
+  const { draft, before, after, cha, will, per } = preview;
   const previous = JSON.stringify(state);
   const rows = state.logs
     .filter((log) => log.date === date)
@@ -163,7 +169,7 @@ function deleteDayDialog(date) {
   }
   openDialog(`<h2>Delete entries for ${date}?</h2>
     <ul><li>${rows.join("</li><li>")}</li></ul>
-    <p>${fmt(before)} → ${fmt(after)} XP (${signedXP(roundXP(after - before))}) · ${fmt(-cha || 0)} CHA${will ? " · " + fmt(-will) + " WIL" : ""}</p>
+    <p>${fmt(before)} → ${fmt(after)} XP (${signedXP(roundXP(after - before))}) · ${fmt(-cha || 0)} CHA${will ? " · " + fmt(-will) + " WIL" : ""}${per ? " · " + fmt(-per) + " PER" : ""}</p>
     <p>Level ${lvl(getLevel(before).level)} → ${lvl(getLevel(after).level)}</p>
     <p class="muted">Only this date’s entries and direct awards will be removed. Settled penalties, Collapse, bank, rewards, milestone credit and pooled care conversions stay. This can affect future streaks and XP drawdown.</p>
     <div class="form-actions"><button id="cancelDeletion">Cancel</button>
