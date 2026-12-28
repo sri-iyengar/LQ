@@ -52,7 +52,13 @@ function studyRoute(tag) {
 }
 
 // Keep untried routes in the overview, but never add them to practice totals.
-function studyPaths(groups, track = "", mode = "", parent) {
+function studyPaths(
+  groups,
+  track = "",
+  mode = "",
+  parent,
+  datesByTag = new Map(),
+) {
   const tags = new Set();
   for (const [group, methods] of Object.entries(STUDY_MODES)) {
     if (track && track !== group) continue;
@@ -66,6 +72,7 @@ function studyPaths(groups, track = "", mode = "", parent) {
     name: tag ? studyLabel(tag) : "Study (unclassified)",
     route: studyRoute(tag),
     practiced: groups.has(tag),
+    dates: datesByTag.get(tag),
     parent,
   }));
 }
@@ -104,6 +111,7 @@ function studyOverview(paths) {
 
 function studyPractice(activity, date, track = "", mode = "") {
   const groups = new Map(),
+    datesByTag = new Map(),
     days = new Map();
   let minutes = 0;
   for (const log of state.logs) {
@@ -114,9 +122,11 @@ function studyPractice(activity, date, track = "", mode = "") {
     if (mode && mode !== (method || "general")) continue;
     days.set(log.date, (days.get(log.date) || 0) + log.minutes);
     groups.set(tag, (groups.get(tag) || 0) + log.minutes);
+    if (!datesByTag.has(tag)) datesByTag.set(tag, new Set());
+    datesByTag.get(tag).add(log.date);
     minutes += log.minutes;
   }
-  return { groups, days, minutes };
+  return { groups, days, minutes, datesByTag };
 }
 
 // Show exposure to exam-like tasks without turning logged time into a grade.
@@ -164,11 +174,16 @@ function renderStudyBrain(quest, date, start) {
   );
   select.disabled = !modes;
   select.value = mode;
-  const { groups, days, minutes } = studyPractice(quest, date, track, mode);
-  const paths = studyPaths(groups, track, mode);
+  const { groups, days, minutes, datesByTag } = studyPractice(
+    quest,
+    date,
+    track,
+    mode,
+  );
+  const paths = studyPaths(groups, track, mode, undefined, datesByTag);
   const prompt = studyPrompts[mode];
   const single = !!prompt;
-  $("brainArt").innerHTML = brainDrawing(paths, days.size, !single);
+  renderPracticeMap(paths, days, date, !single, new Set([quest.id]), groups);
   const skills = [
     ...new Set(
       paths.filter((p) => single || p.practiced).flatMap((p) => p.route),

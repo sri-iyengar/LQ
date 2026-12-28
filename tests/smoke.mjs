@@ -70,6 +70,9 @@ function run(sources) {
   assert(t('$("brainTime").disabled && $("brainInfo").innerHTML.includes("preview")'));
   assert(t('$("brainArt").innerHTML.includes("study-preview") && $("brainInfo").innerHTML.match(/class="untried"/g).length===12'));
   assert(t('combinedBrain(active(),gameDay()).questCount===0 && combinedBrain(active(),gameDay()).days.size===0'));
+  assert(t('$("brainDaySummary").textContent.includes("Day 1 of 371") && !$("brainArt").innerHTML.includes("practice-dot")'));
+  assert(t('[1,10,30,100].every((n,i,a)=>!i || practiceWidth(n)>practiceWidth(a[i-1]))'));
+  assert(t('brainLinks([{route:["attention","memory"],practiced:true,dates:["a","b"]},{route:["memory","attention"],practiced:true,dates:["b","c"]}])[0].dates.size===3'));
   t(`const brainBook=state.activities.find(a=>norm(a.name)==="readlearn");
     const brainWalk=state.activities.find(a=>a.schedule==="walking");
     const brainJournal=state.activities.find(a=>a.schedule==="journal");
@@ -84,9 +87,15 @@ function run(sources) {
   assert(t('$("brainQuest").value==="" && $("brainArt").innerHTML.includes("3 practice days")'));
   assert(t('$("brainArt").innerHTML.includes("brain-link shared") && $("brainInfo").innerHTML.includes("2026-12-28 · 1 quest")'));
   assert(t('combinedBrain(state.activities,gameDay()).days.get("2026-12-27")===2'));
+  assert(t('$("brainDaySummary").textContent.includes("Day 3 of 371") && $("brainArt").innerHTML.match(/practice-dot/g).length===3'));
+  assert(t('$("brainSessionDots").innerHTML.match(/<i title/g).length===2'));
+  t('state.logs.push({activity:brainJournal.id,date:"2026-12-27",minutes:5,journalTime:true})');
+  assert.equal(t('practiceSessions("2026-12-27",new Set([brainJournal.id])).length'),1);
+  t("state.logs.pop()");
   assert(t('brainLinks([{route:["vision","language"],practiced:true},{route:["language","vision"],practiced:true}]).length===1'));
   t('$("brainTime").value="0";$("brainTime").oninput()');
   assert(t('!$("brainArt").innerHTML.includes("brain-link shared") && !$("brainInfo").innerHTML.includes("Walking")'));
+  assert(t('$("brainArt").innerHTML.match(/practice-dot/g).length===1 && $("brainSessionList").innerHTML.includes("45 min")'));
   t('$("brainNow").onclick();$("brainQuest").value=brainBook.id;$("brainQuest").onchange()');
   assert(t('$("brainInfo").innerHTML.includes("30 min") && $("brainArt").innerHTML.includes("2 practice days")'));
   assert(t('brainHistory(brainWalk,gameDay()).steps===4200 && brainHistory(brainJournal,gameDay()).days.size===1'));
@@ -303,6 +312,7 @@ function run(sources) {
   t('$("brainQuest").value=studyParent;renderBrain()');
   t('$("exploreTrack").value="theory";$("exploreTrack").onchange();$("exploreMode").value="recall";$("exploreMode").onchange()');
   assert(t('$("brainInfo").innerHTML.includes("20 min") && !$("brainInfo").innerHTML.includes("Solve / code")'));
+  assert(t('$("brainSessionDots").innerHTML.includes("1 session on") && $("brainSessionList").innerHTML.includes("Recall")'));
   assert(t('JSON.stringify(state)===studyBefore'));
   t('setTab("today");timeDialog(state.logs[1].id);$("editStudyMode").value="debug";$("editTimeForm").onsubmit({preventDefault(){}})');
   assert(t('state.logs[1].study==="career.debug" && xpTotal()===1.5'));

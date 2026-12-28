@@ -4,12 +4,12 @@
 const brainNodes = {
   planning: [130, 173, 23, 151, "Planning", "#ffbf77"],
   attention: [246, 97, 119, 39, "Attention", "#f5ce80"],
-  reasoning: [232, 169, 19, 95, "Reasoning", "#d6a6ff"],
+  reasoning: [232, 169, 36, 95, "Reasoning", "#d6a6ff"],
   movement: [368, 118, 398, 39, "Movement", "#87d9ff"],
   vision: [494, 219, 620, 162, "Vision", "#a4adff"],
   language: [207, 247, 68, 329, "Language", "#fa9cb1"],
   memory: [325, 230, 248, 379, "Memory", "#69ead3"],
-  balance: [425, 306, 583, 351, "Balance", "#99e3a1"],
+  balance: [425, 306, 560, 340, "Balance", "#99e3a1"],
 };
 const brainOutline =
   "M95 239 Q61 224 74 193 Q57 153 99 131 Q109 92 157 90 Q179 57 221 67 Q251 41 293 62 Q340 41 374 74 Q421 64 445 99 Q486 99 502 143 Q544 158 537 196 Q563 235 526 257 Q512 284 454 270 Q411 288 363 268 Q333 277 303 281 Q262 318 226 296 Q183 307 164 257 Q120 270 95 239Z";
@@ -32,13 +32,19 @@ const brainFolds = [
 function brainLinks(paths) {
   const edges = new Map();
   const used = new Map();
-  for (const { route, practiced, parent, tag } of paths) {
+  for (const { route, practiced, parent, tag, dates } of paths) {
     for (let i = 1; i < route.length; i++) {
       const from = route[i - 1],
         to = route[i];
       const key = [from, to].sort().join("-");
       if (!edges.has(key))
-        edges.set(key, { from, to, uses: 0, bend: i === 1 ? -65 : 34 });
+        edges.set(key, {
+          from,
+          to,
+          uses: 0,
+          dates: new Set(),
+          bend: i === 1 ? -65 : 34,
+        });
       if (!practiced && tag) edges.get(key).studyPreview = true;
       if (practiced) {
         // Several modes of Study share one parent in All quests.
@@ -46,20 +52,103 @@ function brainLinks(paths) {
         const owners = used.get(key);
         owners.add(parent ?? route);
         edges.get(key).uses = owners.size;
+        for (const date of dates || []) edges.get(key).dates.add(date);
       }
     }
   }
   return [...edges.values()];
 }
 
-function brainDrawing(paths, count, combined = false) {
+// The ring follows the same inclusive calendar as the garden. Practice totals
+// remain independent of the journey boundaries and include earlier backfills.
+function practiceRing(days, date) {
+  const { start, total } = journeyDates();
+  const index = diff(date, start);
+  const selected = index >= 0 && index < total;
+  const dots = [];
+  const point = (i) => {
+    const angle = (2 * Math.PI * i) / total;
+    return `cx="${(320 + 345 * Math.sin(angle)).toFixed(2)}" cy="${(202 - 230 * Math.cos(angle)).toFixed(2)}"`;
+  };
+  // Bound decorative work for imported games with unusually long timelines.
+  const stride = Math.max(1, Math.ceil(total / 740));
+  for (let i = 0; i < total; i += stride)
+    dots.push(`<circle ${point(i)} r="1.6" fill="#425565"/>`);
+  for (const d of days.keys()) {
+    if (d < start || d > JOURNEY_END || d > date) continue;
+    dots.push(
+      `<circle class="practice-dot" ${point(diff(d, start))} r="2.3" fill="#83ead1" stroke="#101b26" stroke-width=".55"><title>${d}</title></circle>`,
+    );
+  }
+  if (selected) {
+    // Point at the date from inside the ellipse without covering adjacent days.
+    const angle = (2 * Math.PI * index) / total;
+    const x = 320 + 345 * Math.sin(angle),
+      y = 202 - 230 * Math.cos(angle);
+    dots.push(
+      `<path transform="translate(${x} ${y}) rotate(${(360 * index) / total})" d="M0 4 L6 15 H-6 Z" fill="#ffcd78"/>`,
+    );
+  }
+  const label = selected ? `Day ${index + 1} of ${total}` : date;
+  return { label, svg: dots.join("") };
+}
+
+function practiceSessions(date, ids, groups) {
+  const entries = state.logs.filter(
+    (l) =>
+      ids.has(l.activity) &&
+      l.date === date &&
+      isBrainPractice(l, date) &&
+      (!groups || groups.has(l.study || "")),
+  );
+  // Timed journaling also creates a completion record for the same date.
+  const timed = new Set(
+    entries.filter((l) => l.journalTime).map((l) => l.activity),
+  );
+  return entries.filter((l) => !l.journal || !timed.has(l.activity));
+}
+
+function renderPracticeMap(paths, days, date, combined, ids, groups) {
+  const ring = practiceRing(days, date);
+  $("brainArt").innerHTML = brainDrawing(paths, days.size, combined, ring.svg);
+  $("brainDaySummary").textContent =
+    ring.label +
+    " · " +
+    days.size +
+    (days.size === 1 ? " practice day" : " practice days");
+  const sessions = practiceSessions(date, ids, groups);
+  const names = new Map(state.activities.map((a) => [a.id, a.name]));
+  const labels = sessions.map((l) => {
+    const name = l.study ? studyLabel(l.study) : names.get(l.activity);
+    const amount = l.steps
+      ? fmt(l.steps) + " steps"
+      : l.journal
+        ? "Completed"
+        : l.minutes + " min";
+    return esc(name + " · " + amount);
+  });
+  const count = labels.length;
+  $("brainSessionDots").innerHTML =
+    `<span>${count} ${count === 1 ? "session" : "sessions"} on ${date}</span>
+    <span class="session-beads" aria-hidden="true">${labels.map((label) => `<i title="${label}"></i>`).join("")}</span>`;
+  $("brainSessionList").innerHTML =
+    labels.map((label) => `<div>${label}</div>`).join("") ||
+    "No matching practice logged.";
+}
+
+// A visual scale only. No XP or skill calculations depend on it.
+function practiceWidth(n) {
+  return 1.8 + (4.2 * Math.log(Math.max(1, Math.min(n, 100)))) / Math.log(100);
+}
+
+function brainDrawing(paths, count, combined = false, ring = "") {
   const route = [
     ...new Set(
       paths.filter((p) => !combined || p.practiced).flatMap((p) => p.route),
     ),
   ];
   const segments = brainLinks(paths).map(
-    ({ from, to, uses, bend, studyPreview }) => {
+    ({ from, to, uses, bend, studyPreview, dates }) => {
       const [a, b] = brainNodes[from],
         [x, y] = brainNodes[to];
       const cx = (a + x) / 2,
@@ -71,37 +160,28 @@ function brainDrawing(paths, count, combined = false) {
           ? `M${a} ${b} Q${cx - (y - b) * scale} ${cy + (x - a) * scale} ${x} ${y}`
           : "";
       return {
-        a,
-        b,
-        x,
-        y,
-        cx,
-        cy,
         uses,
+        width: practiceWidth(dates.size),
+        title:
+          brainNodes[from][4] +
+          " – " +
+          brainNodes[to][4] +
+          " · " +
+          dates.size +
+          (dates.size === 1 ? " day" : " days"),
         studyPreview,
         preview,
         d: `M${a} ${b} Q${cx} ${cy} ${x} ${y}`,
       };
     },
   );
-  const sparks = Array.from(
-    { length: combined || !segments.length ? 0 : Math.min(count, 30) },
-    (_, i) => {
-      const { a, b, x, y, cx, cy } = segments[i % segments.length];
-      const t = 0.13 + ((Math.floor(i / segments.length) * 4 + 6) % 15) * 0.053,
-        u = 1 - t;
-      const px = u * u * a + 2 * u * t * cx + t * t * x,
-        py = u * u * b + 2 * u * t * cy + t * t * y;
-      return `<circle cx="${px}" cy="${py}" r="3.3" fill="#fff4ca" stroke="#725537"/>`;
-    },
-  ).join("");
   const links = segments
     .map(
       (
-        { d, uses, studyPreview, preview },
+        { d, uses, studyPreview, preview, width, title },
         i,
       ) => `${preview ? `<path d="${preview}" class="study-preview"/>` : ""}
-    <path d="${d}" class="brain-link ${uses > 1 ? "shared" : uses ? "used" : studyPreview ? "study-preview" : "preview"}"/>
+    <path d="${d}" class="brain-link ${uses > 1 ? "shared" : uses ? "used" : studyPreview ? "study-preview" : "preview"}" ${uses ? `style="stroke-width:${width}"` : ""}><title>${title}</title></path>
     ${uses ? `<path d="${d}" class="brain-flow" style="animation-delay:-${(i * 1.7) % 5}s"/>` : ""}`,
     )
     .join("");
@@ -118,12 +198,12 @@ function brainDrawing(paths, count, combined = false) {
     </g>`;
     })
     .join("");
-  return `<svg viewBox="0 0 640 405" role="img" aria-label="${route.join(", ") || "Quest preview"} · ${count} practice days" class="${combined ? "combined" : ""}">
+  return `<svg viewBox="-36 -39 712 482" role="img" aria-label="${route.join(", ") || "Quest preview"} · ${count} practice days" class="${combined ? "combined" : ""}">
     <defs>
       <linearGradient id="brainTint" x2=".45" y2="1"><stop stop-color="#274351"/><stop offset="1" stop-color="#122332"/></linearGradient>
       <filter id="brainGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="10"/></filter>
     </defs>
-    <g fill="none" stroke="#8ad0d8" opacity=".12"><circle cx="311" cy="199" r="185" stroke-dasharray="1 5"/><ellipse cx="309" cy="201" rx="281" ry="160"/></g>
+    <g class="practice-ring">${ring}</g>
     <g fill="url(#brainTint)" stroke="#719ca8" stroke-width="2">
       <path d="M319 254 Q364 304 363 362 L393 366 Q372 311 407 263Z"/>
       <path d="M346 264 C389 362 496 361 497 263Z"/>
@@ -133,7 +213,6 @@ function brainDrawing(paths, count, combined = false) {
       ${brainFolds.map((d) => `<path d="${d}"/>`).join("")}
       ${[0, 8, 16, 24].map((n) => `<path d="M${370 + n} ${280 + n} q55 38 98 -2"/>`).join("")}
     </g>
-    <circle cx="311" cy="199" r="185" transform="rotate(-90 311 199)" fill="none" stroke="#e4b66b" stroke-width="2" pathLength="365" stroke-dasharray="${Math.min(count, 365)} 365"/>
-    <g fill="none">${links}</g>${sparks}${nodes}
+    <g fill="none">${links}</g>${nodes}
   </svg>`;
 }

@@ -150,6 +150,44 @@
     display: none;
   }
 }
+#brainDaySummary {
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+#brainSessions {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  margin: 6px 0 12px;
+}
+#brainSessionDots {
+  padding: 6px 0;
+}
+.session-beads {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 66px;
+  overflow: auto;
+}
+.session-beads:not(:empty) {
+  margin-top: 9px;
+}
+.session-beads i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+#brainSessionList {
+  max-height: 125px;
+  overflow: auto;
+  line-height: 1.7;
+  margin-top: 4px;
+}
 .brain-controls {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -254,6 +292,9 @@
   }
   #brainInfo {
     padding: 8px 4px 24px;
+  }
+  #brainArt text {
+    font-size: 20px;
   }
   #brainArt {
     margin-inline: -13px;

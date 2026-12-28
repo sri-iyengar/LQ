@@ -116,12 +116,13 @@ function combinedBrain(quests, through) {
     name: a.name,
     route: brainRoute(a)[0].split(" "),
     practiced: history.get(a.id).size > 0,
+    dates: history.get(a.id),
   }));
   const allPaths = paths.flatMap((path, i) => {
     const a = quests[i];
     if (a.schedule !== "study") return [path];
-    const modes = studyPractice(a, through).groups;
-    return studyPaths(modes, "", "", a.id);
+    const { groups, datesByTag } = studyPractice(a, through);
+    return studyPaths(groups, "", "", a.id, datesByTag);
   });
   return {
     days,
@@ -191,7 +192,13 @@ function renderBrain() {
     const skills = Object.keys(brainNodes).filter((key) =>
       practiced.some((p) => p.route.includes(key)),
     );
-    $("brainArt").innerHTML = brainDrawing(paths, days.size, true);
+    renderPracticeMap(
+      paths,
+      days,
+      date,
+      true,
+      new Set(quests.map((a) => a.id)),
+    );
     $("brainInfo").innerHTML = `
       <div class="brain-numbers">
         <div><strong>${days.get(date) || 0}</strong>Quests on date</div>
@@ -224,9 +231,12 @@ function renderBrain() {
   const { days, minutes, steps } = brainHistory(quest, date);
   const [path, title, explanation, prompt] = brainRoute(quest);
   const route = path.split(" ");
-  $("brainArt").innerHTML = brainDrawing(
-    [{ route, practiced: days.size > 0 }],
-    days.size,
+  renderPracticeMap(
+    [{ route, practiced: days.size > 0, dates: new Set(days.keys()) }],
+    days,
+    date,
+    false,
+    new Set([quest.id]),
   );
   const walking = quest.schedule === "walking",
     journal = quest.schedule === "journal";

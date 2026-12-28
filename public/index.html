@@ -419,13 +419,18 @@
               <output id="brainDate" for="brainTime"></output>
             </div>
             <div id="brainArt"></div>
+            <div id="brainDaySummary"></div>
+            <details id="brainSessions">
+              <summary id="brainSessionDots"></summary>
+              <div id="brainSessionList"></div>
+            </details>
             <div class="brain-controls">
               <button id="brainPrev" aria-label="Previous game date">‹</button>
               <input id="brainTime" type="range" min="0" aria-label="Explore practice through game date">
               <button id="brainNext" aria-label="Next game date">›</button>
               <button id="brainNow">Today</button>
             </div>
-            <p class="muted">The gold ring tracks 365 practice days. The lights illustrate your logs. They can't measure brain activity, attention or memory.</p>
+            <p class="muted">Mint dots mark practice days. Gold marks the selected date. Paths grow thicker on distinct practice days. The map illustrates your logs, not measured brain activity.</p>
           </div>
           <div class="card brain-detail">
             <label class="eyebrow" for="brainQuest">Explore pathways</label>
@@ -437,8 +442,8 @@
         <details class="card">
           <summary>How to read the map</summary>
           <p>Each quest has an illustrative route through a few skills it can use. The dots stand for skills. Their positions, connecting lines and pulse directions are symbolic. Real tasks involve many interacting brain regions.</p>
-          <p>All quests shows every route. A gold path means two or more logged quests share that pair of skills. Choose one quest to see its individual practice sparks.</p>
-          <p>One day of practice counts once per quest, even with multiple sessions. The first 30 days add individual sparks. The ring fills over 365 practice days and the total keeps growing after that. The timeline includes previous-day entries. Redeeming banked cleaning time adds no practice.</p>
+          <p>All quests shows every route. A gold path means two or more logged quests share that pair of skills. Each path counts a practice date once, even across several quests. Thickness grows fastest early on and reaches its visual maximum at 100 days. The count keeps growing.</p>
+          <p>The outer ring runs clockwise from the first game date through December 31, 2027. The slider includes backdated entries. Open the session dots to see entries for the selected date. Walking uses the day's step entry. Journaling counts its checkbox once when no time was logged. Redeeming banked cleaning time adds no practice.</p>
           <p>Explore the science behind the examples in
             <a href="https://www.ninds.nih.gov/health-information/public-education/brain-basics/brain-basics-know-your-brain" target="_blank" rel="noopener noreferrer">Know Your Brain</a>,
             <a href="https://www.hopkinsmedicine.org/health/conditions-and-diseases/anatomy-of-the-brain" target="_blank" rel="noopener noreferrer">Johns Hopkins’ brain anatomy guide</a>,
