@@ -1,5 +1,5 @@
 @media (min-width: 811px) and (max-width: 949px), (min-width: 1061px) {
-  .brain-layout:has(#brainStudy:not([hidden])) .brain-map {
+  .brain-layout:has(.study-overview) .brain-map {
     position: sticky;
     top: 12px;
     align-self: start;
@@ -69,6 +69,34 @@
   stroke: #9ebbc4;
   stroke-width: 2;
   stroke-dasharray: 4 6;
+}
+.study-preview {
+  stroke: #d0b9ff;
+  stroke-width: 2.6;
+  stroke-dasharray: 0.5 7;
+  stroke-linecap: round;
+  opacity: 0.88;
+}
+.study-overview-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 12px;
+}
+.study-overview-row strong {
+  width: 100%;
+}
+.study-overview-row span {
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px dashed #9882b8;
+  color: #d9c9fb;
+}
+.study-overview-row .logged {
+  border: 1px solid #478273;
+  background: #163734;
+  color: var(--mint);
 }
 .combined .preview {
   opacity: 0.36;

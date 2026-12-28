@@ -121,13 +121,7 @@ function combinedBrain(quests, through) {
     const a = quests[i];
     if (a.schedule !== "study") return [path];
     const modes = studyPractice(a, through).groups;
-    if (!modes.size) return [path];
-    return [...modes.keys()].map((tag) => ({
-      name: tag ? studyLabel(tag) : a.name + " (unclassified)",
-      route: studyRoute(tag),
-      practiced: true,
-      parent: a.id,
-    }));
+    return studyPaths(modes, "", "", a.id);
   });
   return {
     days,
@@ -207,7 +201,8 @@ function renderBrain() {
       ${brainBars(days, date, start, (n) => n + (n === 1 ? " quest" : " quests"))}
       <h2>Where your quests overlap</h2>
       <div class="brain-legend"><span>One quest</span><span>Shared path</span><span>Preview</span></div>
-      <p class="muted">Each bar counts different quests that day. The map combines practice through the selected date. Each date adds once to the ring.</p>
+      ${studyOverview(paths)}
+      <p class="muted">Bars count distinct quests per day. Each practice date adds once to the ring.</p>
       ${
         skills.length
           ? `<p>Open a skill to see which quests light it up.</p>

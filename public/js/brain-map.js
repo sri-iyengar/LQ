@@ -32,13 +32,14 @@ const brainFolds = [
 function brainLinks(paths) {
   const edges = new Map();
   const used = new Map();
-  for (const { route, practiced, parent } of paths) {
+  for (const { route, practiced, parent, tag } of paths) {
     for (let i = 1; i < route.length; i++) {
       const from = route[i - 1],
         to = route[i];
       const key = [from, to].sort().join("-");
       if (!edges.has(key))
         edges.set(key, { from, to, uses: 0, bend: i === 1 ? -65 : 34 });
+      if (!practiced && tag) edges.get(key).studyPreview = true;
       if (practiced) {
         // Several modes of Study share one parent in All quests.
         if (!used.has(key)) used.set(key, new Set());
@@ -57,13 +58,32 @@ function brainDrawing(paths, count, combined = false) {
       paths.filter((p) => !combined || p.practiced).flatMap((p) => p.route),
     ),
   ];
-  const segments = brainLinks(paths).map(({ from, to, uses, bend }) => {
-    const [a, b] = brainNodes[from],
-      [x, y] = brainNodes[to];
-    const cx = (a + x) / 2,
-      cy = (b + y) / 2 + bend;
-    return { a, b, x, y, cx, cy, uses, d: `M${a} ${b} Q${cx} ${cy} ${x} ${y}` };
-  });
+  const segments = brainLinks(paths).map(
+    ({ from, to, uses, bend, studyPreview }) => {
+      const [a, b] = brainNodes[from],
+        [x, y] = brainNodes[to];
+      const cx = (a + x) / 2,
+        cy = (b + y) / 2 + bend;
+      // Offset the dotted preview perpendicular to a lit path with the same endpoints.
+      const scale = 21 / Math.hypot(x - a, y - b);
+      const preview =
+        studyPreview && uses
+          ? `M${a} ${b} Q${cx - (y - b) * scale} ${cy + (x - a) * scale} ${x} ${y}`
+          : "";
+      return {
+        a,
+        b,
+        x,
+        y,
+        cx,
+        cy,
+        uses,
+        studyPreview,
+        preview,
+        d: `M${a} ${b} Q${cx} ${cy} ${x} ${y}`,
+      };
+    },
+  );
   const sparks = Array.from(
     { length: combined || !segments.length ? 0 : Math.min(count, 30) },
     (_, i) => {
@@ -78,9 +98,10 @@ function brainDrawing(paths, count, combined = false) {
   const links = segments
     .map(
       (
-        { d, uses },
+        { d, uses, studyPreview, preview },
         i,
-      ) => `<path d="${d}" class="brain-link ${uses > 1 ? "shared" : uses ? "used" : "preview"}"/>
+      ) => `${preview ? `<path d="${preview}" class="study-preview"/>` : ""}
+    <path d="${d}" class="brain-link ${uses > 1 ? "shared" : uses ? "used" : studyPreview ? "study-preview" : "preview"}"/>
     ${uses ? `<path d="${d}" class="brain-flow" style="animation-delay:-${(i * 1.7) % 5}s"/>` : ""}`,
     )
     .join("");

@@ -51,6 +51,57 @@ function studyRoute(tag) {
   return (studyPrompts[mode]?.[0] || "attention").split(" ");
 }
 
+// Keep untried routes in the overview, but never add them to practice totals.
+function studyPaths(groups, track = "", mode = "", parent) {
+  const tags = new Set();
+  for (const [group, methods] of Object.entries(STUDY_MODES)) {
+    if (track && track !== group) continue;
+    for (const method of Object.keys(methods)) {
+      if (!mode || mode === method) tags.add(group + "." + method);
+    }
+  }
+  for (const tag of groups.keys()) tags.add(tag);
+  return [...tags].map((tag) => ({
+    tag,
+    name: tag ? studyLabel(tag) : "Study (unclassified)",
+    route: studyRoute(tag),
+    practiced: groups.has(tag),
+    parent,
+  }));
+}
+
+// Identical skill pairs may belong to several modes, so show each label separately.
+function studyOverview(paths) {
+  const modes = new Map();
+  for (const p of paths) {
+    if (p.tag?.includes(".") && !modes.get(p.tag)?.practiced)
+      modes.set(p.tag, p);
+  }
+  if (!modes.size) return "";
+  const rows = Object.entries(STUDY_TRACKS)
+    .map(([track, name]) => {
+      const items = [...modes.values()].filter((p) =>
+        p.tag.startsWith(track + "."),
+      );
+      if (!items.length) return "";
+      return `<div class="study-overview-row"><strong>${name}</strong>
+      ${items
+        .map((p) => {
+          const label = studyParts(p.tag)[1].replace("Apply · ", "");
+          const description =
+            p.name +
+            (p.practiced ? " · Logged" : " · Preview") +
+            " · " +
+            p.route.map((key) => brainNodes[key][4]).join(" / ");
+          return `<span class="${p.practiced ? "logged" : "untried"}" title="${description}" aria-label="${description}">${p.practiced ? "✓ " : ""}${label}</span>`;
+        })
+        .join("")}</div>`;
+    })
+    .join("");
+  return `<div class="study-overview">${rows}
+    <p class="muted">${[...modes.values()].some((p) => !p.practiced) ? "Purple dots show Study modes with no entry yet. A lit link can also belong to another mode." : "All listed modes have at least one entry."}</p></div>`;
+}
+
 function studyPractice(activity, date, track = "", mode = "") {
   const groups = new Map(),
     days = new Map();
@@ -114,16 +165,15 @@ function renderStudyBrain(quest, date, start) {
   select.disabled = !modes;
   select.value = mode;
   const { groups, days, minutes } = studyPractice(quest, date, track, mode);
-  const paths = [...groups].map(([tag]) => ({
-    route: studyRoute(tag),
-    practiced: true,
-  }));
+  const paths = studyPaths(groups, track, mode);
   const prompt = studyPrompts[mode];
-  if (!paths.length && prompt)
-    paths.push({ route: studyRoute(track + "." + mode), practiced: false });
   const single = !!prompt;
   $("brainArt").innerHTML = brainDrawing(paths, days.size, !single);
-  const skills = [...new Set(paths.flatMap((p) => p.route))];
+  const skills = [
+    ...new Set(
+      paths.filter((p) => single || p.practiced).flatMap((p) => p.route),
+    ),
+  ];
   const rows = [...groups]
     .sort((a, b) => b[1] - a[1])
     .map(([tag, m]) => {
@@ -147,6 +197,7 @@ function renderStudyBrain(quest, date, start) {
       <div><strong>${minutes >= 60 ? duration(minutes) : minutes + " min"}</strong>Total study</div>
     </div>
     ${brainBars(days, date, start, (n) => n + " min")}
+    ${!mode && track !== "unclassified" ? studyOverview(paths) : ""}
     <h2>Study mix</h2>
     ${rows || '<p class="muted">No matching sessions through this date.</p>'}
     ${!single && groups.size ? '<p class="muted">Mint links appear in one practice type. Gold links appear in several.</p>' : ""}
