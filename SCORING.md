@@ -12,6 +12,7 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Study, Read / Learn and Create | 0.5 XP per completed 10 minutes once qualified. With no prior carry, 15 minutes of reading earns 0.5 XP and banks 5 minutes. |
 | Create cap | 9 base XP across all sessions per game date (4.5 during recovery). Time beyond the cap is recorded without earning or banking XP. |
 | Exercise | 1 XP per completed 10 minutes after meeting the current stage minimum. |
+| Morning stretches and Evening stretches | Each quest earns 0.25 XP per completed 5 minutes. Each has its own 5-minute minimum and counts toward STR independently of Exercise. |
 | Office work | 0.5 XP per accumulated hour. Shorter sessions still carry across dates. |
 | Journaling | One completion per game day earns 1 XP (0.5 in recovery) and qualifies for Wisdom. Optional minutes count toward time accounting only. The default inactivity interval remains four consecutive missed days. |
 | Walking | 1 XP at the current goal, then 0.5 XP per additional full 1,000 steps. Missing the daily target costs 1 XP and 0.25 STR. |
@@ -24,6 +25,17 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Collapse | A third or later collapse within the rolling window can remove XP above the stable checkpoint. The recorded rollback appears once. |
 
 Recovery halves activity, walking and care action earnings. Direct wear adjustments and penalties stay fixed. Activity settings can override the defaults in [rules.js](public/js/rules.js). See [activities.js](public/js/activities.js), [day-cycle.js](public/js/day-cycle.js) and [game.js](public/js/game.js) for settlement.
+
+## Morning and evening stretches
+
+Each quest activates the first time its sessions total 5 minutes on one game date. Shorter days before activation earn no XP and trigger no penalties. A first qualifying late entry starts the penalty clock on the open game day. Choose morning or evening when logging. The app does not enforce clock times.
+
+| Quest | Target per rolling 7 days | Free misses | First deduction |
+| --- | ---: | ---: | --- |
+| Morning stretches | 5 days | 2 | Third miss |
+| Evening stretches | 4 days | 3 | Fourth miss |
+
+The first excess miss costs 0.5 XP and 0.10 END. Further excess misses follow the same escalation as the rolling rule below, starting with 1.5 XP and 0.40 END. Each quest counts its own misses. Longer sessions earn more XP but qualify only one date. Completing both counts as one qualifying STR day and advances both quest streaks. Neither starts Exercise or counts toward its workouts. Recovery pays 0.125 XP per block.
 
 ## Cleaning Bank
 

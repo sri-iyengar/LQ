@@ -5,6 +5,18 @@ const SPROUT_LEVEL = 1;
 const WALKING_GOALS = [4000, 5000, 6000];
 const WALKING_STREAK_DAYS = 10;
 const MISS_WINDOW = 7;
+const STRETCH_QUESTS = [
+  { id: "stretch-morning", name: "Morning stretches", icon: "🌅", target: 5 },
+  { id: "stretch-evening", name: "Evening stretches", icon: "🌙", target: 4 },
+];
+const STRETCH_MINUTES = 5;
+const activityLimit = 40 + STRETCH_QUESTS.length;
+function freeMisses(a) {
+  return a.schedule === "stretch" ? MISS_WINDOW - a.target : 1;
+}
+function rollingPenalty(a, count) {
+  return missPenalty(count - freeMisses(a) + 1);
+}
 // Count the miss being settled plus the preceding six game dates.
 function missPenalty(count) {
   if (count < 2) return null;

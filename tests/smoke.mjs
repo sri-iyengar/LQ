@@ -93,6 +93,71 @@ function run(sources) {
   t(`const skillByName=name=>active().find(a=>a.name===name);
     const playMinutes=(name,m)=>logActivity(questId(name),m);
     const resetTimed=()=>{state=fresh("2026-12-27")}`);
+  // Two independent stretch goals. A partial first session starts no penalty clock.
+  t(`resetTimed();
+    const morning=()=>skillByName("Morning stretches"),evening=()=>skillByName("Evening stretches");
+    const stretchTime=(quest,m)=>logActivity(quest().id,m);
+    const stretchReset=()=>{resetTimed();for(const a of active())if(a.schedule!=="stretch")a.rule="none"};
+    state.activities=state.activities.filter(a=>a.schedule!=="stretch");
+    const beforeStretch=JSON.stringify(state.activities);
+    state=migrate(migrate(JSON.parse(JSON.stringify(state))));
+    render()`);
+  assert(t("validate(state) && active().filter(a=>a.schedule==='stretch').length===2"));
+  assert(t("beforeStretch===JSON.stringify(state.activities.slice(0,-2))"));
+  assert.match(t('$("tasks").innerHTML'), /Starts after 5 min/);
+  t("logDialog(morning().id)");
+  assert.equal(Number(t('$("minutes").value')), 5);
+  t('closeDialog();stretchReset();stretchTime(morning,4);advanceDay("2027-01-06")');
+  assert(
+    t(
+      "morning().activation===null && morning().starts===null && morning().lost===0 && evening().lost===0",
+    ),
+  );
+  t("stretchTime(morning,2);stretchTime(morning,3)");
+  assert(
+    t("morning().activation===gameDay() && morning().starts===gameDay() && morning().xp===0.25"),
+  );
+  assert(t("evening().activation===null && state.exercise.start===null"));
+  t("editTime(state.logs.at(-1).id,2)");
+  assert(t("morning().activation===null && morning().starts===null && morning().xp===0"));
+  t("editTime(state.logs.at(-1).id,8);stretchTime(evening,5)");
+  assert(t("morning().xp===0.5 && evening().xp===0.25 && timeBudget(gameDay()).used===15"));
+  t("nextFreezeDay()");
+  assert.equal(t("state.qualDays.STR"), 1);
+  assert(
+    t("state.journey.continuity.days['2027-01-06'].includes(morning().id) && validate(state)"),
+  );
+  t("nextFreezeDay();nextFreezeDay()");
+  assert(t("morning().lost===0 && evening().lost===0"));
+  assert.match(t("ruleStatus(morning())"), /Miss today: −0.5 XP/);
+  t("nextFreezeDay()");
+  assert(t("morning().lost===0.5 && evening().lost===0"));
+  t("nextFreezeDay()");
+  assert(t("morning().lost===2 && evening().lost===0.5"));
+  assert.equal(t("roundAttribute(state.attrScores.END)"), -0.6);
+  assert(t("validate(state) && state.exercise.start===null"));
+  t(`stretchReset();
+    for(let i=0;i<7;i++){
+      if(i!==1 && i!==4)stretchTime(morning,5);
+      if(i%2===0)stretchTime(evening,5);
+      nextFreezeDay();
+    }`);
+  assert(t("morning().lost===0 && evening().lost===0"));
+  t("nextFreezeDay();nextFreezeDay()");
+  assert(t("morning().lost===1 && evening().lost===1"));
+  t('stretchReset();state.gameDay="2027-01-08";addPastSession("2027-01-04",morning().id,5)');
+  assert(
+    t(
+      'morning().starts===gameDay() && did(morning(),"2027-01-04") && recentMisses(morning(),gameDay()).length===0',
+    ),
+  );
+  t(`stretchReset();state.collapse.events.push({date:"2026-12-26",lostEggs:0,lostBank:0,rollback:0});
+    state.collapse.until="2026-12-29";stretchTime(evening,5)`);
+  assert(t("evening().xp===0.125 && validate(migrate(JSON.parse(localStorage.getItem(KEY))))"));
+  t(
+    'freezeGame();buyFreeze("task");stretchTime(morning,5);nextFreezeDay();freezeQuest("Morning stretches");nextFreezeDay()',
+  );
+  assert(t("recentMisses(morning(),gameDay()).length===0 && validate(state)"));
   for (const [name, sequence] of [
     [
       "Meditate",
@@ -605,7 +670,7 @@ function run(sources) {
     -0.9,
   );
   assert.equal(t("recentMisses(study(),gameDay()).length"), 4);
-  assert.equal(t("active().filter(usesRollingMisses).length"), 3);
+  assert.equal(t("active().filter(usesRollingMisses).length"), 5);
   assert(!t("advanceDay(gameDay())"));
   assert.equal(t("studyCharges().length"), 3);
   // The seventh date counts, the eighth does not.

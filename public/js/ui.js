@@ -210,7 +210,9 @@ function render() {
             esc(past ? (did(a, date) ? "Completed" : "Past day") : ruleStatus(a)) +
             (cleaning
               ? " · " + cleaning.remaining + " min left"
-              : " · minimum " + esc(minLabel(a, date))) +
+              : !past && a.schedule === "stretch" && !a.activation
+                ? ""
+                : " · minimum " + esc(minLabel(a, date))) +
             "</div>" +
             (cleaning ? cleaningStatus(a, cleaning, m) : "") +
             '</div><button data-log="' +
@@ -692,6 +694,10 @@ function ruleStatus(a) {
   if (questFrozen(gameDay(), a.id))
     return did(a, gameDay()) ? "Frozen · Completed" : "Frozen · Streak protected";
   if (a.rule === "none") return "No consistency penalty";
+  if (a.schedule === "stretch" && a.activation === null)
+    return (
+      a.target + " days in 7 · Starts after " + a.minimum + " min in one day · No penalties yet"
+    );
   if (a.activation === null || a.starts === null) return "Starts after activation";
   if (gameDay() < a.starts || gameDay() < a.activation)
     return "Starts " + (a.starts > a.activation ? a.starts : a.activation);
@@ -727,20 +733,26 @@ function ruleStatus(a) {
   if (usesRollingMisses(a)) {
     const misses = recentMisses(a, gameDay());
     const count = misses.length;
-    const summary = count
-      ? count +
-        (count === 1 ? " miss" : " misses") +
-        " in 7 days · Oldest expires " +
-        dayAdd(misses[0], MISS_WINDOW)
-      : "No misses in 7 days";
+    let summary;
+    if (a.schedule === "stretch") {
+      const completed = Array.from({ length: MISS_WINDOW }, (_, i) => dayAdd(gameDay(), -i)).filter(
+        (date) => did(a, date),
+      ).length;
+      summary = completed + "/" + a.target + " days in the last 7 · " + count + " missed";
+    } else
+      summary = count
+        ? count +
+          (count === 1 ? " miss" : " misses") +
+          " in 7 days · Oldest expires " +
+          dayAdd(misses[0], MISS_WINDOW)
+        : "No misses in 7 days";
     if (did(a, gameDay())) return summary + " · Today complete";
-    const penalty = missPenalty(count + 1);
-    return (
-      summary +
-      (penalty
-        ? " · Miss today: −" + fmt(penalty.xp) + " XP, −" + fmt(penalty.end) + " END"
-        : " · First miss is free")
-    );
+    const penalty = rollingPenalty(a, count + 1);
+    if (penalty)
+      return summary + " · Miss today: −" + fmt(penalty.xp) + " XP, −" + fmt(penalty.end) + " END";
+    if (a.schedule !== "stretch") return summary + " · First miss is free";
+    const left = freeMisses(a) - count;
+    return summary + " · " + left + " free " + (left === 1 ? "miss" : "misses") + " left";
   }
   const start = [a.starts, a.activation, state.journey.start].sort().at(-1),
     idle = idleRun(

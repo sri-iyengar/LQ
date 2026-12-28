@@ -273,7 +273,18 @@ function entSettlement() {
 }
 
 function usesRollingMisses(a) {
-  return a.rule === "gap" && a.target === 2 && !["walking", "exercise"].includes(a.schedule);
+  return (
+    (a.schedule === "stretch" && a.rule === "weekly") ||
+    (a.rule === "gap" && a.target === 2 && !["walking", "exercise"].includes(a.schedule))
+  );
+}
+
+// Only a qualifying date starts a stretch quest. A first backfill can earn
+// credit on its date without inventing missed commitments before today.
+function activateTimedQuest(a, date, minutes) {
+  if (a.schedule === "stretch" && timeFor(a.id, date) + minutes < a.minimum) return;
+  if (a.activation === null) a.activation = date >= state.journey.start ? date : gameDay();
+  if (a.starts === null) a.starts = gameDay();
 }
 
 // Only closed dates can contribute misses before the current date. Late
@@ -371,7 +382,7 @@ function timedRules(activity, date) {
     ? 60
     : activity.schedule === "meditation"
       ? 1
-      : activity.step === 15
+      : activity.step === 15 || activity.schedule === "stretch"
         ? 5
         : 10;
   return { goal, office, increment, cap: dailyBaseCap(activity) };
@@ -404,7 +415,10 @@ function scoreMinutes(activity, date, minutes, factor, sessions, carry) {
   const rate = (activity.rate * factor * increment) / activity.step;
   // Round cumulative awards so three cleaning blocks always give 1 base XP.
   const blocks = Math.round(paid / rate) + Math.floor(total / increment);
-  const target = Math.round(blocks * rate * 100) / 100;
+  const target =
+    activity.schedule === "stretch"
+      ? roundXP(blocks * rate)
+      : Math.round(blocks * rate * 100) / 100;
   const xp = Math.max(0, roundXP(Math.min(target, limit) - paid));
   const remaining = target >= limit ? 0 : total % increment;
   return { xp, carryDelta: remaining - carry };
@@ -479,11 +493,10 @@ function logActivity(id, minutes, note = "", started, choice = "earn") {
   const a = state.activities.find((a) => a.id === id);
   if (!a || a.archived || a.schedule === "walking") return false;
   if (a.schedule === "journal") return logJournalTime(a, gameDay(), minutes, note, started);
-  if (a.activation === null) a.activation = gameDay();
+  activateTimedQuest(a, gameDay(), minutes);
   const award = timedAward(a, gameDay(), minutes - transfer);
   applyTimedAward(a, award);
   a.last = gameDay();
-  if (a.starts === null) a.starts = gameDay();
   if (a.schedule === "exercise" && state.exercise.start === null) {
     state.exercise.start = gameDay();
     state.exercise.history.push({ date: gameDay(), stage: state.exercise.stage });

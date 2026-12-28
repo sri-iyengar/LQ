@@ -41,7 +41,7 @@ function closeDay(date, loggedDay) {
       activity.missedDates = misses;
       if (did(activity, date)) continue;
       misses.push(date);
-      const penalty = missPenalty(misses.length);
+      const penalty = rollingPenalty(activity, misses.length);
       if (penalty) {
         const reason =
           activity.name +

@@ -221,8 +221,25 @@ function upgradeJourney(s, d) {
   s.overflow = 0;
   return s;
 }
+// Stable IDs let independent browsers upgrade the same older save consistently.
+function addStretchQuests(s) {
+  for (const { id, name, icon, target } of STRETCH_QUESTS) {
+    if (s.activities.some((a) => a.id === id)) continue;
+    s.activities.push({
+      ...mkActivity(name, icon, "weekly", target, 10, 0.5),
+      id,
+      schedule: "stretch",
+      minimum: STRETCH_MINUTES,
+      attr: "STR",
+      stretch: 0,
+      activation: null,
+      missedDates: [],
+    });
+  }
+  return s;
+}
 function fresh(d = day()) {
-  return upgradeJourney(extendState(freshV2(d), d), d);
+  return addStretchQuests(upgradeJourney(extendState(freshV2(d), d), d));
 }
 
 function migrate(s, d = day()) {
@@ -238,5 +255,5 @@ function migrate(s, d = day()) {
   }
   // End the old Sunday delay at the first open game day. Keep settled history intact.
   if (updated.penaltyStart > updated.gameDay) updated.penaltyStart = updated.gameDay;
-  return updated;
+  return addStretchQuests(updated);
 }
