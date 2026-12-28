@@ -120,7 +120,12 @@
               </div>
               <div id="tasks"></div>
             </div>
-            <h2 class="section-title">Activity history</h2>
+            <div class="row between">
+              <h2 class="section-title">Activity history</h2>
+              <button class="quiet" id="exportHistory" aria-label="Export activity history">
+                Export
+              </button>
+            </div>
             <div class="card">
               <div class="row between">
                 <div class="name">Last 28 days</div>
@@ -433,8 +438,10 @@
             accumulated hour. Journaling earns 1 XP once per game day. Recording time is optional.
             Walking earns 1 XP at the daily goal plus 0.5 per additional 1K. The walking goal starts
             at 4K and rises by 1K after each 10-day streak, up to 6K. Only unused minutes from
-            qualifying timed quests carry forward. A two-day inactivity target costs 1 XP and 0.25
-            END per pair of misses within 7 days. Other inactivity targets count consecutive misses.
+            qualifying timed quests carry forward. For quests with inactivity target 2, count misses
+            in the last 7 game days. The first is free. The second costs 0.5 XP and 0.10 END. The
+            third costs 1.5 XP and 0.40 END. Misses four through seven cost 2, 4, 6 and 8 XP
+            respectively, plus 0.40 END each. Other inactivity targets count consecutive misses.
             Missing the walking target costs 1 XP and 0.25 STR. Exercise: rolling 2, 3, 4 workouts
             in 7 days; promotion after 10 then 15 qualified days; 3 penalties in 30 days demote a
             stage.
@@ -523,6 +530,7 @@
     <script src="js/ui.js"></script>
     <script src="js/care-view.js"></script>
     <script src="js/dialogs.js"></script>
+    <script src="js/history-export.js"></script>
     <script src="js/events.js"></script>
   </body>
 </html>

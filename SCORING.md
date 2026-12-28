@@ -15,7 +15,7 @@ The [score log](public/js/score-log.js) groups recorded changes by game date. Ea
 | Office work | 0.5 XP per accumulated hour. Shorter sessions still carry across dates. |
 | Journaling | One completion per game day earns 1 XP (0.5 in recovery) and qualifies for Wisdom. Optional minutes count toward time accounting only. The default inactivity interval remains four consecutive missed days. |
 | Walking | 1 XP at the current goal, then 0.5 XP per additional full 1,000 steps. Missing the daily target costs 1 XP and 0.25 STR. |
-| Two-day consistency targets | Each pair of missed minimums within seven game dates costs 1 XP and 0.25 END. Each activity tracks its own pair. |
+| Two-day consistency targets | The first miss per activity in seven rolling game days is free. Later misses follow the escalating deductions below. |
 | Other inactivity intervals | Each completed interval of consecutive misses costs 1 XP and 0.25 END. |
 | Exercise | After seven days, missing the rolling stage target costs 1 XP and 0.25 END, at most once every three days. |
 | Entertainment | Each full hour beyond the allowance and bank costs 1 XP, or 2 XP with the four-hour allowance. |
@@ -27,9 +27,21 @@ Recovery halves activity, walking and care action earnings. Direct wear adjustme
 
 ## Rolling seven-day rule
 
-Study, Meditate and Clean / Organize default to this rule. It also applies to custom timed activities with a two-day inactivity target. At day close the game checks the current date and the previous six dates. A qualifying day between misses does not erase the first miss. Skipping Tuesday, Thursday, Saturday and Sunday costs two penalties, on Thursday and Sunday. A lone Tuesday miss expires before the next Tuesday.
+Study, Meditate and Clean / Organize default to this rule. It also applies to custom timed activities with a two-day inactivity target. Each activity uses its own minimum and miss history. When closing a missed date, count that date and its previous six game dates. Only the new miss incurs the deduction for its position in the window.
 
-When upgrading, the most recent unused miss after the last recorded two-day deduction can count toward the next pair. No past penalties are added or recalculated. A late qualifying log can clear an outstanding miss before it is paired. Settled pairs stay closed.
+| Miss in the window | XP deducted for this miss | END deducted for this miss |
+| --- | ---: | ---: |
+| 1 | 0 | 0 |
+| 2 | 0.5 | 0.10 |
+| 3 | 1.5 | 0.40 |
+| 4 | 2 | 0.40 |
+| 5 | 4 | 0.40 |
+| 6 | 6 | 0.40 |
+| 7 | 8 | 0.40 |
+
+Qualifying days and frozen misses cost nothing. They leave earlier misses in the window until each expires seven dates later. Missing Tuesday, Thursday, Saturday and Sunday costs 0, 0.5, 1.5 and 2 XP respectively. With seven consecutive misses the total is 22 XP and 2.10 END per activity. An eighth consecutive miss costs 8 XP because the first has expired.
+
+Existing saves carry forward a pending miss. Previously charged pairs stay closed. Late qualifying logs remove misses from future counts without changing settled deductions or Collapse events.
 
 ## Care XP
 

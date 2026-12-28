@@ -115,6 +115,12 @@ function validateV2(s, fractionalXP = false) {
           ["none", "weekly", "gap"].includes(a.rule) &&
           int(a.target, 0, 365) &&
           (a.unpairedMiss == null || dt(a.unpairedMiss)) &&
+          (a.missedDates === undefined ||
+            (Array.isArray(a.missedDates) &&
+              a.missedDates.length <= MISS_WINDOW &&
+              a.missedDates.every(
+                (d, i, dates) => dt(d) && d < s.gameDay && (!i || d > dates[i - 1]),
+              ))) &&
           [10, 15, 60].includes(a.step) &&
           [0.5, 1].includes(a.rate) &&
           a.carry < a.step &&

@@ -272,19 +272,19 @@ function entSettlement() {
   };
 }
 
-function usesMissPairs(a) {
+function usesRollingMisses(a) {
   return a.rule === "gap" && a.target === 2 && !["walking", "exercise"].includes(a.schedule);
 }
 
-// The open date occupies one slot in the window. Only the preceding six
-// completed dates can supply the first miss. A late qualifying log clears it.
-function pendingMiss(a, date) {
-  const start = [a.starts, a.activation, state.journey.start, dayAdd(date, 1 - MISS_PAIR_WINDOW)]
+// Only closed dates can contribute misses before the current date. Late
+// qualifications affect future decisions without changing settled charges.
+function recentMisses(a, date) {
+  const start = [a.starts, a.activation, state.journey.start, dayAdd(date, 1 - MISS_WINDOW)]
     .sort()
     .at(-1);
-  if (a.unpairedMiss !== undefined) {
-    const miss = a.unpairedMiss;
-    return miss && miss >= start && miss < date && !did(a, miss) ? miss : null;
+  if (a.missedDates !== undefined || a.unpairedMiss !== undefined) {
+    const dates = a.missedDates ?? (a.unpairedMiss ? [a.unpairedMiss] : []);
+    return dates.filter((d) => d >= start && d < date && !questFrozen(d, a.id) && !did(a, d));
   }
   // Older saves only recorded deductions. Carry forward the most recent
   // unused miss without reopening or collecting charges for closed dates.
@@ -293,9 +293,9 @@ function pendingMiss(a, date) {
       state.adjustments.some((e) => e.date === d && e.label === a.name + " · missed 2-day interval")
     )
       break;
-    if (!questFrozen(d, a.id) && !did(a, d)) return d;
+    if (!questFrozen(d, a.id) && !did(a, d)) return [d];
   }
-  return null;
+  return [];
 }
 
 // A protected rest date occupies no slot in the exercise window. Actual

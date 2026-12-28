@@ -39,6 +39,7 @@ $("editFullDay").onclick = () => pastDialog(viewDate());
 $("deleteDay").onclick = () => deleteDayDialog(viewDate());
 $("pastLog").onclick = () => pastDialog(selectedDate || dayAdd(gameDay(), -1));
 $("downloadSnapshot").onclick = downloadSnapshot;
+$("exportHistory").onclick = historyExportDialog;
 $("copySnapshot").onclick = copySnapshot;
 $("closeDialog").onclick = closeDialog;
 $("addQuick").onclick = $("addActivity").onclick = () => activityDialog();
