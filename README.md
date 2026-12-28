@@ -43,6 +43,13 @@ You don't need `npm install`. The server only listens on your own computer. Keep
 
 Start with the script tags at the bottom of `public/index.html`. These are classic scripts sharing one game state. Keep their order when adding files. The standalone builder reads the same tags.
 
+### Export activity history
+
+Choose **Today → Activity history → Export** to see time spent on each activity. Pick today, the last seven game dates, or the past 1, 2, 3 or 6 calendar months. The range ends on the open game day and includes all activities, even when the list is filtered or a past date is selected.
+
+- **Sessions CSV** includes dates, names, minutes, steps, session XP, timer start times in UTC and notes. It excludes separate Care checkboxes and penalties.
+- **Daily totals CSV** shows logged minutes by activity and accounted, unaccounted and excess minutes for each game day. Each activity retains its full recorded duration. The accounted total counts overlapping timers once. No time is inferred from steps or checkboxes. Dates before the journey began are excluded unless they have sessions.
+
 ### Catch up on a missed day
 
 To clear test data, select a past date on Today or Care and choose **Delete day**. Review the sessions and score changes before confirming. This removes the date's logs, Care entries and directly awarded scores. Settled deductions, ten-day credits, bank balances, Collapse, rewards and pooled care conversions remain. A deletion can affect future streaks and drawdown. Earlier backup files are retained.
@@ -67,7 +74,7 @@ Use **Today → Freezes** to protect one task or the whole open date. You can un
 
 ### My garden
 
-The tree on Today follows your highest earned level. Every new level changes the artwork until full bloom. Losing XP leaves the tree intact. The progress bar shows current XP toward the next checkpoint. Previewing levels with the slider never changes your save.
+The tree on Today follows your highest earned level. Every new level changes the artwork until full bloom. Losing XP leaves the tree intact. The progress bar shows current XP toward the next checkpoint. The slider only shows earned levels. Exploring earlier stages never changes your save.
 
 | Level | Visual checkpoint |
 | --- | --- |

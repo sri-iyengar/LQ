@@ -1001,6 +1001,7 @@ summary {
 }
 #gardenMarker {
   position: absolute;
+  right: 7px;
   top: 0;
   width: 2px;
   height: 44px;

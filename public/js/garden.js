@@ -156,14 +156,15 @@ function renderGarden(journey) {
   $("gardenTitle").textContent = title;
   $("gardenDays").textContent = "Best level " + lvl(best);
   const slider = $("gardenSlider");
-  const end = Math.max(best, gardenStages.at(-1)[0]);
   slider.min = START;
-  slider.max = end;
-  const fraction = (best - START) / (end - START);
-  $("gardenMarker").style.left = `calc(${fraction * 100}% + ${7 - 14 * fraction}px)`;
-  function preview(level) {
+  slider.max = best;
+  slider.disabled = best === START;
+  $("gardenMarker").hidden = slider.disabled;
+  function preview(requested) {
+    const level = Math.min(best, Math.max(START, requested));
+    slider.value = level;
     const actual = level === best;
-    const label = actual ? "Current" : level < best ? "Earlier preview" : "Future preview";
+    const label = actual ? "Current" : "Earlier preview";
     $("gardenPreview").textContent = `${label} · Level ${lvl(level)} · ${gardenStage(level)[1]}`;
     $("gardenHint").textContent = actual
       ? "Your highest level sets tree growth. " +
@@ -176,13 +177,10 @@ function renderGarden(journey) {
     $("gardenScene").innerHTML = gardenScene(journey, level);
   }
   slider.oninput = () => preview(Number(slider.value));
-  $("gardenReset").onclick = () => {
-    slider.value = best;
-    preview(best);
-  };
-  $("gardenReset").onclick();
+  $("gardenReset").onclick = () => preview(best);
+  preview(best);
   $("gardenMilestone").textContent = next
-    ? "Next · " + next[1] + " at Level " + lvl(next[0])
+    ? "Next milestone · Level " + lvl(next[0])
     : "Full bloom";
   const targetXP = next ? threshold(next[0] - START) : 0;
   $("gardenLevel").textContent = next

@@ -222,7 +222,7 @@ function activityDialog(id) {
           (a.archived ? "Restore" : "Archive") +
           "</button>"
         : "") +
-      '</div></form><p class="muted">Set the inactivity target to 2 to charge once for every pair of misses within 7 days. Other inactivity targets count consecutive misses. Exercise follows its own rolling schedule.</p>',
+      '</div></form><p class="muted">With an inactivity target of 2, misses in 7 rolling days cost 0, 0.5, 1.5, 2, 4, 6 and 8 XP respectively. The second miss costs 0.10 END and each later miss costs 0.40 END. Other inactivity targets count consecutive misses. Exercise follows its own rolling schedule.</p>',
   );
   $("actRule").value = a?.rule || "none";
   $("actRate").value =
@@ -276,7 +276,10 @@ function activityDialog(id) {
     const extra = { attr, minimum, stretch, schedule, activation };
     if (a) {
       if (norm(a.name) === "create") a.createCap = true;
-      if (a.rule !== rule || a.target !== target || a.schedule !== schedule) a.unpairedMiss = null;
+      if (a.rule !== rule || a.target !== target || a.schedule !== schedule) {
+        delete a.unpairedMiss;
+        a.missedDates = [];
+      }
       if (a.step !== step) a.carry = 0;
       Object.assign(a, { name, icon, rule, target, step, rate, starts }, extra);
     } else
