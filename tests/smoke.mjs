@@ -1146,6 +1146,12 @@ function run(sources) {
   );
   assert.equal(t('$("careDate").textContent'), "2026-12-21");
   t('changeBrushCount(1);changeCareCount("face_wash",1);setCare("wear",0);setTab("today")');
+  t('const beforeCareHistory=JSON.stringify(state);$("historyFilter").value="care";render()');
+  assert(t('$("history").innerHTML.includes("Under 8 hours") && $("history").innerHTML.includes("Brushing")'));
+  assert(t('historyRows(historyReport("week"),false).some(r=>r[1]==="Invisalign" && r[7]==="Under 8 hours" && r[5]==="")'));
+  assert(t('JSON.stringify(state)===beforeCareHistory'));
+  t('$("historyFilter").value="all";render()');
+  assert(t('$("history").innerHTML.includes("Invisalign") && $("history").innerHTML.includes("Face care")'));
   assert.equal(t('brushCount("2026-12-21")'), 1);
   assert.equal(t("brushCount(gameDay())"), 0);
   assert.equal(t('careRecord("2026-12-21").wear'), 0);

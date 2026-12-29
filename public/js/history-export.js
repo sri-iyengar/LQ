@@ -40,6 +40,7 @@ function historyReport(range) {
   }
   const activities = [...totals.keys()].sort((a, b) => totals.get(b) - totals.get(a));
   const reflections = reflectionEntries().filter((r) => r.date >= start && r.date <= end);
+  const care = careHistoryEntries().filter((r) => r.date >= start && r.date <= end);
   const days = [];
   // Don't count time before the journey began as missing. Keep backdated sessions.
   for (let date = start; date <= end; date = dayAdd(date, 1)) {
@@ -58,7 +59,7 @@ function historyReport(range) {
     }
     days.push({ date, marks, minutes, studyMinutes, ...timeBudget(date, entries) });
   }
-  const entries = [...logs, ...reflections].sort((a, b) => a.date.localeCompare(b.date));
+  const entries = [...logs, ...reflections, ...care].sort((a, b) => a.date.localeCompare(b.date));
   return {
     start,
     end,
@@ -111,6 +112,8 @@ function historyRows(report, daily) {
       "Study practice",
     ],
     ...entries.map((l) => {
+      if (l.activity === undefined && l.details)
+        return [l.date, l.label, "Care log", "", "", "", "", l.details.join(" • "), "", "", ""];
       if (l.activity === undefined)
         return [l.date, l.label, "Care reflection", "", "", "", "", "", "", "", ""];
       return [

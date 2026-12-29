@@ -245,14 +245,23 @@ function render() {
   }
   const lifeOnly = $("historyFilter").value === "life";
   const reflectionsOnly = $("historyFilter").value === "reflections";
-  const reflections = lifeOnly ? [] : reflectionEntries();
+  const careOnly = $("historyFilter").value === "care";
+  const reflections = lifeOnly || careOnly ? [] : reflectionEntries();
+  const care = lifeOnly || reflectionsOnly ? [] : careHistoryEntries();
+  const careDates = new Set(care.map((row) => row.date));
   $("calendar").innerHTML = Array.from({ length: 28 }, (_, i) => {
     const d = dayAdd(gameDay(), i - 27),
       count = state.logs
         .filter((l) => l.date === d && (!lifeOnly || l.activity === LIFE))
         .reduce((sum, l) => sum + l.minutes, 0);
     const marks = reflections.filter((r) => r.date === d).map((r) => r.label);
-    const hit = reflectionsOnly ? marks.length > 0 : lifeOnly ? count > 0 : journey.logged.has(d);
+    const hit = careOnly
+      ? careDates.has(d)
+      : reflectionsOnly
+        ? marks.length > 0
+        : lifeOnly
+          ? count > 0
+          : journey.logged.has(d);
     return (
       '<button class="day ' +
       (hit ? "hit " : "") +
@@ -264,7 +273,13 @@ function render() {
       ' title="' +
       d +
       ": " +
-      (reflectionsOnly ? marks.join(", ") || "Unmarked" : [count + " min", ...marks].join(", ")) +
+      (careOnly
+        ? hit
+          ? "Care logged"
+          : "No Care logged"
+        : reflectionsOnly
+          ? marks.join(", ") || "Unmarked"
+          : [count + " min", ...marks].join(", ")) +
       '" aria-label="Open logs for ' +
       d +
       '">' +
@@ -272,10 +287,11 @@ function render() {
       "</button>"
     );
   }).join("");
-  const sessions = reflectionsOnly
-    ? []
-    : state.logs.filter((l) => !lifeOnly || l.activity === LIFE).reverse();
-  const logs = [...reflections, ...sessions]
+  const sessions =
+    reflectionsOnly || careOnly
+      ? []
+      : state.logs.filter((l) => !lifeOnly || l.activity === LIFE).reverse();
+  const logs = [...reflections, ...care, ...sessions]
     .filter((entry) => !past || entry.date === date)
     .sort((a, b) => b.date.localeCompare(a.date));
   $("history").innerHTML = logs.length
@@ -304,8 +320,39 @@ function reflectionEntries() {
     (state[key] ?? []).map((date) => ({ date, label })),
   );
 }
+// Read the recorded actions directly. Projected deductions aren't activity entries.
+function careHistoryEntries() {
+  const rows = [];
+  for (const [date, record] of Object.entries(state.care)) {
+    const actions = [];
+    const add = (name, count) => {
+      if (count) actions.push(name + (count > 1 ? " ×" + count : ""));
+    };
+    add("Bathing", record.bath);
+    add("Brushing", brushCount(date));
+    for (const [group, name] of Object.entries(careGroupNames)) {
+      const items = checkedItems(date, group);
+      for (const item of items) add(name + " · " + item.name, item.count);
+      if (!items.length) add(name, group === "extras" ? record.ready : record[group]);
+    }
+    for (const [key, action] of Object.entries(repeatableCare))
+      add(action.name, repeatCount(date, key));
+    const mirror = ["Negative", "Neutral", "Great"][record.mirror];
+    if (mirror) actions.push("Self-perception · " + mirror);
+    const wear = WEAR_RULES[record.wear];
+    if (wear) rows.push({ date, label: "Invisalign", details: [wear.label] });
+    if (actions.length) rows.push({ date, label: "Care", details: actions });
+  }
+  return rows;
+}
 function historyRow(entry) {
   if (entry.activity !== undefined) return sessionRow(entry);
+  if (entry.details)
+    return `<div class="history"><div class="grow">
+    <div class="row between"><span class="name">${entry.label}</span>
+    <button class="history-date" data-pastdate="${esc(entry.date)}">${esc(entry.date)}</button></div>
+    <div class="muted" style="overflow-wrap:anywhere">${entry.details.map(esc).join(" • ")}</div>
+    </div><button class="quiet session-edit" data-caredate="${esc(entry.date)}">View care</button></div>`;
   return `<div class="history"><div class="grow"><div class="name">${esc(entry.label)}</div>
     <button class="history-date" data-pastdate="${esc(entry.date)}">${esc(entry.date)}</button>
     </div><span class="muted">Care reflection</span></div>`;

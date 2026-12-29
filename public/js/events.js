@@ -10,6 +10,10 @@ document.addEventListener("click", function handleButtonClick(event) {
   } else if (action.editminutes) timeDialog(action.editminutes);
   else if (action.retag) studyLabelDialog(action.retag);
   else if (action.pastdate) selectDate(action.pastdate);
+  else if (action.caredate) {
+    selectDate(action.caredate);
+    setTab("care");
+  }
   else if (action.repeatplus) changeRepeatCount(action.repeatplus, 1);
   else if (action.repeatminus) changeRepeatCount(action.repeatminus, -1);
   else if (action.brushplus) changeBrushCount(1);
