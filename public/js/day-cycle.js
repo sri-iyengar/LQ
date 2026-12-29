@@ -20,6 +20,7 @@ function closeDay(date, loggedDay) {
       date < activity.activation
     )
       continue;
+    if (officeDayOff(activity, date)) continue;
     if (questFrozen(date, activity.id) && !did(activity, date)) continue;
     if (activity.schedule === "exercise") {
       if (settleExercise(activity, date)) penalized = true;
@@ -58,14 +59,8 @@ function closeDay(date, loggedDay) {
       continue;
     }
     if (activity.rule === "gap") {
-      const start = [activity.starts, activity.activation, state.journey.start].sort().at(-1),
-        interval = Math.max(1, activity.target),
-        idle = idleRun(
-          date,
-          (x) => did(activity, x),
-          start,
-          (d) => questFrozen(d, activity.id),
-        );
+      const interval = Math.max(1, activity.target),
+        idle = gapDays(activity, date);
       if (idle >= interval && idle % interval === 0) {
         adjust(date, activity.name + " · missed " + interval + "-day interval", -1, activity);
         addAttr(date, "END", -0.25, activity.name + " · consistency missed");

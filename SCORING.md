@@ -22,6 +22,7 @@ Use **Today → Study → + Log** once per practice type. A timer retains its la
 | Exercise | 1 XP per completed 10 minutes after meeting the current stage minimum. |
 | Morning stretches and Evening stretches | Each quest earns 0.25 XP per completed 5 minutes. Each has its own 5-minute minimum and counts toward STR independently of Exercise. |
 | Office work | 0.5 XP per accumulated hour. Shorter sessions still carry across dates. |
+| Office inactivity | Saturdays, Sundays and dates marked in Office work → Holidays pause the three-workday interval. A qualifying session on any date resets it. Changing the calendar leaves settled scores unchanged. |
 | Journaling | One completion per game day earns 1 XP (0.5 in recovery) and qualifies for Wisdom. Optional minutes count toward time accounting only. The default inactivity interval remains four consecutive missed days. |
 | Walking | 1 XP at the current goal, then 0.5 XP per additional full 1,000 steps. Missing the daily target costs 1 XP and 0.25 STR. |
 | Two-day consistency targets | The first miss per activity in seven rolling game days is free. Later misses follow the escalating deductions below. |

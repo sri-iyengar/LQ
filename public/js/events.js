@@ -26,6 +26,7 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.mental !== undefined) setMentalRating(Number(action.mental));
   else if (action.useclean) useCleaningDialog(action.useclean);
   else if (action.log) logDialog(action.log);
+  else if (action.officeDays) officeDaysDialog();
   else if (action.mode) {
     mode = action.mode;
     document

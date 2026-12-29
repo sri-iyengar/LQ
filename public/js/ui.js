@@ -220,7 +220,9 @@ function render() {
             "</div>" +
             (a.schedule === "study" && m ? studyDaySummary(a, date) : "") +
             (cleaning ? cleaningStatus(a, cleaning, m) : "") +
-            '</div><button data-log="' +
+            "</div>" +
+            (isOffice(a) ? '<button class="quiet" data-office-days="1">Holidays</button>' : "") +
+            '<button data-log="' +
             esc(a.id) +
             '" aria-label="Log ' +
             esc(a.name) +
@@ -790,6 +792,7 @@ function renderAttributes() {
     : '<div class="empty">Add a real-world milestone, such as passing an exam or completing a project. Record evidence when achieved. No automatic XP is awarded.</div>';
 }
 function ruleStatus(a) {
+  if (officeDayOff(a, gameDay())) return "Day off · No Office penalty";
   if (questFrozen(gameDay(), a.id))
     return did(a, gameDay()) ? "Frozen · Completed" : "Frozen · Streak protected";
   if (a.rule === "none") return "No consistency penalty";
@@ -853,13 +856,8 @@ function ruleStatus(a) {
     const left = freeMisses(a) - count;
     return summary + " · " + left + " free " + (left === 1 ? "miss" : "misses") + " left";
   }
-  const start = [a.starts, a.activation, state.journey.start].sort().at(-1),
-    idle = idleRun(
-      gameDay(),
-      (d) => did(a, d),
-      start,
-      (d) => questFrozen(d, a.id),
-    );
+  const idle = gapDays(a, gameDay());
+  if (isOffice(a)) return idle + " inactive workdays · penalty every " + a.target + " workdays";
   return idle + " inactive · penalty every " + Math.max(1, a.target) + " days";
 }
 

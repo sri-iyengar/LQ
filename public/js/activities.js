@@ -278,6 +278,20 @@ function entSettlement(hours = entertainmentPlan(state.entertainmentDays, gameDa
   };
 }
 
+const isOffice = (a) => a.office === true || norm(a.name) === "officework";
+const isWeekend = (date) => [0, 6].includes(new Date(date + "T00:00:00Z").getUTCDay());
+function officeDayOff(a, date) {
+  return isOffice(a) && (isWeekend(date) || !!state.officeHolidays?.includes(date));
+}
+function gapDays(a, date) {
+  const start = [a.starts, a.activation, state.journey.start].sort().at(-1);
+  return idleRun(
+    date,
+    (d) => did(a, d),
+    start,
+    (d) => questFrozen(d, a.id) || officeDayOff(a, d),
+  );
+}
 function usesRollingMisses(a) {
   return (
     (a.schedule === "stretch" && a.rule === "weekly") ||

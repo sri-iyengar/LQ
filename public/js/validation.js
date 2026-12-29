@@ -213,6 +213,13 @@ function validate(s) {
   const validTag = (entry) => validStudyTag(studies.get(entry.activity), entry.study);
   if (s.timer && !validTag(s.timer)) return false;
   const journalDates = new Map();
+  if (
+    s.officeHolidays !== undefined &&
+    (!Array.isArray(s.officeHolidays) ||
+      !s.officeHolidays.every((d) => dt(d) && dayAdd(d, 0) === d) ||
+      new Set(s.officeHolidays).size !== s.officeHolidays.length)
+  )
+    return false;
   const journals = new Set(s.activities.filter((a) => a?.schedule === "journal").map((a) => a.id));
   for (const log of s.logs) {
     if (!log || !validTag(log)) return false;

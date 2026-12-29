@@ -490,6 +490,15 @@ function run(sources) {
   assert.equal(t('skillByName("Create").xp'), 4.5);
   assert(t('timedRewardHint(skillByName("Create"),gameDay(),10).includes("4.5 XP daily cap")'));
   assert(t("validate(state)"));
+  t(`state=fresh("2026-12-25");state.officeHolidays=["2026-12-25","2026-12-29"];
+    const officeTest=()=>skillByName("Office work");
+    advanceDay("2026-12-31")`);
+  assert(t('officeTest().lost===0 && gapDays(officeTest(),gameDay())===3 && validate(state)'));
+  t('advanceDay("2027-01-04")');
+  assert(t('officeTest().lost===1 && state.adjustments.some(e=>e.date==="2026-12-31" && e.label.startsWith("Office work"))'));
+  t('state=fresh("2026-12-26");playMinutes("Office work",60)');
+  assert(t('officeTest().xp===0.5 && officeDayOff(officeTest(),gameDay())'));
+  assert(!t('validate({...state,officeHolidays:["2026-02-31"]})'));
   t('resetTimed();playMinutes("Office work",35);nextFreezeDay();playMinutes("Office work",25)');
   assert.equal(t('skillByName("Office work").xp'), 0.5);
   t('resetTimed();playMinutes("Study",20);nextFreezeDay();playMinutes("Study",30)');
