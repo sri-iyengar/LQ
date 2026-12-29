@@ -391,17 +391,18 @@
               </p>
             </div>
             <div class="card">
-              <label class="name"><input type="checkbox" id="fatigued"> Fatigued</label>
-              <p class="muted" id="fatiguedCount"></p>
-              <label class="name"><input type="checkbox" id="procrastinated"> Procrastinated</label>
-              <p class="muted" id="procrastinatedCount"></p>
-              <div class="muted">Mark either, both or neither. These reflections have no effect on scores.</div>
+              <div class="name">Daily State</div>
+              <p class="muted">Choose any that fit. No score changes.</p>
+              <div id="dailyState"></div>
             </div>
             <div class="card">
               <div class="name">Self-perception</div>
-              <div class="muted">Personal reflection · CHA only</div>
-              <div class="muted">How you feel about your appearance today</div>
+              <p>Physical <span class="muted">· CHA only</span></p>
+              <div class="muted">How did you feel about your appearance?</div>
               <div class="careselect" id="mirrorChoices" style="margin-top: 12px"></div>
+              <p>Mental <span class="muted">· No score change</span></p>
+              <div class="muted">How did you feel about yourself mentally?</div>
+              <div class="careselect" id="mentalChoices" style="margin-top: 12px"></div>
             </div>
             <h2 class="section-title">Attribute adjustments</h2>
             <div class="card" id="careHistory"></div>

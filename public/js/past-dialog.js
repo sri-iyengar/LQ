@@ -79,7 +79,7 @@ function pastDayFields(date) {
       ),
       field("care", "brush", "Brushing", brushCount(date), counts(3)),
       rating("wear", "Invisalign", wearLabels(date)),
-      rating("mirror", "Self-perception", ["Negative", "Neutral", "Great"]),
+      rating("mirror", "Physical self-perception", ["Negative", "Neutral", "Great"]),
     ]);
     for (const [id, title] of Object.entries(careGroupNames)) {
       const items = state.careItems.filter((item) => !item.archived && item.group === id);

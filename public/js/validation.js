@@ -269,6 +269,13 @@ function validate(s) {
   if (!validateV2({ ...s, version: 2, logs: s.logs.filter((l) => l.steps === undefined) }, true))
     return false;
   if (
+    (s.mentalRatings !== undefined &&
+      (!s.mentalRatings ||
+        typeof s.mentalRatings !== "object" ||
+        Array.isArray(s.mentalRatings) ||
+        !Object.entries(s.mentalRatings).every(
+          ([d, v]) => dt(d) && dayAdd(d, 0) === d && d <= s.gameDay && int(v, 0, 2),
+        ))) ||
     !REFLECTIONS.every(({ key }) => {
       const dates = s[key];
       return (

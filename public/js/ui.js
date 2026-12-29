@@ -302,6 +302,11 @@ function render() {
   $("moreHistory").hidden = logs.length <= historyLimit;
   renderAttributes();
   renderCare();
+  $("mentalChoices").innerHTML =
+    MENTAL_LABELS.map((label, i) => {
+      const selected = state.mentalRatings?.[date] === i;
+      return `<button data-mental="${i}" aria-pressed="${selected}" class="${selected ? "active" : ""}">${label}</button>`;
+    }).join("") + '<button data-mental="-1" class="quiet">Clear</button>';
   for (const { id, key } of REFLECTIONS) {
     const dates = state[key] ?? [];
     $(id).disabled = false;
@@ -338,11 +343,13 @@ function careHistoryEntries() {
     for (const [key, action] of Object.entries(repeatableCare))
       add(action.name, repeatCount(date, key));
     const mirror = ["Negative", "Neutral", "Great"][record.mirror];
-    if (mirror) actions.push("Self-perception · " + mirror);
+    if (mirror) actions.push("Physical self-perception · " + mirror);
     const wear = WEAR_RULES[record.wear];
     if (wear) rows.push({ date, label: "Invisalign", details: [wear.label] });
     if (actions.length) rows.push({ date, label: "Care", details: actions });
   }
+  for (const [date, value] of Object.entries(state.mentalRatings ?? {}))
+    rows.push({ date, label: "Mental self-perception", details: [MENTAL_LABELS[value]] });
   return rows;
 }
 function historyRow(entry) {

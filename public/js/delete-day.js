@@ -3,6 +3,7 @@
 function hasDayEntries(date) {
   return (
     Object.hasOwn(state.care, date) ||
+    state.mentalRatings?.[date] !== undefined ||
     REFLECTIONS.some(({ key }) => state[key]?.includes(date)) ||
     state.logs.some((log) => log.date === date)
   );
@@ -60,6 +61,7 @@ function removeDayCare(date) {
       entry.wearReason ??= wear.label;
   }
   delete state.care[date];
+  if (state.mentalRatings) delete state.mentalRatings[date];
   for (const { key } of REFLECTIONS)
     if (state[key]) state[key] = state[key].filter((d) => d !== date);
   state.adjustments = state.adjustments.filter((entry) => {
@@ -155,6 +157,7 @@ function deleteDayDialog(date) {
               : fmt(log.steps) + " steps")
       );
     });
+  if (state.mentalRatings?.[date] !== undefined) rows.push("Mental self-perception");
   for (const { key, label } of REFLECTIONS)
     if (state[key]?.includes(date)) rows.push(label);
   if (state.care[date]) {

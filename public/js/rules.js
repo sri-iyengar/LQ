@@ -32,9 +32,15 @@ function validStudyTag(activity, tag) {
   );
 }
 const ENTERTAINMENT_BLOCK = 10;
+const MENTAL_LABELS = ["Negative", "Neutral", "Great"];
 const REFLECTIONS = [
   { id: "fatigued", key: "fatiguedDates", label: "Fatigued" },
   { id: "procrastinated", key: "procrastinatedDates", label: "Procrastinated" },
+  { id: "activeDay", key: "activeDates", label: "Active" },
+  { id: "pushedThrough", key: "pushedThroughDates", label: "Pushed through" },
+  { id: "rested", key: "restedDates", label: "Rested" },
+  { id: "distracted", key: "distractedDates", label: "Distracted" },
+  { id: "focused", key: "focusedDates", label: "Focused" },
 ];
 
 // Block zero has its own expiring pool. Block one starts a new pool that

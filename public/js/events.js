@@ -13,8 +13,7 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.caredate) {
     selectDate(action.caredate);
     setTab("care");
-  }
-  else if (action.repeatplus) changeRepeatCount(action.repeatplus, 1);
+  } else if (action.repeatplus) changeRepeatCount(action.repeatplus, 1);
   else if (action.repeatminus) changeRepeatCount(action.repeatminus, -1);
   else if (action.brushplus) changeBrushCount(1);
   else if (action.brushminus) changeBrushCount(-1);
@@ -24,6 +23,7 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.milestone) milestoneDialog(action.milestone);
   else if (action.wear !== undefined) setCare("wear", Number(action.wear));
   else if (action.mirror !== undefined) setCare("mirror", Number(action.mirror));
+  else if (action.mental !== undefined) setMentalRating(Number(action.mental));
   else if (action.useclean) useCleaningDialog(action.useclean);
   else if (action.log) logDialog(action.log);
   else if (action.mode) {
@@ -37,6 +37,26 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.redeem) redeem(action.redeem);
 });
 
+function setMentalRating(value) {
+  const previous = state.mentalRatings;
+  const ratings = { ...previous };
+  if (value === -1) delete ratings[viewDate()];
+  else if (MENTAL_LABELS[value]) ratings[viewDate()] = value;
+  else return;
+  state.mentalRatings = ratings;
+  save({ requireBrowserSave: true });
+  if (!storageOK) {
+    state.mentalRatings = previous;
+    notify("Could not save your reflection.");
+  }
+  render();
+}
+
+$("dailyState").innerHTML = REFLECTIONS.map(
+  ({ id, label }) =>
+    `<label class="row between skillrow"><span><input type="checkbox" id="${id}"> ${label}</span>
+  <span class="muted" id="${id}Count"></span></label>`,
+).join("");
 for (const { id, key } of REFLECTIONS) {
   $(id).onchange = () => {
     const previous = state[key];

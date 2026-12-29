@@ -46,7 +46,13 @@ function historyReport(range) {
   for (let date = start; date <= end; date = dayAdd(date, 1)) {
     const entries = byDate.get(date) || [];
     const marks = reflections.filter((r) => r.date === date).map((r) => r.label);
-    if (date < state.journey.start && !entries.length && !marks.length) continue;
+    if (
+      date < state.journey.start &&
+      !entries.length &&
+      !marks.length &&
+      !care.some((r) => r.date === date)
+    )
+      continue;
     const minutes = new Map();
     for (const log of entries)
       minutes.set(log.activity, (minutes.get(log.activity) || 0) + log.minutes);
@@ -85,6 +91,8 @@ function historyRows(report, daily) {
         "Over 16h (min)",
         ...activities.map((id) => names.get(id) + " (logged min)"),
         ...studyTags.map((tag) => "Of Study (min) · " + studyLabel(tag)),
+        "Physical self-perception",
+        "Mental self-perception",
         ...REFLECTIONS.map((r) => r.label),
       ],
       ...days.map((d) => [
@@ -94,6 +102,8 @@ function historyRows(report, daily) {
         d.excess,
         ...activities.map((id) => d.minutes.get(id) || 0),
         ...studyTags.map((tag) => d.studyMinutes.get(tag) || 0),
+        ["Negative", "Neutral", "Great"][careRecord(d.date).mirror] || "",
+        MENTAL_LABELS[state.mentalRatings?.[d.date]] || "",
         ...REFLECTIONS.map((r) => (d.marks.includes(r.label) ? "Yes" : "")),
       ]),
     ];
