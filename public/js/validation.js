@@ -316,6 +316,7 @@ function validate(s) {
         ACTIVE.includes(a.attr) &&
         (a.createCap === undefined || a.createCap === true) &&
         int(a.minimum, 1, 100000) &&
+        (a.officeMinimumFrom === undefined || dt(a.officeMinimumFrom)) &&
         int(a.stretch, 0, 100000) &&
         ["walking", "exercise", "study", "meditation", "fixed", "journal", "stretch"].includes(
           a.schedule,

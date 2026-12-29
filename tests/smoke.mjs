@@ -376,7 +376,7 @@ function run(sources) {
     ["Meditate", 20, 0.05],
     ["Morning stretches", 7, 0.01],
     ["Evening stretches", 8, 0.01],
-    ["Office work", 120, 0.01],
+    ["Office work", 240, 0.01],
     ["Journaling", 90, 0],
   ]) {
     t(`resetTimed();playMinutes("${name}",${minutes})`);
@@ -501,6 +501,10 @@ function run(sources) {
   assert(!t('validate({...state,officeHolidays:["2026-02-31"]})'));
   t('resetTimed();playMinutes("Office work",35);nextFreezeDay();playMinutes("Office work",25)');
   assert.equal(t('skillByName("Office work").xp'), 0.5);
+  t('resetTimed();officeTest().minimum=60;state=migrate(state);playMinutes("Office work",179)');
+  assert(t('!did(officeTest(),gameDay()) && officeTest().xp===1 && requirements(officeTest(),dayAdd(gameDay(),-1)).min===60'));
+  t('playMinutes("Office work",1)');
+  assert(t('did(officeTest(),gameDay()) && officeTest().xp===1.5 && validate(state)'));
   t('resetTimed();playMinutes("Study",20);nextFreezeDay();playMinutes("Study",30)');
   assert.equal(t('skillByName("Study").xp'), 1.5);
   t('addPastSession("2026-12-27",questId("Study"),10)');

@@ -10,6 +10,7 @@ function requirements(a, d) {
   const age = a.activation === null ? 0 : Math.max(0, diff(d, a.activation));
   let min = a.minimum,
     sessions = 1;
+  if (isOffice(a) && d < a.officeMinimumFrom) min = 60;
   if (a.schedule === "walking") {
     min = walkingProgress(a, d).goal;
   }
@@ -278,7 +279,6 @@ function entSettlement(hours = entertainmentPlan(state.entertainmentDays, gameDa
   };
 }
 
-const isOffice = (a) => a.office === true || norm(a.name) === "officework";
 const isWeekend = (date) => [0, 6].includes(new Date(date + "T00:00:00Z").getUTCDay());
 function officeDayOff(a, date) {
   return isOffice(a) && (isWeekend(date) || !!state.officeHolidays?.includes(date));

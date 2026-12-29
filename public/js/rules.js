@@ -212,6 +212,8 @@ const careItemDefaults = [
   ["extra_nails", "extras", "Nail polish", 0.05],
   ["extra_jewelry", "extras", "Jewelry", 0.05],
 ];
+const OFFICE_MINIMUM = 180;
+const isOffice = (a) => a.office === true || norm(a.name) === "officework";
 const attrDefaults = {
   walking: ["STR", 4000, 8001, "walking"],
   exercise: ["STR", 10, 20, "exercise"],
@@ -221,7 +223,7 @@ const attrDefaults = {
   readlearn: ["INT", 15, 30, "fixed"],
   cleanorganize: ["CRE", 15, 30, "fixed"],
   journaling: ["WIS", 5, 0, "journal"],
-  officework: ["INT", 60, 0, "fixed"],
+  officework: ["INT", OFFICE_MINIMUM, 0, "fixed"],
 };
 const CREATE_DAILY_XP = 9;
 const CLEAN_BANK_LIMIT = 105;
