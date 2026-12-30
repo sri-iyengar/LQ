@@ -108,10 +108,15 @@ function run(sources) {
   assert(t('JSON.stringify(state)===beforeBrain && !brainThrough'));
   t('state=fresh("2026-12-26");state.gameDay="2026-12-28";const warningJournal=active().find(a=>a.schedule==="journal")');
   assert(!t('ruleStatus(warningJournal).includes("Miss today")'));
+  assert.equal(t("ruleStatus(warningJournal)"), "2 misses in a row · Penalty risk tomorrow");
   t('state.gameDay="2026-12-29"');
+  t("render()");
+  assert.match(t('$("tasks").innerHTML'), /Journaling<\/label>\s*<div class="muted ">Not logged · 0 XP<\/div>\s*<div class="muted tiny">3 misses in a row · <strong class="miss-warning">Miss today/);
   assert(t('ruleStatus(warningJournal).includes("Miss today: −1 XP, −0.25 END")'));
   assert.match(t("ruleStatusHtml(warningJournal)"), /class="miss-warning">Miss today: −1 XP, −0.25 END<\/strong>/);
   t("setJournal(warningJournal.id,gameDay(),true)");
+  assert.equal(t("ruleStatus(warningJournal)"), "Today complete");
+  assert(t('$("tasks").innerHTML.includes("Logged today · ✓ · 1 XP")'));
   assert(!t('ruleStatus(warningJournal).includes("Miss today")'));
 
   // A live record opens one dialog. Only its 24-hour badge survives reloading.

@@ -2,9 +2,6 @@
   color: #ffc16b;
   font-weight: 700;
 }
-.journal-info {
-  display: block;
-}
 .time-budget > .row,
 .time-budget .life-actions {
   flex-wrap: wrap;

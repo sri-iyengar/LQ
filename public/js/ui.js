@@ -165,17 +165,14 @@ function render() {
           if (a.schedule === "journal") {
             const award = journalAward(a, date);
             const minutes = timeFor(a.id, date);
-            const info = award
-              ? award.journal
-                ? signedXP(award.xp) + " earned"
-                : "Previously credited"
-              : signedXP(journalXP(date)) + " once per day";
-            return `<div class="task"><label class="grow row">
-              <input type="checkbox" data-journal="${esc(a.id)}" ${award ? "checked" : ""} ${award && (past || !award.journal) ? "disabled" : ""}>
-              <span><span class="name">${esc(a.icon)} ${esc(a.name)}</span>
-              <span class="muted journal-info">${info} · ${esc(a.attr)} progress${minutes ? " · " + duration(minutes) : ""}</span>
-              ${past ? "" : '<span class="muted tiny journal-info">' + ruleStatusHtml(a) + "</span>"}</span>
-            </label><button data-log="${esc(a.id)}">+ Time</button></div>`;
+            const logged = minutes ? duration(minutes) : "Logged";
+            const info = award ? logged + (past ? "" : " today") + " · ✓" : "Not logged";
+            return `<div class="task"><div class="taskicon">${esc(a.icon)}</div>
+              <div class="grow"><label for="journal-check" class="name">${esc(a.name)}</label>
+              <div class="muted ${award ? "done" : ""}">${info} · ${fmt(dailyXP.get(a.id) ?? 0)} XP</div>
+              <div class="muted tiny">${past ? (award ? "Completed" : "Past day") : ruleStatusHtml(a)} · ${signedXP(journalXP(date))} once daily · ${esc(a.attr)} progress</div></div>
+              <input type="checkbox" id="journal-check" data-journal="${esc(a.id)}" ${award ? "checked" : ""} ${award && (past || !award.journal) ? "disabled" : ""}>
+              <button data-log="${esc(a.id)}">+ Time</button></div>`;
           }
           const m = a.schedule === "walking" ? stepTotal(a.id, date) : timeFor(a.id, date);
           const cleaning = isCleaning(a) && !past ? cleaningBank(a) : null;
@@ -870,6 +867,15 @@ function ruleStatus(a) {
   }
   const idle = gapDays(a, gameDay());
   const penalty = gapPenalty(idle, Math.max(1, a.target));
+  if (a.schedule === "journal") {
+    if (did(a, gameDay())) return "Today complete";
+    const missed = Math.max(0, idle - 1);
+    const summary = missed === 0 ? "No misses" : missed === 1 ? "1 miss" : missed + " misses in a row";
+    if (penalty)
+      return summary + " · Miss today: −" + fmt(penalty.xp) + " XP, −" + fmt(penalty.end) + " END";
+    const left = a.target - (idle % a.target);
+    return summary + (left === 1 ? " · Penalty risk tomorrow" : " · Penalty risk in " + left + " days");
+  }
   if (penalty)
     return (
       idle + (isOffice(a) ? " inactive workdays" : " inactive days") +
