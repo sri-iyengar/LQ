@@ -857,6 +857,12 @@ function ruleStatus(a) {
     return summary + " · " + left + " free " + (left === 1 ? "miss" : "misses") + " left";
   }
   const idle = gapDays(a, gameDay());
+  const penalty = gapPenalty(idle, Math.max(1, a.target));
+  if (penalty)
+    return (
+      idle + (isOffice(a) ? " inactive workdays" : " inactive days") +
+      " · Miss today: −" + fmt(penalty.xp) + " XP, −" + fmt(penalty.end) + " END"
+    );
   if (isOffice(a)) return idle + " inactive workdays · penalty every " + a.target + " workdays";
   return idle + " inactive · penalty every " + Math.max(1, a.target) + " days";
 }

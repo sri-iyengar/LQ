@@ -106,6 +106,13 @@ function run(sources) {
   assert(t('$("brainInfo").innerHTML.includes("4,200 steps")'));
   t('$("brainNow").onclick();setTab("today")');
   assert(t('JSON.stringify(state)===beforeBrain && !brainThrough'));
+  t('state=fresh("2026-12-26");state.gameDay="2026-12-28";const warningJournal=active().find(a=>a.schedule==="journal")');
+  assert(!t('ruleStatus(warningJournal).includes("Miss today")'));
+  t('state.gameDay="2026-12-29"');
+  assert(t('ruleStatus(warningJournal).includes("Miss today: −1 XP, −0.25 END")'));
+  t("setJournal(warningJournal.id,gameDay(),true)");
+  assert(!t('ruleStatus(warningJournal).includes("Miss today")'));
+
   // A live record opens one dialog. Only its 24-hour badge survives reloading.
   t("state=fresh();state.extraXP=threshold(1);syncHighest();save();render()");
   assert(t('$("celebration").open && !$("newLevel").hidden'));

@@ -61,9 +61,10 @@ function closeDay(date, loggedDay) {
     if (activity.rule === "gap") {
       const interval = Math.max(1, activity.target),
         idle = gapDays(activity, date);
-      if (idle >= interval && idle % interval === 0) {
-        adjust(date, activity.name + " · missed " + interval + "-day interval", -1, activity);
-        addAttr(date, "END", -0.25, activity.name + " · consistency missed");
+      const penalty = gapPenalty(idle, interval);
+      if (penalty) {
+        adjust(date, activity.name + " · missed " + interval + "-day interval", -penalty.xp, activity);
+        addAttr(date, "END", -penalty.end, activity.name + " · consistency missed");
         penalized = true;
       }
     }
