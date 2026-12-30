@@ -110,6 +110,7 @@ function run(sources) {
   assert(!t('ruleStatus(warningJournal).includes("Miss today")'));
   t('state.gameDay="2026-12-29"');
   assert(t('ruleStatus(warningJournal).includes("Miss today: −1 XP, −0.25 END")'));
+  assert.match(t("ruleStatusHtml(warningJournal)"), /class="miss-warning">Miss today: −1 XP, −0.25 END<\/strong>/);
   t("setJournal(warningJournal.id,gameDay(),true)");
   assert(!t('ruleStatus(warningJournal).includes("Miss today")'));
 
@@ -1016,7 +1017,8 @@ function run(sources) {
     state=migrate(JSON.parse(JSON.stringify(state)));
     logActivity(study().id,30);nextFreezeDay()`);
   assert.equal(t("recentMisses(study(),gameDay()).join()"), "2026-12-26");
-  assert(t('ruleStatus(study()).includes("2027-01-02")'));
+  assert(t('ruleStatus(study()).includes("The miss on 26 Dec stops counting on 2 Jan")'));
+  assert(t('ruleStatusHtml(study()).includes("miss-warning")'));
   assert.equal(t("studyCharges().length"), 0);
   assert(t("validate(state)"));
   t("nextFreezeDay()");

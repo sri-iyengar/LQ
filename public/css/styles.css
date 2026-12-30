@@ -1,3 +1,7 @@
+.miss-warning {
+  color: #ffc16b;
+  font-weight: 700;
+}
 .journal-info {
   display: block;
 }

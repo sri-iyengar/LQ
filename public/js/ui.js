@@ -174,7 +174,7 @@ function render() {
               <input type="checkbox" data-journal="${esc(a.id)}" ${award ? "checked" : ""} ${award && (past || !award.journal) ? "disabled" : ""}>
               <span><span class="name">${esc(a.icon)} ${esc(a.name)}</span>
               <span class="muted journal-info">${info} · ${esc(a.attr)} progress${minutes ? " · " + duration(minutes) : ""}</span>
-              ${past ? "" : '<span class="muted tiny journal-info">' + esc(ruleStatus(a)) + "</span>"}</span>
+              ${past ? "" : '<span class="muted tiny journal-info">' + ruleStatusHtml(a) + "</span>"}</span>
             </label><button data-log="${esc(a.id)}">+ Time</button></div>`;
           }
           const m = a.schedule === "walking" ? stepTotal(a.id, date) : timeFor(a.id, date);
@@ -211,7 +211,7 @@ function render() {
               ? " · " + fmt(limit) + " XP cap" + (earned >= limit ? " reached" : "")
               : "") +
             '</div><div class="muted tiny">' +
-            esc(past ? (did(a, date) ? "Completed" : "Past day") : ruleStatus(a)) +
+            (past ? (did(a, date) ? "Completed" : "Past day") : ruleStatusHtml(a)) +
             (cleaning
               ? " · " + cleaning.remaining + " min left"
               : !past && a.schedule === "stretch" && !a.activation
@@ -593,7 +593,6 @@ function renderSkills() {
   }
   $("skillList").innerHTML = entries
     .map(({ a, v }) => {
-      const status = ruleStatus(a);
       return (
         '<div class="skillrow"><div class="row between"><span class="name">' +
         esc(a.icon) +
@@ -617,7 +616,7 @@ function renderSkills() {
         '</span></div><div class="track"><div class="fill" style="width:' +
         (100 * v) / max +
         '%;background:#83d5bd"></div></div><div class="row between"><span class="status">' +
-        esc(status) +
+        ruleStatusHtml(a) +
         '</span><span class="muted">' +
         (a.schedule === "journal"
           ? "1 base XP per day"
@@ -791,6 +790,21 @@ function renderAttributes() {
         .join("")
     : '<div class="empty">Add a real-world milestone, such as passing an exam or completing a project. Record evidence when achieved. No automatic XP is awarded.</div>';
 }
+function ruleStatusHtml(a) {
+  return esc(ruleStatus(a)).replace(
+    /Miss today: .*$/,
+    '<strong class="miss-warning">$&</strong>',
+  );
+}
+
+function missDate(date) {
+  return new Date(date + "T00:00:00Z").toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
 function ruleStatus(a) {
   if (officeDayOff(a, gameDay())) return "Day off · No Office penalty";
   if (questFrozen(gameDay(), a.id))
@@ -845,8 +859,10 @@ function ruleStatus(a) {
       summary = count
         ? count +
           (count === 1 ? " miss" : " misses") +
-          " in 7 days · Oldest expires " +
-          dayAdd(misses[0], MISS_WINDOW)
+          " in 7 days · The miss on " +
+          missDate(misses[0]) +
+          " stops counting on " +
+          missDate(dayAdd(misses[0], MISS_WINDOW))
         : "No misses in 7 days";
     if (did(a, gameDay())) return summary + " · Today complete";
     const penalty = rollingPenalty(a, count + 1);
@@ -876,7 +892,7 @@ function renderSettings() {
         '</div><div class="grow"><div class="name">' +
         esc(a.name) +
         '</div><div class="muted">' +
-        (a.archived ? "Archived" : esc(ruleStatus(a))) +
+        (a.archived ? "Archived" : ruleStatusHtml(a)) +
         '</div></div><button data-editactivity="' +
         esc(a.id) +
         '" class="quiet">Edit</button></div>',
