@@ -73,11 +73,49 @@ function closeDay(date, loggedDay) {
   settleCollapse(date);
 }
 
+function settleThrough(to) {
+  const start = gameDay();
+  for (let date = start; date < to; date = dayAdd(date, 1)) closeDay(date, date === start);
+}
+
+// Run the actual settlement on a disposable copy. No saves or level celebrations.
+function previewDayChange(to) {
+  const original = state,
+    celebration = pendingLevelUp,
+    initial = xpTotal();
+  try {
+    state = JSON.parse(JSON.stringify(original));
+    settleThrough(to);
+    const changes = [];
+    for (const { date, label, xp } of state.adjustments.slice(original.adjustments.length)) {
+      const reason =
+        label === WEAR_XP_LABEL
+          ? "Invisalign · " + (WEAR_RULES[careRecord(date).wear]?.label || "Wear")
+          : label.replace(" · Mild penalty · ", " · ").replace(" · Heavy penalty · ", " · ");
+      changes.push({ date, label: reason, amount: xp, unit: "XP" });
+    }
+    for (const { date, label, points, attr } of state.attrChanges.slice(
+      original.attrChanges.length,
+    )) {
+      if (points < 0) changes.push({ date, label, amount: points, unit: attr });
+    }
+    return {
+      changes,
+      total: xpTotal(),
+      delta: roundXP(xpTotal() - initial),
+      bank: state.bank,
+      collapses: state.collapse.events.slice(original.collapse.events.length),
+    };
+  } finally {
+    state = original;
+    pendingLevelUp = celebration;
+  }
+}
+
 function advanceDay(to = day()) {
   if (to <= gameDay()) return false;
   if (state.timer) return false;
-  const start = gameDay();
-  for (let date = start; date < to; date = dayAdd(date, 1)) closeDay(date, date === start);
+  settleThrough(to);
   state.gameDay = to;
   state.allowance = latePhase() ? 240 : 360;
   save();

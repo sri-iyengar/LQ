@@ -1137,17 +1137,18 @@ function run(sources) {
   t('state=fresh(dayAdd(day(),-3));render();$("newDay").onclick()');
   assert.equal(t("state.adjustments.length"), 0);
   assert(t('logActivity(active().find(a=>a.schedule==="study").id,30)'));
-  t(
-    'const originalConfirm=confirm;let closingPrompt="";confirm=message=>{closingPrompt=message;return false};$("advanceOne").onclick()',
-  );
-  assert(t('closingPrompt.includes("15h 30m unaccounted")'));
-  assert.equal(t("gameDay()"), t("dayAdd(day(),-3)"));
-  assert.equal(t("state.adjustments.length"), 0);
-  t('confirm=originalConfirm;$("advanceOne").onclick()');
+  t('const untouchedDay=JSON.stringify(state);$("advanceOne").onclick()');
+  assert(t('$("dialogBody").innerHTML.includes("15h 30m unaccounted")'));
+  t('$("keepDay").onclick()');
+  assert(t("JSON.stringify(state)===untouchedDay"));
+  t('$("newDay").onclick();$("advanceOne").onclick();$("closeGameDay").onclick()');
   assert.equal(t("gameDay()"), t("dayAdd(day(),-2)"));
   assert.equal(t("timeBudget(gameDay()).remaining"), 960);
   assert(!t("editTime(state.logs[0].id,0)"));
   t('$("newDay").onclick();$("advanceAll").onclick()');
+  t('const projectedClose=previewDayChange(day());$("closeGameDay").onclick()');
+  assert.equal(t("projectedClose.total"),t("xpTotal()"));
+  assert.equal(t("projectedClose.bank"),t("state.bank"));
   assert.equal(t("gameDay()"), t("day()"));
   t('state=fresh("2026-12-20");advanceDay("2026-12-29")');
   assert(t("penaltyHistory().length>10"));
