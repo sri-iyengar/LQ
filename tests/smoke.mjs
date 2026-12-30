@@ -1017,7 +1017,8 @@ function run(sources) {
     state=migrate(JSON.parse(JSON.stringify(state)));
     logActivity(study().id,30);nextFreezeDay()`);
   assert.equal(t("recentMisses(study(),gameDay()).join()"), "2026-12-26");
-  assert(t('ruleStatus(study()).includes("The miss on 26 Dec stops counting on 2 Jan")'));
+  assert(t('ruleStatus(study()).includes("1 miss in 7 days · Clears in 5 days")'));
+  assert.equal(t('missCountdown(["2026-12-22","2026-12-26"])'), "One clears tomorrow");
   assert(t('ruleStatusHtml(study()).includes("miss-warning")'));
   assert.equal(t("studyCharges().length"), 0);
   assert(t("validate(state)"));

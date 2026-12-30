@@ -797,12 +797,10 @@ function ruleStatusHtml(a) {
   );
 }
 
-function missDate(date) {
-  return new Date(date + "T00:00:00Z").toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+function missCountdown(misses) {
+  const days = MISS_WINDOW - diff(gameDay(), misses[0]);
+  const label = misses.length === 1 ? "Clears" : "One clears";
+  return label + (days === 1 ? " tomorrow" : " in " + days + " days");
 }
 
 function ruleStatus(a) {
@@ -859,10 +857,8 @@ function ruleStatus(a) {
       summary = count
         ? count +
           (count === 1 ? " miss" : " misses") +
-          " in 7 days · The miss on " +
-          missDate(misses[0]) +
-          " stops counting on " +
-          missDate(dayAdd(misses[0], MISS_WINDOW))
+          " in 7 days · " +
+          missCountdown(misses)
         : "No misses in 7 days";
     if (did(a, gameDay())) return summary + " · Today complete";
     const penalty = rollingPenalty(a, count + 1);
