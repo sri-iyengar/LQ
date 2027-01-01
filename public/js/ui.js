@@ -165,17 +165,14 @@ function render() {
           if (a.schedule === "journal") {
             const award = journalAward(a, date);
             const minutes = timeFor(a.id, date);
-            const info = award
-              ? award.journal
-                ? signedXP(award.xp) + " earned"
-                : "Previously credited"
-              : signedXP(journalXP(date)) + " once per day";
-            return `<div class="task"><label class="grow row">
-              <input type="checkbox" data-journal="${esc(a.id)}" ${award ? "checked" : ""} ${award && (past || !award.journal) ? "disabled" : ""}>
-              <span><span class="name">${esc(a.icon)} ${esc(a.name)}</span>
-              <span class="muted journal-info">${info} · ${esc(a.attr)} progress${minutes ? " · " + duration(minutes) : ""}</span>
-              ${past ? "" : '<span class="muted tiny journal-info">' + esc(ruleStatus(a)) + "</span>"}</span>
-            </label><button data-log="${esc(a.id)}">+ Time</button></div>`;
+            const logged = minutes ? duration(minutes) : "Logged";
+            const info = award ? logged + (past ? "" : " today") + " · ✓" : "Not logged";
+            return `<div class="task"><div class="taskicon">${esc(a.icon)}</div>
+              <div class="grow"><label for="journal-check" class="name">${esc(a.name)}</label>
+              <div class="muted ${award ? "done" : ""}">${info} · ${fmt(dailyXP.get(a.id) ?? 0)} XP</div>
+              <div class="muted tiny">${past ? (award ? "Completed" : "Past day") : ruleStatusHtml(a)} · ${signedXP(journalXP(date))} once daily · ${esc(a.attr)} progress</div></div>
+              <input type="checkbox" id="journal-check" data-journal="${esc(a.id)}" ${award ? "checked" : ""} ${award && (past || !award.journal) ? "disabled" : ""}>
+              <button data-log="${esc(a.id)}">+ Time</button></div>`;
           }
           const m = a.schedule === "walking" ? stepTotal(a.id, date) : timeFor(a.id, date);
           const cleaning = isCleaning(a) && !past ? cleaningBank(a) : null;
@@ -211,15 +208,18 @@ function render() {
               ? " · " + fmt(limit) + " XP cap" + (earned >= limit ? " reached" : "")
               : "") +
             '</div><div class="muted tiny">' +
-            esc(past ? (did(a, date) ? "Completed" : "Past day") : ruleStatus(a)) +
+            (past ? (did(a, date) ? "Completed" : "Past day") : ruleStatusHtml(a)) +
             (cleaning
               ? " · " + cleaning.remaining + " min left"
               : !past && a.schedule === "stretch" && !a.activation
                 ? ""
                 : " · minimum " + esc(minLabel(a, date))) +
             "</div>" +
+            (a.schedule === "study" && m ? studyDaySummary(a, date) : "") +
             (cleaning ? cleaningStatus(a, cleaning, m) : "") +
-            '</div><button data-log="' +
+            "</div>" +
+            (isOffice(a) ? '<button class="quiet" data-office-days="1">Holidays</button>' : "") +
+            '<button data-log="' +
             esc(a.id) +
             '" aria-label="Log ' +
             esc(a.name) +
@@ -237,19 +237,30 @@ function render() {
         ? "Life"
         : state.timer.activity === ENT
           ? "Entertainment"
-          : state.activities.find((a) => a.id === state.timer.activity)?.name || "Session";
+          : state.timer.study
+            ? studyLabel(state.timer.study)
+            : state.activities.find((a) => a.id === state.timer.activity)?.name || "Session";
     tick();
   }
   const lifeOnly = $("historyFilter").value === "life";
   const reflectionsOnly = $("historyFilter").value === "reflections";
-  const reflections = lifeOnly ? [] : reflectionEntries();
+  const careOnly = $("historyFilter").value === "care";
+  const reflections = lifeOnly || careOnly ? [] : reflectionEntries();
+  const care = lifeOnly || reflectionsOnly ? [] : careHistoryEntries();
+  const careDates = new Set(care.map((row) => row.date));
   $("calendar").innerHTML = Array.from({ length: 28 }, (_, i) => {
     const d = dayAdd(gameDay(), i - 27),
       count = state.logs
         .filter((l) => l.date === d && (!lifeOnly || l.activity === LIFE))
         .reduce((sum, l) => sum + l.minutes, 0);
     const marks = reflections.filter((r) => r.date === d).map((r) => r.label);
-    const hit = reflectionsOnly ? marks.length > 0 : lifeOnly ? count > 0 : journey.logged.has(d);
+    const hit = careOnly
+      ? careDates.has(d)
+      : reflectionsOnly
+        ? marks.length > 0
+        : lifeOnly
+          ? count > 0
+          : journey.logged.has(d);
     return (
       '<button class="day ' +
       (hit ? "hit " : "") +
@@ -261,7 +272,13 @@ function render() {
       ' title="' +
       d +
       ": " +
-      (reflectionsOnly ? marks.join(", ") || "Unmarked" : [count + " min", ...marks].join(", ")) +
+      (careOnly
+        ? hit
+          ? "Care logged"
+          : "No Care logged"
+        : reflectionsOnly
+          ? marks.join(", ") || "Unmarked"
+          : [count + " min", ...marks].join(", ")) +
       '" aria-label="Open logs for ' +
       d +
       '">' +
@@ -269,8 +286,11 @@ function render() {
       "</button>"
     );
   }).join("");
-  const sessions = reflectionsOnly ? [] : state.logs.filter((l) => !lifeOnly || l.activity === LIFE).reverse();
-  const logs = [...reflections, ...sessions]
+  const sessions =
+    reflectionsOnly || careOnly
+      ? []
+      : state.logs.filter((l) => !lifeOnly || l.activity === LIFE).reverse();
+  const logs = [...reflections, ...care, ...sessions]
     .filter((entry) => !past || entry.date === date)
     .sort((a, b) => b.date.localeCompare(a.date));
   $("history").innerHTML = logs.length
@@ -281,6 +301,11 @@ function render() {
   $("moreHistory").hidden = logs.length <= historyLimit;
   renderAttributes();
   renderCare();
+  $("mentalChoices").innerHTML =
+    MENTAL_LABELS.map((label, i) => {
+      const selected = state.mentalRatings?.[date] === i;
+      return `<button data-mental="${i}" aria-pressed="${selected}" class="${selected ? "active" : ""}">${label}</button>`;
+    }).join("") + '<button data-mental="-1" class="quiet">Clear</button>';
   for (const { id, key } of REFLECTIONS) {
     const dates = state[key] ?? [];
     $(id).disabled = false;
@@ -299,8 +324,41 @@ function reflectionEntries() {
     (state[key] ?? []).map((date) => ({ date, label })),
   );
 }
+// Read the recorded actions directly. Projected deductions aren't activity entries.
+function careHistoryEntries() {
+  const rows = [];
+  for (const [date, record] of Object.entries(state.care)) {
+    const actions = [];
+    const add = (name, count) => {
+      if (count) actions.push(name + (count > 1 ? " ×" + count : ""));
+    };
+    add("Bathing", record.bath);
+    add("Brushing", brushCount(date));
+    for (const [group, name] of Object.entries(careGroupNames)) {
+      const items = checkedItems(date, group);
+      for (const item of items) add(name + " · " + item.name, item.count);
+      if (!items.length) add(name, group === "extras" ? record.ready : record[group]);
+    }
+    for (const [key, action] of Object.entries(repeatableCare))
+      add(action.name, repeatCount(date, key));
+    const mirror = ["Negative", "Neutral", "Great"][record.mirror];
+    if (mirror) actions.push("Physical self-perception · " + mirror);
+    const wear = WEAR_RULES[record.wear];
+    if (wear) rows.push({ date, label: "Invisalign", details: [wear.label] });
+    if (actions.length) rows.push({ date, label: "Care", details: actions });
+  }
+  for (const [date, value] of Object.entries(state.mentalRatings ?? {}))
+    rows.push({ date, label: "Mental self-perception", details: [MENTAL_LABELS[value]] });
+  return rows;
+}
 function historyRow(entry) {
   if (entry.activity !== undefined) return sessionRow(entry);
+  if (entry.details)
+    return `<div class="history"><div class="grow">
+    <div class="row between"><span class="name">${entry.label}</span>
+    <button class="history-date" data-pastdate="${esc(entry.date)}">${esc(entry.date)}</button></div>
+    <div class="muted" style="overflow-wrap:anywhere">${entry.details.map(esc).join(" • ")}</div>
+    </div><button class="quiet session-edit" data-caredate="${esc(entry.date)}">View care</button></div>`;
   return `<div class="history"><div class="grow"><div class="name">${esc(entry.label)}</div>
     <button class="history-date" data-pastdate="${esc(entry.date)}">${esc(entry.date)}</button>
     </div><span class="muted">Care reflection</span></div>`;
@@ -310,7 +368,13 @@ function sessionRow(l) {
   return (
     '<div class="history"><div class="grow"><div class="name">' +
     esc(
-      l.activity === LIFE ? "Life" : l.activity === ENT ? "Entertainment" : a?.name || "Activity",
+      l.study
+        ? studyLabel(l.study)
+        : l.activity === LIFE
+          ? "Life"
+          : l.activity === ENT
+            ? "Entertainment"
+            : a?.name || "Activity",
     ) +
     '</div><div class="muted">' +
     '<button class="history-date" data-pastdate="' +
@@ -335,7 +399,9 @@ function sessionRow(l) {
         : "+" + fmt(l.xp) + " XP") +
     (canEditTime(l)
       ? '<button class="quiet session-edit" data-editminutes="' + esc(l.id) + '">Edit</button>'
-      : "") +
+      : a?.schedule === "study"
+        ? '<button class="quiet session-edit" data-retag="' + esc(l.id) + '">Label</button>'
+        : "") +
     "</div></div></div>"
   );
 }
@@ -524,7 +590,6 @@ function renderSkills() {
   }
   $("skillList").innerHTML = entries
     .map(({ a, v }) => {
-      const status = ruleStatus(a);
       return (
         '<div class="skillrow"><div class="row between"><span class="name">' +
         esc(a.icon) +
@@ -548,7 +613,7 @@ function renderSkills() {
         '</span></div><div class="track"><div class="fill" style="width:' +
         (100 * v) / max +
         '%;background:#83d5bd"></div></div><div class="row between"><span class="status">' +
-        esc(status) +
+        ruleStatusHtml(a) +
         '</span><span class="muted">' +
         (a.schedule === "journal"
           ? "1 base XP per day"
@@ -722,7 +787,21 @@ function renderAttributes() {
         .join("")
     : '<div class="empty">Add a real-world milestone, such as passing an exam or completing a project. Record evidence when achieved. No automatic XP is awarded.</div>';
 }
+function ruleStatusHtml(a) {
+  return esc(ruleStatus(a)).replace(
+    /Miss today: .*$/,
+    '<strong class="miss-warning">$&</strong>',
+  );
+}
+
+function missCountdown(misses) {
+  const days = MISS_WINDOW - diff(gameDay(), misses[0]);
+  const label = misses.length === 1 ? "Clears" : "One clears";
+  return label + (days === 1 ? " tomorrow" : " in " + days + " days");
+}
+
 function ruleStatus(a) {
+  if (officeDayOff(a, gameDay())) return "Day off · No Office penalty";
   if (questFrozen(gameDay(), a.id))
     return did(a, gameDay()) ? "Frozen · Completed" : "Frozen · Streak protected";
   if (a.rule === "none") return "No consistency penalty";
@@ -775,8 +854,8 @@ function ruleStatus(a) {
       summary = count
         ? count +
           (count === 1 ? " miss" : " misses") +
-          " in 7 days · Oldest expires " +
-          dayAdd(misses[0], MISS_WINDOW)
+          " in 7 days · " +
+          missCountdown(misses)
         : "No misses in 7 days";
     if (did(a, gameDay())) return summary + " · Today complete";
     const penalty = rollingPenalty(a, count + 1);
@@ -786,13 +865,23 @@ function ruleStatus(a) {
     const left = freeMisses(a) - count;
     return summary + " · " + left + " free " + (left === 1 ? "miss" : "misses") + " left";
   }
-  const start = [a.starts, a.activation, state.journey.start].sort().at(-1),
-    idle = idleRun(
-      gameDay(),
-      (d) => did(a, d),
-      start,
-      (d) => questFrozen(d, a.id),
+  const idle = gapDays(a, gameDay());
+  const penalty = gapPenalty(idle, Math.max(1, a.target));
+  if (a.schedule === "journal") {
+    if (did(a, gameDay())) return "Today complete";
+    const missed = Math.max(0, idle - 1);
+    const summary = missed === 0 ? "No misses" : missed === 1 ? "1 miss" : missed + " misses in a row";
+    if (penalty)
+      return summary + " · Miss today: −" + fmt(penalty.xp) + " XP, −" + fmt(penalty.end) + " END";
+    const left = a.target - (idle % a.target);
+    return summary + (left === 1 ? " · Penalty risk tomorrow" : " · Penalty risk in " + left + " days");
+  }
+  if (penalty)
+    return (
+      idle + (isOffice(a) ? " inactive workdays" : " inactive days") +
+      " · Miss today: −" + fmt(penalty.xp) + " XP, −" + fmt(penalty.end) + " END"
     );
+  if (isOffice(a)) return idle + " inactive workdays · penalty every " + a.target + " workdays";
   return idle + " inactive · penalty every " + Math.max(1, a.target) + " days";
 }
 
@@ -805,7 +894,7 @@ function renderSettings() {
         '</div><div class="grow"><div class="name">' +
         esc(a.name) +
         '</div><div class="muted">' +
-        (a.archived ? "Archived" : esc(ruleStatus(a))) +
+        (a.archived ? "Archived" : ruleStatusHtml(a)) +
         '</div></div><button data-editactivity="' +
         esc(a.id) +
         '" class="quiet">Edit</button></div>',

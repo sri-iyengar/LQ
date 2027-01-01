@@ -1,3 +1,47 @@
+@media (min-width: 811px) and (max-width: 949px), (min-width: 1061px) {
+  .brain-layout:has(.study-overview) .brain-map {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+  }
+}
+#brainStudy .study-fields {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+.study-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.study-fields label {
+  min-width: 0;
+}
+.study-fields select {
+  margin-top: 5px;
+  padding-inline: 6px;
+  font-size: 14px;
+}
+.study-row {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.study-row .track {
+  height: 5px;
+  margin-top: 5px;
+}
+.study-row .fill {
+  background: var(--mint);
+}
+@media (max-width: 510px) {
+  .study-fields,
+  #brainStudy .study-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  dialog:has(#sessionTrack) h2 {
+    font-size: 19px;
+  }
+}
 .brain-layout {
   display: grid;
   gap: 16px;
@@ -25,6 +69,34 @@
   stroke: #9ebbc4;
   stroke-width: 2;
   stroke-dasharray: 4 6;
+}
+.study-preview {
+  stroke: #d0b9ff;
+  stroke-width: 2.6;
+  stroke-dasharray: 0.5 7;
+  stroke-linecap: round;
+  opacity: 0.88;
+}
+.study-overview-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 12px;
+}
+.study-overview-row strong {
+  width: 100%;
+}
+.study-overview-row span {
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px dashed #9882b8;
+  color: #d9c9fb;
+}
+.study-overview-row .logged {
+  border: 1px solid #478273;
+  background: #163734;
+  color: var(--mint);
 }
 .combined .preview {
   opacity: 0.36;
@@ -77,6 +149,44 @@
   .brain-flow {
     display: none;
   }
+}
+#brainDaySummary {
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+#brainSessions {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  margin: 6px 0 12px;
+}
+#brainSessionDots {
+  padding: 6px 0;
+}
+.session-beads {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 66px;
+  overflow: auto;
+}
+.session-beads:not(:empty) {
+  margin-top: 9px;
+}
+.session-beads i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+#brainSessionList {
+  max-height: 125px;
+  overflow: auto;
+  line-height: 1.7;
+  margin-top: 4px;
 }
 .brain-controls {
   display: grid;
@@ -176,11 +286,15 @@
   .brain-detail label {
     order: -2;
   }
-  #brainQuest {
+  #brainQuest,
+  #brainStudy {
     order: -1;
   }
   #brainInfo {
     padding: 8px 4px 24px;
+  }
+  #brainArt text {
+    font-size: 20px;
   }
   #brainArt {
     margin-inline: -13px;

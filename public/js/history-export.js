@@ -26,6 +26,8 @@ function historyReport(range) {
   const names = new Map(state.activities.map((a) => [a.id, a.name]));
   names.set(LIFE, "Life");
   names.set(ENT, "Entertainment");
+  const studyIds = new Set(state.activities.filter((a) => a.schedule === "study").map((a) => a.id));
+  const studyTags = new Set();
   const logs = state.logs
     .filter((l) => l.date >= start && l.date <= end)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -38,23 +40,48 @@ function historyReport(range) {
   }
   const activities = [...totals.keys()].sort((a, b) => totals.get(b) - totals.get(a));
   const reflections = reflectionEntries().filter((r) => r.date >= start && r.date <= end);
+  const care = careHistoryEntries().filter((r) => r.date >= start && r.date <= end);
   const days = [];
   // Don't count time before the journey began as missing. Keep backdated sessions.
   for (let date = start; date <= end; date = dayAdd(date, 1)) {
     const entries = byDate.get(date) || [];
     const marks = reflections.filter((r) => r.date === date).map((r) => r.label);
-    if (date < state.journey.start && !entries.length && !marks.length) continue;
+    if (
+      date < state.journey.start &&
+      !entries.length &&
+      !marks.length &&
+      !care.some((r) => r.date === date)
+    )
+      continue;
     const minutes = new Map();
     for (const log of entries)
       minutes.set(log.activity, (minutes.get(log.activity) || 0) + log.minutes);
-    days.push({ date, marks, minutes, ...timeBudget(date, entries) });
+    const studyMinutes = new Map();
+    for (const log of entries) {
+      if (!studyIds.has(log.activity)) continue;
+      const tag = log.study || "";
+      studyTags.add(tag);
+      studyMinutes.set(tag, (studyMinutes.get(tag) || 0) + log.minutes);
+    }
+    days.push({ date, marks, minutes, studyMinutes, ...timeBudget(date, entries) });
   }
-  const entries = [...logs, ...reflections].sort((a, b) => a.date.localeCompare(b.date));
-  return { start, end, logs, entries, names, activities, totals, days };
+  const entries = [...logs, ...reflections, ...care].sort((a, b) => a.date.localeCompare(b.date));
+  return {
+    start,
+    end,
+    logs,
+    entries,
+    names,
+    activities,
+    totals,
+    days,
+    studyIds,
+    studyTags: [...studyTags].sort(),
+  };
 }
 
 function historyRows(report, daily) {
-  const { entries, names, activities, days } = report;
+  const { entries, names, activities, days, studyIds, studyTags } = report;
   if (daily)
     return [
       [
@@ -63,6 +90,9 @@ function historyRows(report, daily) {
         "Unaccounted (min)",
         "Over 16h (min)",
         ...activities.map((id) => names.get(id) + " (logged min)"),
+        ...studyTags.map((tag) => "Of Study (min) · " + studyLabel(tag)),
+        "Physical self-perception",
+        "Mental self-perception",
         ...REFLECTIONS.map((r) => r.label),
       ],
       ...days.map((d) => [
@@ -71,7 +101,10 @@ function historyRows(report, daily) {
         d.remaining,
         d.excess,
         ...activities.map((id) => d.minutes.get(id) || 0),
-        ...REFLECTIONS.map((r) => d.marks.includes(r.label) ? "Yes" : ""),
+        ...studyTags.map((tag) => d.studyMinutes.get(tag) || 0),
+        ["Negative", "Neutral", "Great"][careRecord(d.date).mirror] || "",
+        MENTAL_LABELS[state.mentalRatings?.[d.date]] || "",
+        ...REFLECTIONS.map((r) => (d.marks.includes(r.label) ? "Yes" : "")),
       ]),
     ];
   return [
@@ -85,10 +118,14 @@ function historyRows(report, daily) {
       "Timer start (UTC)",
       "Note",
       "Cleaning bank change (min)",
+      "Study track",
+      "Study practice",
     ],
     ...entries.map((l) => {
+      if (l.activity === undefined && l.details)
+        return [l.date, l.label, "Care log", "", "", "", "", l.details.join(" • "), "", "", ""];
       if (l.activity === undefined)
-        return [l.date, l.label, "Care reflection", "", "", "", "", "", ""];
+        return [l.date, l.label, "Care reflection", "", "", "", "", "", "", "", ""];
       return [
         l.date,
         names.get(l.activity),
@@ -107,6 +144,7 @@ function historyRows(report, daily) {
         l.started === undefined ? "" : new Date(l.started).toISOString(),
         l.note,
         l.cleanBank ?? "",
+        ...(studyIds.has(l.activity) ? studyParts(l.study) : ["", ""]),
       ];
     }),
   ];
@@ -140,7 +178,7 @@ function historyExportDialog() {
     <label for="historyRange">Period ending on your open game day</label>
     <select id="historyRange">${historyRanges.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select>
     <div id="historySummary" aria-live="polite"></div>
-    <p class="muted">Both files include Care reflections. Daily totals show activity minutes and the 16-hour budget. Blank reflections are unmarked.</p>
+    <p class="muted">Sessions include Study track and practice. Daily totals break down the same Study minutes by label. Both files include Care reflections. Blank reflections are unmarked.</p>
     <div class="form-actions"><button id="saveSessions" class="primary">Sessions CSV</button>
     <button id="saveDaily">Daily totals CSV</button></div>`);
   const select = $("historyRange");

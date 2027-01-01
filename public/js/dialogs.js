@@ -80,6 +80,44 @@ function closeDialog() {
   $("dialog").close();
 }
 
+function officeDaysDialog() {
+  openDialog(`<h2>Office holidays</h2>
+    <p class="muted">Weekends and holidays pause the Office penalty clock. Work still earns XP. Editing a date does not reopen settled scores.</p>
+    <label>Holiday date<input type="date" id="officeDate" value="${viewDate()}"></label>
+    <button class="primary" id="markHoliday">Add holiday</button>
+    <div id="holidayList"></div>`);
+  function update(date, remove) {
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !Number.isFinite(ordinal(date)) ||
+      dayAdd(date, 0) !== date
+    )
+      return;
+    const previous = state.officeHolidays;
+    const dates = new Set(previous);
+    if (remove) dates.delete(date);
+    else dates.add(date);
+    state.officeHolidays = [...dates].sort();
+    save({ requireBrowserSave: true });
+    if (!storageOK) {
+      state.officeHolidays = previous;
+      notify("Could not save holidays.");
+    }
+    render();
+    list();
+  }
+  function list() {
+    $("holidayList").innerHTML = (state.officeHolidays || [])
+      .map(
+        (d) =>
+          `<div class="row between skillrow">${d}${isWeekend(d) ? " · Weekend" : ""}<button data-removeholiday="${d}">Remove</button></div>`,
+      )
+      .join("");
+  }
+  $("markHoliday").onclick = () => update($("officeDate").value, false);
+  $("holidayList").onclick = (e) => update(e.target.dataset.removeholiday, true);
+  list();
+}
 function logDialog(id) {
   const date = viewDate(),
     past = date !== gameDay();
@@ -127,6 +165,7 @@ function logDialog(id) {
     };
     return;
   }
+  const study = a.schedule === "study";
   const hours = a.step === 60;
   const cleaning = !past && isCleaning(a);
   openDialog(
@@ -136,6 +175,7 @@ function logDialog(id) {
       esc(a.name) +
       (cleaning ? "" : " · " + date) +
       '</h2><form id="logForm"><div class="field">' +
+      (study ? studyFields("session") : "") +
       durationField("minutes", "Duration") +
       '</div><div class="grid3" id="timeChoices">' +
       '</div><p id="xpHint" class="muted"></p><div class="field"><label for="note">Note (optional)</label><input id="note" maxlength="300" placeholder="' +
@@ -146,6 +186,11 @@ function logDialog(id) {
       (state.timer || past ? "disabled" : "") +
       ">Start timer</button></div></form>",
   );
+  const lastTrack =
+    study && !past
+      ? state.logs.findLast((l) => l.activity === id && l.study)?.study.split(".")[0]
+      : undefined;
+  const readStudy = study ? bindStudy("session", lastTrack) : () => undefined;
   const mins = () => durationMinutes("minutes");
   const hint = () => {
     if (a.schedule === "journal") {
@@ -211,19 +256,21 @@ function logDialog(id) {
     e.preventDefault();
     if (
       past
-        ? addPastSession(date, id, mins(), $("note").value)
+        ? addPastSession(date, id, mins(), $("note").value, finishLog, readStudy())
         : logActivity(
             id,
             mins(),
             $("note").value,
             undefined,
             cleaning && e.submitter?.id === "bankExtra" ? "bank" : "earn",
+            readStudy(),
           )
     )
       closeDialog();
   };
   $("startTimer").onclick = () => {
-    state.timer = { activity: id, started: Date.now() };
+    const tag = readStudy();
+    state.timer = { activity: id, started: Date.now(), ...(tag ? { study: tag } : {}) };
     save();
     closeDialog();
     setTab("today");
@@ -336,6 +383,13 @@ function activityDialog(id) {
       return notify("Choose continuous inactivity for this activity");
     const extra = { attr, minimum, stretch, schedule, activation };
     if (a) {
+      if (
+        a.schedule === "study" &&
+        schedule !== "study" &&
+        (state.logs.some((l) => l.activity === a.id && l.study) ||
+          (state.timer?.activity === a.id && state.timer.study))
+      )
+        return notify("Changing the Study schedule would invalidate saved study labels.");
       if (isCleaning(a) && state.logs.some((l) => l.activity === a.id && l.cleanBank)) {
         const activities = state.activities.map((x) => (x === a ? { ...x, minimum, schedule } : x));
         if (!validCleaningBank({ ...state, activities }))
@@ -343,6 +397,7 @@ function activityDialog(id) {
         a.cleaning = true;
       }
       if (norm(a.name) === "create") a.createCap = true;
+      if (isOffice(a)) a.office = true;
       if (a.rule !== rule || a.target !== target || a.schedule !== schedule) {
         delete a.unpairedMiss;
         a.missedDates = [];

@@ -132,6 +132,7 @@
                 <div class="name">Last 28 days</div>
                 <select id="historyFilter" aria-label="Filter activity history" style="width: auto">
                   <option value="all">All entries</option>
+                  <option value="care">Care &amp; Invisalign</option>
                   <option value="reflections">Reflections only</option>
                   <option value="life">Life only</option>
                 </select>
@@ -390,17 +391,18 @@
               </p>
             </div>
             <div class="card">
-              <label class="name"><input type="checkbox" id="fatigued"> Fatigued</label>
-              <p class="muted" id="fatiguedCount"></p>
-              <label class="name"><input type="checkbox" id="procrastinated"> Procrastinated</label>
-              <p class="muted" id="procrastinatedCount"></p>
-              <div class="muted">Mark either, both or neither. These reflections have no effect on scores.</div>
+              <div class="name">Daily State</div>
+              <p class="muted">Choose any that fit. No score changes.</p>
+              <div id="dailyState"></div>
             </div>
             <div class="card">
               <div class="name">Self-perception</div>
-              <div class="muted">Personal reflection · CHA only</div>
-              <div class="muted">How you feel about your appearance today</div>
+              <p>Physical <span class="muted">· CHA only</span></p>
+              <div class="muted">How did you feel about your appearance?</div>
               <div class="careselect" id="mirrorChoices" style="margin-top: 12px"></div>
+              <p>Mental <span class="muted">· No score change</span></p>
+              <div class="muted">How did you feel about yourself mentally?</div>
+              <div class="careselect" id="mentalChoices" style="margin-top: 12px"></div>
             </div>
             <h2 class="section-title">Attribute adjustments</h2>
             <div class="card" id="careHistory"></div>
@@ -419,29 +421,37 @@
               <output id="brainDate" for="brainTime"></output>
             </div>
             <div id="brainArt"></div>
+            <div id="brainDaySummary"></div>
+            <details id="brainSessions">
+              <summary id="brainSessionDots"></summary>
+              <div id="brainSessionList"></div>
+            </details>
             <div class="brain-controls">
               <button id="brainPrev" aria-label="Previous game date">‹</button>
               <input id="brainTime" type="range" min="0" aria-label="Explore practice through game date">
               <button id="brainNext" aria-label="Next game date">›</button>
               <button id="brainNow">Today</button>
             </div>
-            <p class="muted">The gold ring tracks 365 practice days. The lights illustrate your logs. They can't measure brain activity, attention or memory.</p>
+            <p class="muted">Mint dots mark practice days. Gold marks the selected date. Paths grow thicker on distinct practice days. The map illustrates your logs, not measured brain activity.</p>
           </div>
           <div class="card brain-detail">
             <label class="eyebrow" for="brainQuest">Explore pathways</label>
             <select id="brainQuest"></select>
+            <div id="brainStudy" hidden></div>
             <div id="brainInfo" aria-live="polite"></div>
           </div>
         </div>
         <details class="card">
           <summary>How to read the map</summary>
           <p>Each quest has an illustrative route through a few skills it can use. The dots stand for skills. Their positions, connecting lines and pulse directions are symbolic. Real tasks involve many interacting brain regions.</p>
-          <p>All quests shows every route. A gold path means two or more logged quests share that pair of skills. Choose one quest to see its individual practice sparks.</p>
-          <p>One day of practice counts once per quest, even with multiple sessions. The first 30 days add individual sparks. The ring fills over 365 practice days and the total keeps growing after that. The timeline includes previous-day entries. Redeeming banked cleaning time adds no practice.</p>
+          <p>All quests shows every route. A gold path means two or more logged quests share that pair of skills. Each path counts a practice date once, even across several quests. Thickness grows fastest early on and reaches its visual maximum at 100 days. The count keeps growing.</p>
+          <p>The outer ring runs clockwise from the first game date through December 31, 2027. The slider includes backdated entries. Open the session dots to see entries for the selected date. Walking uses the day's step entry. Journaling counts its checkbox once when no time was logged. Redeeming banked cleaning time adds no practice.</p>
           <p>Explore the science behind the examples in
             <a href="https://www.ninds.nih.gov/health-information/public-education/brain-basics/brain-basics-know-your-brain" target="_blank" rel="noopener noreferrer">Know Your Brain</a>,
             <a href="https://www.hopkinsmedicine.org/health/conditions-and-diseases/anatomy-of-the-brain" target="_blank" rel="noopener noreferrer">Johns Hopkins’ brain anatomy guide</a>,
             <a href="https://pubmed.ncbi.nlm.nih.gov/40254114/" target="_blank" rel="noopener noreferrer">research on reading networks</a>,
+            <a href="https://elifesciences.org/articles/58906" target="_blank" rel="noopener noreferrer">code comprehension</a>,
+            <a href="https://pubmed.ncbi.nlm.nih.gov/30024328/" target="_blank" rel="noopener noreferrer">relational reasoning</a>,
             <a href="https://pubmed.ncbi.nlm.nih.gov/18276894/" target="_blank" rel="noopener noreferrer">retrieval practice research</a> and
             <a href="https://pubmed.ncbi.nlm.nih.gov/21782031/" target="_blank" rel="noopener noreferrer">focused meditation research</a>.
           </p>
@@ -600,6 +610,7 @@
     <script src="js/storage.js"></script>
     <script src="js/game.js"></script>
     <script src="js/activities.js"></script>
+    <script src="js/study.js"></script>
     <script src="js/entertainment-days.js"></script>
     <script src="js/cleaning-bank.js"></script>
     <script src="js/continuity.js"></script>
@@ -618,6 +629,7 @@
     <script src="js/penalties.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/brain-map.js"></script>
+    <script src="js/brain-study.js"></script>
     <script src="js/brain.js"></script>
     <script src="js/care-view.js"></script>
     <script src="js/dialogs.js"></script>

@@ -120,13 +120,22 @@ function canEditTime(log) {
   return log.steps === undefined && (!isProductive(log.activity) || log.date === gameDay());
 }
 
-function editTime(id, minutes, note, bankExtra) {
+function editTime(id, minutes, note, bankExtra, study) {
   const log = state.logs.find((entry) => entry.id === id);
   if (!log || !canEditTime(log) || !Number.isInteger(minutes) || minutes < 0 || minutes > 1440)
     return false;
   if (isProductive(log.activity) && !log.journalTime) {
     if (log.cleanBank < 0 && minutes) return false;
-    if (minutes === log.minutes && !log.cleanBank && !bankExtra) return true;
+    if (
+      study !== undefined &&
+      !validStudyTag(
+        state.activities.find((a) => a.id === log.activity),
+        study || undefined,
+      )
+    )
+      return false;
+    if (minutes === log.minutes && !log.cleanBank && !bankExtra)
+      return study === undefined || relabelStudy(log, study || undefined);
     // Reconstruct the open day's starting carry. Never rewrite a settled session.
     const activity = state.activities.find((a) => a.id === log.activity);
     if (!activity || activity.archived || !activity.rate) return false;
@@ -184,6 +193,8 @@ function editTime(id, minutes, note, bankExtra) {
   }
   if (minutes) {
     log.minutes = minutes;
+    if (study) log.study = study;
+    else if (study === "") delete log.study;
     if (log.activity === LIFE && typeof note === "string") log.note = note.slice(0, 300);
   } else state.logs.splice(state.logs.indexOf(log), 1);
   if (isProductive(log.activity) && !log.journalTime) {
@@ -226,14 +237,16 @@ function timeDialog(id) {
     return;
   }
   const life = log.activity === LIFE;
+  const study = state.activities.some((a) => a.id === log.activity && a.schedule === "study");
   const cleaning = isCleaning(state.activities.find((a) => a.id === log.activity));
   openDialog(`<h2>Edit ${life ? "Life" : "session"} · ${esc(log.date)}</h2>
-    <form id="editTimeForm">${durationField("editMinutes", "Duration")}
+    <form id="editTimeForm">${study ? studyFields("editStudy") : ""}${durationField("editMinutes", "Duration")}
     ${cleaning ? '<label><input type="checkbox" id="editBank"> Bank extra minutes after the daily minimum</label>' : ""}
     ${life ? '<div class="field"><label for="editLifeNote">Note (optional)</label><input id="editLifeNote" maxlength="300" placeholder="Add a note"></div>' : ""}
     <p class="muted" id="timeEditHint">${log.journalTime ? "Changing or deleting time leaves the Journaling checkbox unchanged." : life ? "Life counts toward your time budget only." : isProductive(log.activity) ? "This updates today's activity XP and minutes." : "Closed penalties and the entertainment bank stay unchanged."}</p>
     <div class="form-actions"><button class="primary" type="submit">Save</button>
     <button class="danger" id="removeSession" type="button">Delete</button></div></form>`);
+  const readStudy = study ? bindStudy("editStudy", log.study) : null;
   bindDuration("editMinutes", log.minutes);
   if (cleaning) $("editBank").checked = log.cleanBank > 0;
   if (life) $("editLifeNote").value = log.note;
@@ -244,6 +257,7 @@ function timeDialog(id) {
         minutes,
         life ? $("editLifeNote").value : undefined,
         cleaning ? $("editBank").checked : undefined,
+        readStudy ? readStudy() || "" : undefined,
       )
     )
       closeDialog();

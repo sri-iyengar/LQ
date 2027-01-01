@@ -71,6 +71,8 @@ const brainRoutes = {
 };
 
 const brainExamples = {
+  reasoning:
+    "Comparing relationships and testing a rule can engage regions across the frontal and parietal lobes.",
   attention:
     "Networks across the frontal and parietal lobes help direct attention back to a task.",
   planning:
@@ -114,8 +116,19 @@ function combinedBrain(quests, through) {
     name: a.name,
     route: brainRoute(a)[0].split(" "),
     practiced: history.get(a.id).size > 0,
+    dates: history.get(a.id),
   }));
-  return { days, paths };
+  const allPaths = paths.flatMap((path, i) => {
+    const a = quests[i];
+    if (a.schedule !== "study") return [path];
+    const { groups, datesByTag } = studyPractice(a, through);
+    return studyPaths(groups, "", "", a.id, datesByTag);
+  });
+  return {
+    days,
+    paths: allPaths,
+    questCount: paths.filter((p) => p.practiced).length,
+  };
 }
 
 function brainHistory(activity, through) {
@@ -171,23 +184,32 @@ function renderBrain() {
   $("brainNow").onclick = () => move(null);
   picker.onchange = renderBrain;
 
+  $("brainStudy").hidden = quest?.schedule !== "study";
+  if (quest?.schedule === "study") return renderStudyBrain(quest, date, start);
   if (!quest) {
-    const { days, paths } = combinedBrain(quests, date);
+    const { days, paths, questCount } = combinedBrain(quests, date);
     const practiced = paths.filter((p) => p.practiced);
     const skills = Object.keys(brainNodes).filter((key) =>
       practiced.some((p) => p.route.includes(key)),
     );
-    $("brainArt").innerHTML = brainDrawing(paths, days.size, true);
+    renderPracticeMap(
+      paths,
+      days,
+      date,
+      true,
+      new Set(quests.map((a) => a.id)),
+    );
     $("brainInfo").innerHTML = `
       <div class="brain-numbers">
         <div><strong>${days.get(date) || 0}</strong>Quests on date</div>
         <div><strong>${days.size}</strong>Practice days</div>
-        <div><strong>${practiced.length}</strong>Distinct quests</div>
+        <div><strong>${questCount}</strong>Distinct quests</div>
       </div>
       ${brainBars(days, date, start, (n) => n + (n === 1 ? " quest" : " quests"))}
       <h2>Where your quests overlap</h2>
       <div class="brain-legend"><span>One quest</span><span>Shared path</span><span>Preview</span></div>
-      <p class="muted">Each bar counts different quests that day. The map combines practice through the selected date. Each date adds once to the ring.</p>
+      ${studyOverview(paths)}
+      <p class="muted">Bars count distinct quests per day. Each practice date adds once to the ring.</p>
       ${
         skills.length
           ? `<p>Open a skill to see which quests light it up.</p>
@@ -209,9 +231,12 @@ function renderBrain() {
   const { days, minutes, steps } = brainHistory(quest, date);
   const [path, title, explanation, prompt] = brainRoute(quest);
   const route = path.split(" ");
-  $("brainArt").innerHTML = brainDrawing(
-    [{ route, practiced: days.size > 0 }],
-    days.size,
+  renderPracticeMap(
+    [{ route, practiced: days.size > 0, dates: new Set(days.keys()) }],
+    days,
+    date,
+    false,
+    new Set([quest.id]),
   );
   const walking = quest.schedule === "walking",
     journal = quest.schedule === "journal";

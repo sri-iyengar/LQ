@@ -8,8 +8,12 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.thaw) {
     if (changeFreeze(gameDay(), action.thaw, true)) freezeDialog();
   } else if (action.editminutes) timeDialog(action.editminutes);
+  else if (action.retag) studyLabelDialog(action.retag);
   else if (action.pastdate) selectDate(action.pastdate);
-  else if (action.repeatplus) changeRepeatCount(action.repeatplus, 1);
+  else if (action.caredate) {
+    selectDate(action.caredate);
+    setTab("care");
+  } else if (action.repeatplus) changeRepeatCount(action.repeatplus, 1);
   else if (action.repeatminus) changeRepeatCount(action.repeatminus, -1);
   else if (action.brushplus) changeBrushCount(1);
   else if (action.brushminus) changeBrushCount(-1);
@@ -19,8 +23,10 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.milestone) milestoneDialog(action.milestone);
   else if (action.wear !== undefined) setCare("wear", Number(action.wear));
   else if (action.mirror !== undefined) setCare("mirror", Number(action.mirror));
+  else if (action.mental !== undefined) setMentalRating(Number(action.mental));
   else if (action.useclean) useCleaningDialog(action.useclean);
   else if (action.log) logDialog(action.log);
+  else if (action.officeDays) officeDaysDialog();
   else if (action.mode) {
     mode = action.mode;
     document
@@ -32,6 +38,26 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.redeem) redeem(action.redeem);
 });
 
+function setMentalRating(value) {
+  const previous = state.mentalRatings;
+  const ratings = { ...previous };
+  if (value === -1) delete ratings[viewDate()];
+  else if (MENTAL_LABELS[value]) ratings[viewDate()] = value;
+  else return;
+  state.mentalRatings = ratings;
+  save({ requireBrowserSave: true });
+  if (!storageOK) {
+    state.mentalRatings = previous;
+    notify("Could not save your reflection.");
+  }
+  render();
+}
+
+$("dailyState").innerHTML = REFLECTIONS.map(
+  ({ id, label }) =>
+    `<label class="row between skillrow"><span><input type="checkbox" id="${id}"> ${label}</span>
+  <span class="muted" id="${id}Count"></span></label>`,
+).join("");
 for (const { id, key } of REFLECTIONS) {
   $(id).onchange = () => {
     const previous = state[key];
@@ -107,7 +133,7 @@ $("finishTimer").onclick = () => {
     save();
     render();
     notify("Walking now uses steps; enter today’s step total.");
-  } else logActivity(t.activity, minutes, "Timed session", t.started);
+  } else logActivity(t.activity, minutes, "Timed session", t.started, "earn", t.study);
   if (m > 1440) notify("Session logged at the 24-hour limit");
 };
 $("cancelTimer").onclick = () => {
@@ -181,30 +207,53 @@ $("newDay").onclick = () => {
 };
 
 function confirmDayChange(target) {
-  const e = entSettlement();
-  if (
-    confirm(
-      "End " +
-        gameDay() +
-        " and start " +
-        target +
-        "?\n" +
-        budgetText(timeBudget(gameDay())) +
-        (frozen(gameDay())
-          ? "\nFull day frozen. No deductions or Collapse."
-          : "\nUnaccounted time has no penalty. Care, entertainment, commitments and Collapse settle when you confirm.") +
-        (state.freezes?.[gameDay()]
-          ? "\n" + freezeSummary(gameDay()) + ". Closing makes this final."
-          : "") +
-        "\nBank after closing: " +
-        duration(e.bank) +
-        "." +
-        (e.penalty ? " Entertainment penalty: −" + e.penalty + " XP." : ""),
-    )
-  ) {
-    closeDialog();
-    if (advanceDay(target)) notify("Game day started · " + target);
+  const before = JSON.stringify(state);
+  const start = gameDay(),
+    preview = previewDayChange(target);
+  const dates = target !== dayAdd(start, 1);
+  const title = (d) =>
+    new Date(d + "T00:00:00Z").toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+  const frozenTasks = freezeSummary(start).replace(/^Frozen · /, "");
+  const groups = new Map();
+  for (const { date, label, amount, unit } of preview.changes) {
+    const key = date + "|" + label.split(" · ")[0];
+    if (!groups.has(key)) groups.set(key, { date, label, values: [] });
+    groups
+      .get(key)
+      .values.push(
+        `<strong class="${amount < 0 ? "negative" : "done"}">${amount > 0 ? "+" : "−"}${fmt(Math.abs(amount))} ${unit}</strong>`,
+      );
   }
+  const rows = [...groups.values()]
+    .map(
+      ({ date, label, values }) =>
+        `<div class="row between skillrow"><span class="grow">${dates ? title(date) + " · " : ""}${esc(label)}</span>
+    <span style="text-align:right;white-space:nowrap">${values.join("<br>")}</span></div>`,
+    )
+    .join("");
+  const budget = timeBudget(start);
+  openDialog(`<div class="eyebrow">Day in review · ${title(start)}</div>
+    <h2>Ready for ${title(target)}?</h2>
+    <p>${budget.remaining || budget.excess ? budgetText(budget) + ". No time penalty." : "All 16 hours accounted for."}</p>
+    ${frozenTasks ? `<p class="done">${frozen(start) ? "Your full day is protected." : esc(frozenTasks) + " protected by your freeze."} You can still change this before closing.</p>` : ""}
+    ${dates ? '<p class="negative">This closes all dates through ' + title(dayAdd(target, -1)) + ", including skipped days.</p>" : ""}
+    <div class="row between"><strong>XP after closing</strong><strong>${fmt(preview.total)} XP (${signedXP(preview.delta)})</strong></div>
+    ${rows || "<p>No deductions or extra XP at closing.</p>"}
+    ${preview.collapses.map((c) => `<p class="negative">Collapse on ${title(c.date)} · ${c.lostEggs} eggs and ${duration(c.lostBank)} of banked time lost.</p>`).join("")}
+    <p class="muted">Entertainment bank after closing · ${duration(preview.bank)}</p>
+    <div class="form-actions"><button id="keepDay">Keep logging</button>
+    <button class="primary" id="closeGameDay">Start ${title(target)}</button></div>`);
+  $("keepDay").onclick = closeDialog;
+  $("closeGameDay").onclick = () => {
+    if (!$("dialog").open || state.timer || gameDay() !== start) return;
+    if (JSON.stringify(state) !== before) return confirmDayChange(target);
+    closeDialog();
+    if (advanceDay(target)) notify("Started " + title(target));
+  };
 }
 
 $("export").onclick = () => {
