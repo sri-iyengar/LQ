@@ -1,0 +1,85 @@
+.recovery-panel {
+  background: linear-gradient(120deg, #1c3035, #17252e);
+  border-color: #365354;
+}
+.recovery-panel .row {
+  flex-wrap: wrap;
+}
+.recovery-panel .grow {
+  min-width: min(100%, 260px);
+}
+.recovery-panel h2 {
+  font:
+    1.25rem Georgia,
+    serif;
+  margin: 0 0 5px;
+  color: #c1ebde;
+}
+#recoveryBalance {
+  display: block;
+  margin: 8px 0;
+  font-size: 0.9rem;
+}
+.recovery-panel summary,
+#optionalLogs summary {
+  cursor: pointer;
+  color: #a7d9d0;
+  padding: 6px 0;
+}
+.recovery-panel details[open] summary {
+  margin-bottom: 8px;
+}
+#recoveryHistory p {
+  border-top: 1px solid #365354;
+  padding-top: 12px;
+  line-height: 1.6;
+}
+#recoveryHistory button {
+  margin: 2px;
+}
+#today:not(.resting) #optionalLogs > summary {
+  display: none;
+}
+.day.rest-day {
+  background: #334e5c;
+  box-shadow: inset 0 0 0 1px #9adad1;
+}
+.resting .recovery-panel {
+  background: radial-gradient(ellipse at top right, #34585c, transparent 72%), #182d37;
+  padding: clamp(18px, 4vw, 36px);
+}
+.resting .recovery-panel h2 {
+  font-size: clamp(1.4rem, 4vw, 2rem);
+}
+.resting .recovery-panel h2::before {
+  content: "☾ ";
+  color: #ffe6b5;
+}
+.resting .card {
+  border-color: #344951;
+}
+.resting #gardenScene {
+  filter: saturate(0.72) hue-rotate(12deg);
+}
+.resting #gardenScene *,
+.resting .fill {
+  animation-play-state: paused !important;
+}
+.resting .negative,
+.resting .miss-warning {
+  color: #bad5d8;
+}
+.resting .hero .stats .stat:last-child,
+.resting .hero .track,
+.resting #nextText,
+.resting .time-budget .track,
+.resting #budgetRemaining,
+.resting #fillLife,
+.resting #optionalLogs .tiny,
+.resting #careQuestScore,
+.resting .day-utility:has(#collapseStatus),
+.resting .track:has(#entFill),
+.resting #gardenRemaining,
+.resting #gardenFill {
+  display: none;
+}

@@ -41,11 +41,11 @@ function settleEffort(a, date) {
 
 // Use positive awards, not current balances. A penalty cannot erase progress
 // or cause a previously paid milestone to be claimed a second time.
-function perseveranceProgress(source) {
+function perseveranceProgress(source, through = gameDay()) {
   let gained = 0,
     paid = 0;
   for (const entry of state.attrChanges) {
-    if (entry.date < state.perStart) continue;
+    if (entry.date > through || entry.date < state.perStart) continue;
     if (entry.attr === source && entry.points > 0) gained += entry.points;
     if (entry.perSource === source) paid += entry.points;
   }
@@ -57,6 +57,6 @@ function perseveranceProgress(source) {
 }
 
 function creditPerseverance(date, source) {
-  const { due } = perseveranceProgress(source);
+  const { due } = perseveranceProgress(source, date > gameDay() ? date : gameDay());
   if (due > 0) addAttr(date, "PER", due, source + " · full points earned", { perSource: source });
 }

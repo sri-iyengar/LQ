@@ -109,7 +109,7 @@ function buyFreeze(kind) {
   );
 }
 function changeFreeze(date, target, undo = false) {
-  if (date !== gameDay()) return false;
+  if (date !== gameDay() || (recoveryDay(date) && !undo)) return false;
   const used = state.freezes?.[date] ?? [];
   if (undo) {
     if (!used.includes(target)) return false;

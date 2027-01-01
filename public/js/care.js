@@ -14,7 +14,7 @@ function changeRepeatCount(key, delta) {
   setCare(key, count);
 }
 function careAge(date) {
-  return Math.max(0, diff(date, state.careStart));
+  return Math.max(0, activeDistance(date, state.careStart));
 }
 function skinStage(date) {
   return careAge(date) < 30 ? 0 : careAge(date) < 90 ? 1 : 2;
@@ -43,7 +43,9 @@ function idleRun(date, test, start, paused) {
   let n = 0;
   for (let i = 0; i < 36500; i++) {
     let prev = dayAdd(date, -i);
-    if (prev < start || test(prev)) break;
+    if (prev < start) break;
+    if (test(prev)) break;
+    if (recoveryDay(prev)) continue;
     if (paused?.(prev)) continue;
     n++;
   }
@@ -89,7 +91,7 @@ function careCount(date, key) {
 }
 
 function careAttributeValue(date, base, attr = "CHA", key) {
-  if (key && base < 0 && frozen(date)) return 0;
+  if (base < 0 && (recoveryDay(date) || (key && frozen(date)))) return 0;
   if (attr !== "CHA" || date < CARE_CHA.since) return base;
   if (base === 0.05) return CARE_CHA.smallReward;
   const scale = key === "socialization" ? CARE_CHA.socialization : CARE_CHA.routine;
@@ -173,7 +175,7 @@ function signedXP(amount) {
 
 function wearRate(rule, date) {
   const xp = rule.since && date < rule.since ? rule.previousXP : rule.xp;
-  return careFrozen(date, "wear") ? Math.max(0, xp) : xp;
+  return recoveryDay(date) || careFrozen(date, "wear") ? Math.max(0, xp) : xp;
 }
 
 function wearLabels(date) {

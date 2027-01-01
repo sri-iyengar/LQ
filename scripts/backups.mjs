@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 const folder = "Life Quest Backups";
 // Reuse the game's validator. Only project scripts are evaluated, never save data.
 const sources = await Promise.all(
-  ["helpers", "rules", "freezes", "validation"].map((name) =>
+  ["helpers", "rules", "recovery", "freezes", "validation"].map((name) =>
     readFile(new URL("../public/js/" + name + ".js", import.meta.url), "utf8"),
   ),
 );

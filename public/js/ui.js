@@ -114,13 +114,18 @@ function render() {
   $("pastLog").textContent = past ? "Fill full day" : "+ Past day";
   const journey = journeyProgress();
   $("weekInfo").textContent = past ? "Open game day · " + gameDay() : journey.label;
+  const extension = diff(journey.end, JOURNEY_END);
+  $("planFinish").textContent = "Plan finish · " + journey.finish;
+  $("planExtension").textContent = extension
+    ? `+${extension} ${extension === 1 ? "day" : "days"} from recovery`
+    : "";
   renderGarden(journey);
   const c = state.collapse,
     loss = Math.max(0, c.peak - xpTotal()),
     limit = collapseLimit(gameDay());
   $("stableLevel").textContent = lvl(c.stable);
   $("collapseStatus").textContent = recovering()
-    ? "Recovery · half XP through " + c.until
+    ? "After Collapse · half XP through " + c.until
     : fmt(loss) +
       " / " +
       limit +
@@ -178,6 +183,7 @@ function render() {
           const cleaning = isCleaning(a) && !past ? cleaningBank(a) : null;
           const covered = !m && isCleaning(a) && did(a, date);
           const earned = roundXP(dailyXP.get(a.id) ?? 0);
+          const reading = isReading(a) && !past;
           const limit = dailyBaseCap(a) * (past ? pastFactor(date) : xpFactor());
           return (
             '<div class="task"><div class="taskicon">' +
@@ -185,9 +191,11 @@ function render() {
             '</div><div class="grow"><div class="name">' +
             esc(a.name) +
             '</div><div class="muted ' +
-            (m || covered ? "done" : "") +
+            (reading ? (did(a, date) ? "done" : "") : m || covered ? "done" : "") +
             '">' +
-            (m
+            (reading
+              ? fmt(m) + " of " + minLabel(a, date) + " today" + (did(a, date) ? " · ✓" : "")
+              : m
               ? (a.schedule === "walking"
                   ? fmt(m) + " steps"
                   : a.step === 60
@@ -211,7 +219,7 @@ function render() {
             (past ? (did(a, date) ? "Completed" : "Past day") : ruleStatusHtml(a)) +
             (cleaning
               ? " · " + cleaning.remaining + " min left"
-              : !past && a.schedule === "stretch" && !a.activation
+              : reading || (!past && a.schedule === "stretch" && !a.activation)
                 ? ""
                 : " · minimum " + esc(minLabel(a, date))) +
             "</div>" +
@@ -240,8 +248,8 @@ function render() {
           : state.timer.study
             ? studyLabel(state.timer.study)
             : state.activities.find((a) => a.id === state.timer.activity)?.name || "Session";
-    tick();
   }
+  tick();
   const lifeOnly = $("historyFilter").value === "life";
   const reflectionsOnly = $("historyFilter").value === "reflections";
   const careOnly = $("historyFilter").value === "care";
@@ -263,6 +271,7 @@ function render() {
           : journey.logged.has(d);
     return (
       '<button class="day ' +
+      (recoveryDay(d) ? "rest-day " : "") +
       (hit ? "hit " : "") +
       (d === date ? "now" : "") +
       '" data-pastdate="' +
@@ -271,14 +280,15 @@ function render() {
       (d === date ? "aria-current=true" : "") +
       ' title="' +
       d +
+      (recoveryDay(d) ? " · Recovery Day" : "") +
       ": " +
       (careOnly
         ? hit
           ? "Care logged"
           : "No Care logged"
         : reflectionsOnly
-          ? marks.join(", ") || "Unmarked"
-          : [count + " min", ...marks].join(", ")) +
+          ? esc(marks.join(", ") || "Unmarked")
+          : esc([count + " min", ...marks].join(", "))) +
       '" aria-label="Open logs for ' +
       d +
       '">' +
@@ -301,6 +311,14 @@ function render() {
   $("moreHistory").hidden = logs.length <= historyLimit;
   renderAttributes();
   renderCare();
+  const chosen = state.moods?.[date] ?? [];
+  const recent = new Set(Object.keys(state.moods ?? {}).sort().reverse().flatMap(d => state.moods[d]));
+  const phrases = [...chosen, ...[...recent].filter(p => !chosen.includes(p)).slice(0, 6)];
+  $("myMoods").innerHTML = phrases.map(p => {
+    const active = chosen.includes(p);
+    return `<button data-mood="${esc(p)}" aria-pressed="${active}" class="${active ? "active" : ""}">${active ? "✓ " : ""}${esc(p)}</button>`;
+  }).join("");
+  $("moodHelp").textContent = phrases.length ? "Tap a phrase to add or remove it for this day." : "";
   $("mentalChoices").innerHTML =
     MENTAL_LABELS.map((label, i) => {
       const selected = state.mentalRatings?.[date] === i;
@@ -314,15 +332,19 @@ function render() {
       dates.length + (dates.length === 1 ? " day" : " days") + " marked all time";
   }
   renderSkills();
+  renderTodos();
   renderRewards();
+  renderRecovery(date);
   renderSettings();
   renderSnapshot();
 }
 // Reflections are dated notes, separate from timed and scored sessions.
 function reflectionEntries() {
-  return REFLECTIONS.flatMap(({ key, label }) =>
+  const moods = Object.entries(state.moods ?? {}).flatMap(([date, phrases]) =>
+    phrases.map(phrase => ({date, label: "Mood · " + phrase})));
+  return moods.concat(REFLECTIONS.flatMap(({ key, label }) =>
     (state[key] ?? []).map((date) => ({ date, label })),
-  );
+  ));
 }
 // Read the recorded actions directly. Projected deductions aren't activity entries.
 function careHistoryEntries() {
@@ -683,7 +705,7 @@ function renderRewards() {
             esc(r.name) +
             '</div><div class="muted">' +
             r.date +
-            (r.freeze ? " · Freeze exchange" : " · limit " + money(r.price)) +
+            (r.recovery ? " · Recovery Bank" : r.freeze ? " · Freeze exchange" : " · limit " + money(r.price)) +
             '</div></div><span class="pill">−' +
             r.eggs +
             (r.eggs === 1 ? " egg" : " eggs") +
@@ -789,18 +811,19 @@ function renderAttributes() {
 }
 function ruleStatusHtml(a) {
   return esc(ruleStatus(a)).replace(
-    /Miss today: .*$/,
+    /(?:Miss today: −|If you finish today below goal, ).*$/,
     '<strong class="miss-warning">$&</strong>',
   );
 }
 
 function missCountdown(misses) {
-  const days = MISS_WINDOW - diff(gameDay(), misses[0]);
+  const days = MISS_WINDOW - activeDistance(gameDay(), misses[0]);
   const label = misses.length === 1 ? "Clears" : "One clears";
   return label + (days === 1 ? " tomorrow" : " in " + days + " days");
 }
 
 function ruleStatus(a) {
+  if (recoveryDay(gameDay())) return "Optional today";
   if (officeDayOff(a, gameDay())) return "Day off · No Office penalty";
   if (questFrozen(gameDay(), a.id))
     return did(a, gameDay()) ? "Frozen · Completed" : "Frozen · Streak protected";
@@ -846,9 +869,9 @@ function ruleStatus(a) {
     const count = misses.length;
     let summary;
     if (a.schedule === "stretch") {
-      const completed = Array.from({ length: MISS_WINDOW }, (_, i) => dayAdd(gameDay(), -i)).filter(
-        (date) => did(a, date),
-      ).length;
+      let completed = 0;
+      for (let d = gameDay(); d >= previousActiveDate(gameDay(), MISS_WINDOW - 1); d = dayAdd(d, -1))
+        if (did(a, d)) completed++;
       summary = completed + "/" + a.target + " days in the last 7 · " + count + " missed";
     } else
       summary = count
@@ -866,15 +889,31 @@ function ruleStatus(a) {
     return summary + " · " + left + " free " + (left === 1 ? "miss" : "misses") + " left";
   }
   const idle = gapDays(a, gameDay());
-  const penalty = gapPenalty(idle, Math.max(1, a.target));
+  const penalty = gapPenalty(idle, Math.max(1, a.target), a);
+  if (isReading(a)) {
+    if (did(a, gameDay())) return "Goal met. Missed days reset to zero.";
+    const missed = Math.max(0, idle - 1);
+    const logged = timeFor(a.id, gameDay());
+    const remaining = requirements(a, gameDay()).min - logged;
+    const goal = `Read ${remaining}${logged ? " more" : ""} min today`;
+    const count = missed === 1 ? "1 day missed" : missed + " days missed";
+    const interval = Math.max(1, a.target);
+    const next = (Math.floor(missed / interval) + 1) * interval;
+    const loss = gapPenalty(next, interval, a);
+    const cost = `${fmt(loss.xp)} XP and ${fmt(loss.end)} END`;
+    const progress = missed ? `${goal} to reset the count. ${count} so far. ` : `${goal}. `;
+    if (penalty) return progress + "If you finish today below goal, you lose " + cost + ".";
+    return progress + `No penalty today. At ${next} missed days, you lose ${cost}.`;
+  }
   if (a.schedule === "journal") {
     if (did(a, gameDay())) return "Today complete";
     const missed = Math.max(0, idle - 1);
     const summary = missed === 0 ? "No misses" : missed === 1 ? "1 miss" : missed + " misses in a row";
     if (penalty)
       return summary + " · Miss today: −" + fmt(penalty.xp) + " XP, −" + fmt(penalty.end) + " END";
-    const left = a.target - (idle % a.target);
-    return summary + (left === 1 ? " · Penalty risk tomorrow" : " · Penalty risk in " + left + " days");
+    const interval = Math.max(1, a.target);
+    const next = (Math.floor(missed / interval) + 1) * interval;
+    return summary + " · Miss today: No XP or END loss · Next penalty at " + next + " misses";
   }
   if (penalty)
     return (
@@ -901,9 +940,57 @@ function renderSettings() {
     )
     .join("");
 }
+let timerAudio, alertedStart;
+const appTitle = document.title;
+const countdownLabel = minutes => minutes < 60 ? minutes + " min" : duration(minutes);
+function enableTimerAlert() {
+  if (!window.AudioContext) return;
+  try {
+    timerAudio ??= new window.AudioContext();
+    timerAudio.resume().catch(() => {});
+  } catch {
+    // The visual alert still works when audio is unavailable.
+  }
+}
+function countdownAlert() {
+  notify("Countdown complete. Still tracking your time.");
+  if (timerAudio?.state !== "running") return;
+  const tone = timerAudio.createOscillator(), volume = timerAudio.createGain();
+  const now = timerAudio.currentTime;
+  tone.frequency.value = 740;
+  volume.gain.setValueAtTime(0, now);
+  volume.gain.linearRampToValueAtTime(0.12, now + 0.02);
+  volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+  tone.connect(volume).connect(timerAudio.destination);
+  tone.start(now);
+  tone.stop(now + 1);
+}
 function tick() {
-  if (!state.timer) return;
+  if (!state.timer) {
+    if (document.title !== appTitle) document.title = appTitle;
+    return;
+  }
   const s = Math.max(0, Math.floor((Date.now() - state.timer.started) / 1000));
-  $("timerTime").textContent =
-    String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  const target = state.timer.targetMinutes;
+  const reached = !!target && s >= target * 60;
+  const display = target && !reached ? target * 60 - s : s;
+  const clock = String(Math.floor(display / 60)).padStart(2, "0") + ":" + String(display % 60).padStart(2, "0");
+  $("timerTime").textContent = clock;
+  $("timerMode").textContent = reached ? "Total elapsed" : target ? "Time left" : "Counting up";
+  document.title = clock + (reached ? " · Time’s up" : target ? " left" : " elapsed") + " · " + appTitle;
+  $("timerAlert").hidden = !reached;
+  if (reached && alertedStart !== state.timer.started) {
+    alertedStart = state.timer.started;
+    $("timerAlert").textContent = countdownLabel(target) + " countdown complete. Tracking extra time until you finish.";
+    countdownAlert();
+  }
+  const activity = state.activities.find(a => a.id === state.timer.activity);
+  const goal = $("timerGoal");
+  goal.hidden = !activity || !isReading(activity) || reached;
+  if (goal.hidden) return;
+  const total = timeFor(activity.id, gameDay()) + Math.floor(s / 60);
+  const message = total >= activity.minimum
+    ? "Goal met · Timer still running. Finish & log when you’re done."
+    : `The timer will keep running past your ${activity.minimum} min daily goal.`;
+  if (goal.textContent !== message) goal.textContent = message;
 }

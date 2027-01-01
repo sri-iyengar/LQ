@@ -37,7 +37,7 @@ function previewEntertainmentDay(hours) {
   const previous = state.entertainmentDays;
   const current = previous ?? [];
   const plan = entertainmentPlan(current, date);
-  if (selectedDate || (hours ? frozen(date) || plan.hours : !plan.hours)) return;
+  if (recoveryDay(date) || selectedDate || (hours ? frozen(date) || plan.hours : !plan.hours)) return;
   const claims = hours ? [...current, { date, hours }] : current.slice(0, -1);
   const next = entertainmentPlan(claims, date);
   if (!next) return;
@@ -66,7 +66,7 @@ function previewEntertainmentDay(hours) {
       !$("dialog").open ||
       date !== gameDay() ||
       selectedDate ||
-      (hours && frozen(date)) ||
+      recoveryDay(date) || (hours && frozen(date)) ||
       previous !== state.entertainmentDays
     )
       return;

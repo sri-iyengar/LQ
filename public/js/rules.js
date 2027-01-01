@@ -34,13 +34,36 @@ function validStudyTag(activity, tag) {
 const ENTERTAINMENT_BLOCK = 10;
 const MENTAL_LABELS = ["Negative", "Neutral", "Great"];
 const REFLECTIONS = [
-  { id: "fatigued", key: "fatiguedDates", label: "Fatigued" },
-  { id: "procrastinated", key: "procrastinatedDates", label: "Procrastinated" },
-  { id: "activeDay", key: "activeDates", label: "Active" },
-  { id: "pushedThrough", key: "pushedThroughDates", label: "Pushed through" },
-  { id: "rested", key: "restedDates", label: "Rested" },
-  { id: "distracted", key: "distractedDates", label: "Distracted" },
-  { id: "focused", key: "focusedDates", label: "Focused" },
+  { id: "fatigued", key: "fatiguedDates", label: "Fatigued", group: "Energy & body" },
+  { id: "procrastinated", key: "procrastinatedDates", label: "Procrastinated", group: "Focus & motivation" },
+  { id: "activeDay", key: "activeDates", label: "Active", group: "Energy & body" },
+  { id: "pushedThrough", key: "pushedThroughDates", label: "Pushed through", group: "Focus & motivation" },
+  { id: "rested", key: "restedDates", label: "Rested", group: "Energy & body" },
+  { id: "distracted", key: "distractedDates", label: "Distracted", group: "Focus & motivation" },
+  { id: "focused", key: "focusedDates", label: "Focused", group: "Focus & motivation" },
+  { id: "energized", key: "energizedDates", label: "Energized", group: "Energy & body" },
+  { id: "restless", key: "restlessDates", label: "Restless", group: "Energy & body" },
+  { id: "unwell", key: "unwellDates", label: "Unwell", group: "Energy & body" },
+  { id: "inPain", key: "inPainDates", label: "In pain", group: "Energy & body" },
+  { id: "motivated", key: "motivatedDates", label: "Motivated", group: "Focus & motivation" },
+  { id: "stuck", key: "stuckDates", label: "Stuck", group: "Focus & motivation" },
+  { id: "mentallyFoggy", key: "mentallyFoggyDates", label: "Mentally foggy", group: "Focus & motivation" },
+  { id: "creative", key: "creativeDates", label: "Creative", group: "Focus & motivation" },
+  { id: "calm", key: "calmDates", label: "Calm", group: "Mood" },
+  { id: "happy", key: "happyDates", label: "Happy", group: "Mood" },
+  { id: "content", key: "contentDates", label: "Content", group: "Mood" },
+  { id: "hopeful", key: "hopefulDates", label: "Hopeful", group: "Mood" },
+  { id: "proud", key: "proudDates", label: "Proud", group: "Mood" },
+  { id: "anxious", key: "anxiousDates", label: "Anxious", group: "Mood" },
+  { id: "overwhelmed", key: "overwhelmedDates", label: "Overwhelmed", group: "Mood" },
+  { id: "frustrated", key: "frustratedDates", label: "Frustrated", group: "Mood" },
+  { id: "sad", key: "sadDates", label: "Sad", group: "Mood" },
+  { id: "numb", key: "numbDates", label: "Numb", group: "Mood" },
+  { id: "connected", key: "connectedDates", label: "Connected", group: "Connection" },
+  { id: "lonely", key: "lonelyDates", label: "Lonely", group: "Connection" },
+  { id: "supported", key: "supportedDates", label: "Supported", group: "Connection" },
+  { id: "sociallyDrained", key: "sociallyDrainedDates", label: "Socially drained", group: "Connection" },
+  { id: "enjoyedSolitude", key: "enjoyedSolitudeDates", label: "Enjoyed solitude", group: "Connection" },
 ];
 
 // Block zero has its own expiring pool. Block one starts a new pool that
@@ -50,10 +73,11 @@ function lightDaysGranted(block) {
 }
 
 // Replay only claims, never game scores. This also validates imported history.
-function entertainmentPlan(claims = [], today) {
+function entertainmentPlan(claims = [], today, pauses = state.recovery?.days ?? {}) {
   if (!Array.isArray(claims)) return null;
   if (!claims.length) return { started: false, canClaimTen: true, light: lightDaysGranted(0) };
   const start = claims[0]?.date;
+  const skipped = Object.entries(pauses).filter(([d]) => d >= start && d <= today);
   let previous = "",
     lastTen = -1,
     firstUsed = 0,
@@ -70,22 +94,25 @@ function entertainmentPlan(claims = [], today) {
     )
       return null;
     previous = date;
-    const block = Math.floor(diff(date, start) / ENTERTAINMENT_BLOCK);
+    // Honor purchases already made before a later historical correction.
+    const paused = claim.paused ?? skipped.filter(([d, at]) => d < date && at < date).length;
+    if (!Number.isInteger(paused) || paused < 0 || paused > diff(date, start)) return null;
+    const block = Math.floor((diff(date, start) - paused) / ENTERTAINMENT_BLOCK);
     if (claim.hours === 10) {
-      if (lastTen === block) return null;
+      if (lastTen >= block) return null;
       lastTen = block;
     } else if (claim.hours === 8) {
       const used = block === 0 ? ++firstUsed : ++laterUsed;
       if (used > lightDaysGranted(block)) return null;
     } else return null;
   }
-  const elapsed = diff(today, start);
+  const elapsed = diff(today, start) - skipped.filter(([d]) => d < today).length;
   const block = Math.floor(elapsed / ENTERTAINMENT_BLOCK);
   return {
     started: true,
     block,
-    next: dayAdd(today, ENTERTAINMENT_BLOCK - (elapsed % ENTERTAINMENT_BLOCK)),
-    canClaimTen: lastTen !== block,
+    next: dayAdd(today, ENTERTAINMENT_BLOCK - (elapsed % ENTERTAINMENT_BLOCK) + Number(!!pauses[today])),
+    canClaimTen: lastTen < block,
     light: lightDaysGranted(block) - (block === 0 ? firstUsed : laterUsed),
     hours: previous === today ? claims.at(-1).hours : 0,
   };
@@ -214,6 +241,9 @@ const careItemDefaults = [
 ];
 const OFFICE_MINIMUM = 180;
 const isOffice = (a) => a.office === true || norm(a.name) === "officework";
+const isReading = (a) => norm(a.name) === "readlearn" && a.schedule === "fixed";
+const readingRate = (a, factor) => a.rate * factor / a.step;
+const roundXP = (value) => Math.round(value * 1000) / 1000;
 const attrDefaults = {
   walking: ["STR", 4000, 8001, "walking"],
   exercise: ["STR", 10, 20, "exercise"],

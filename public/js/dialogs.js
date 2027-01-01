@@ -182,9 +182,16 @@ function logDialog(id) {
       (id === LIFE ? "Optional" : ent ? "Gaming, webtoons, TV…" : "What did you work on?") +
       '"></div><div class="form-actions"><button type="submit" class="primary" id="logSession">Log session</button>' +
       (cleaning ? '<button type="submit" id="bankExtra" hidden>Bank extra</button>' : "") +
-      '<button type="button" id="startTimer" ' +
-      (state.timer || past ? "disabled" : "") +
-      ">Start timer</button></div></form>",
+      '</div>' +
+      (past ? "" : state.timer ? '<p class="muted">A timer is already running.</p>' :
+        `<div class="timer-options">
+          <div class="name">Start a timer</div>
+          <div class="form-actions">
+            <button type="button" id="startTimer">Count up<small>Open ended</small></button>
+            <button type="button" id="startCountdown">Countdown<small id="countdownTarget"></small></button>
+          </div>
+          <p class="muted">Countdown uses the duration above and alerts you at zero. Both timers keep running until you stop them.</p>
+        </div>`) + "</form>",
   );
   const lastTrack =
     study && !past
@@ -193,6 +200,12 @@ function logDialog(id) {
   const readStudy = study ? bindStudy("session", lastTrack) : () => undefined;
   const mins = () => durationMinutes("minutes");
   const hint = () => {
+    if (!past && !state.timer) {
+      const target = mins();
+      const valid = Number.isInteger(target) && target >= 1 && target <= 1440;
+      $("startCountdown").disabled = !valid;
+      $("countdownTarget").textContent = valid ? countdownLabel(target) : "Set duration";
+    }
     if (a.schedule === "journal") {
       $("xpHint").textContent = journalAward(a, date)
         ? "Already credited. Extra minutes count toward your time budget only."
@@ -204,7 +217,7 @@ function logDialog(id) {
       id === LIFE
         ? "Counts toward your time budget only."
         : ent
-          ? past
+          ? recoveryDay(date) ? "Fully protected. Your entertainment bank stays unchanged." : past
             ? "History only. Bank unchanged."
             : entertainmentPlan(state.entertainmentDays, date).hours
               ? "Today’s " +
@@ -234,7 +247,7 @@ function logDialog(id) {
       .join("");
   }
   const initial =
-    a.schedule === "stretch"
+    a.schedule === "stretch" || isReading(a)
       ? a.minimum
       : cleaning
         ? cleaningBank(a).remaining || a.minimum
@@ -268,14 +281,24 @@ function logDialog(id) {
     )
       closeDialog();
   };
-  $("startTimer").onclick = () => {
+  if (past || state.timer) return;
+  function startSession(targetMinutes) {
+    if (state.timer) return notify("A timer is already running.");
+    if (targetMinutes !== undefined) {
+      if (!Number.isInteger(targetMinutes) || targetMinutes < 1 || targetMinutes > 1440)
+        return notify("Choose a duration between 1 minute and 24 hours.");
+      enableTimerAlert();
+    }
     const tag = readStudy();
-    state.timer = { activity: id, started: Date.now(), ...(tag ? { study: tag } : {}) };
+    state.timer = { activity: id, started: Date.now(), ...(tag ? { study: tag } : {}),
+      ...(targetMinutes ? { targetMinutes } : {}) };
     save();
     closeDialog();
     setTab("today");
-    notify("Timer started");
-  };
+    notify(targetMinutes ? "Countdown started · " + countdownLabel(targetMinutes) : "Counting up");
+  }
+  $("startTimer").onclick = () => startSession();
+  $("startCountdown").onclick = () => startSession(mins());
 }
 function activityDialog(id) {
   const a = state.activities.find((a) => a.id === id);

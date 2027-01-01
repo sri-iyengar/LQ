@@ -12,7 +12,8 @@ function validPast(d) {
   );
 }
 function pastFactor(d) {
-  return state.collapse.events.some((e) => diff(d, e.date) >= 1 && diff(d, e.date) <= 3) ? 0.5 : 1;
+  if (recoveryDay(d)) return 1;
+  return state.collapse.events.some((e) => diff(d, e.date) >= 1 && activeDistance(d, e.date) <= 3) ? 0.5 : 1;
 }
 function pastQual(d) {
   const q = qualifying(d);

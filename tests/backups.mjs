@@ -33,7 +33,7 @@ try {
   assert.equal(await readFile(join(cloud, online.name), "utf8"), body);
   assert.equal(await readFile(join(local, offline.name), "utf8"), body);
   const sources = await Promise.all(
-    ["helpers", "rules", "state", "freezes", "validation", "backups", "storage"].map((name) =>
+    ["helpers", "rules", "recovery", "state", "freezes", "validation", "backups", "storage"].map((name) =>
       readFile(new URL("../public/js/" + name + ".js", import.meta.url), "utf8"),
     ),
   );

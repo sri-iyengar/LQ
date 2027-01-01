@@ -55,7 +55,42 @@ Choose **Today → Activity history → Export** to see time spent on each activ
 
 To clear test data, select a past date on Today or Care and choose **Delete day**. Review the sessions and score changes before confirming. This removes the date's logs, Care entries and directly awarded scores. Settled deductions, ten-day credits, bank balances, Collapse, rewards and pooled care conversions remain. A deletion can affect future streaks and drawdown. Earlier backup files are retained.
 
+Journaling costs 1 XP and 0.25 END on the fourth consecutive miss and every subsequent miss until completion. Recovery Days and freezes pause missed days.
+
 Check **Journaling** in Daily quests to record a completion without entering minutes. **+ Time** lets you add actual minutes or use a timer and checks the day automatically. A second session adds time only. On the open date, unchecking reverses the checkbox award and keeps any minutes. Editing or deleting a time entry leaves the checkbox unchanged. Previously credited sessions keep their original XP and minutes.
+
+### Recovery Days
+
+On **Today**, select a date and choose **Take a Recovery Day** or **Protect**. Review the
+changes before confirming. Use **Edit date** to move protection or **Undo recovery** to remove it.
+You can also edit or delete a date under **Recovery Bank & history**. Logs stay on their original
+dates. Ordinary rules return on the unprotected date and later days are recalculated. If a
+replacement purchase would overflow the bank, its eggs are refunded. Voluntary activities earn their
+ordinary rewards and completed quests advance. All deductions stop, including wear, habit
+slips and entertainment. Skipped quests keep their streaks. The minute bank, previously
+claimed entertainment days and existing freezes are preserved.
+
+December 2026 has one day. From January onward each month starts with four. The manual
+game date controls rollover. Unused days fill up to five bank slots, including across skipped
+months. **Recovery Bank & history** shows balances, monthly use and dates. A banked day costs
+three eggs. New saves use `RECOVERY_RULES` in `public/js/recovery.js`. Saves retain their rates.
+An upgraded January game starts with an empty bank and can still use the December allowance
+for a December journey date.
+
+Corrections use the original month first, recompute later carryovers and fall back to the
+available bank. A day already spent from carryover cannot be spent twice. The preview
+shows the resulting balances. Corrections rebuild later settlements. Dates before the
+update lack some original inputs, so their previews flag estimates based on saved rules,
+logs and events. Keep a JSON export before applying a historical estimate.
+
+Each protected date pauses the journey calendar and moves the finish one day later.
+Age-based targets, entertainment blocks and an existing post-Collapse half-XP period pause
+as well. A Recovery Day itself earns full activity XP. The activity CSVs include recovery
+dates even if no activity was recorded.
+
+### Manual day changes
+
+Choose **Count up** for an open-ended session or enter a duration and choose **Countdown**. At zero, the app shows a message, plays a short tone when browser audio is available, and switches to total elapsed time. Keep the page open for the alert. **Finish & log** records all full minutes, including extra time, up to 24 hours. **Cancel** discards the session after confirmation.
 
 The game date stays open across midnight. Once your computer's date moves ahead, finish or cancel any active timer and confirm **Start my day** to close it. This settles care, entertainment, consistency, attributes and Collapse. The new date starts with a fresh time budget. The app does not count hours elapsed since you pressed Start.
 

@@ -1,18 +1,25 @@
 "use strict";
 
 // The finish line is inclusive. Keep the game playable after the journey ends.
+function journeyEnd() {
+  let end = JOURNEY_END;
+  for (const date of Object.keys(state.recovery.days).sort())
+    if (date >= state.journey.start && date <= end) end = dayAdd(end, 1);
+  return end;
+}
 function journeyDates() {
   const start = state.journey.start;
   const total = Math.max(0, diff(JOURNEY_END, start) + 1);
-  const elapsed = Math.min(total, Math.max(0, diff(gameDay(), start) + 1));
-  const finish = new Date(JOURNEY_END + "T00:00:00Z").toLocaleDateString("en-GB", {
+  const end = journeyEnd();
+  const elapsed = Math.min(total, Math.max(0, activeDistance(gameDay(), start) + Number(!recoveryDay(gameDay()))));
+  const finish = new Date(end + "T00:00:00Z").toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "UTC",
   });
-  const label = gameDay() > JOURNEY_END ? "Journey ended" : "Day " + elapsed + " of " + total;
-  return { start, total, elapsed, finish, label };
+  const label = gameDay() > end ? "Journey ended" : recoveryDay(gameDay()) ? "Recovery Day" : "Day " + elapsed + " of " + total;
+  return { start, end, total, elapsed, finish, label };
 }
 
 function journeyProgress() {
@@ -29,7 +36,7 @@ function journeyProgress() {
       logged.add(date);
   }
   const stars = [...logged]
-    .filter((date) => date >= dates.start && date <= gameDay() && date <= JOURNEY_END)
+    .filter((date) => date >= dates.start && date <= gameDay() && date <= dates.end)
     .map((date) => diff(date, dates.start));
   const best = Math.max(getLevel(xpTotal()).level, state.highest);
   return { ...dates, logged, stars, best, sprouted: best >= SPROUT_LEVEL };
@@ -108,7 +115,7 @@ function gardenScene(journey, level = journey.best) {
       <circle r="48" fill="url(#gardenGlow)"/>
       <path d="M4-15A16 16 0 1 0 15 7A15 15 0 0 1 4-15" fill="#ffedb4"/>
     </g>
-    ${stars.map((index) => gardenStar(index, elapsed - 1)).join("")}
+    ${stars.map((index) => gardenStar(index, diff(gameDay(), journey.start))).join("")}
     <path d="M0 90Q56 50 140 92T324 88T480 75V140H0" fill="#265156"/>
     <path d="M0 74Q110 125 176 107T301 111Q382 120 480 82V140H0" fill="#173d40"/>
     <path d="M0 119Q97 104 187 125T480 112V260H0" fill="url(#gardenSoil)"/>
@@ -192,7 +199,7 @@ function renderGarden(journey) {
   const remaining = total - elapsed;
   $("gardenRemaining").textContent = remaining
     ? remaining + (remaining === 1 ? " day left" : " days left")
-    : gameDay() === JOURNEY_END
+    : gameDay() === journey.end
       ? "Final day"
       : "Journey ended";
 }

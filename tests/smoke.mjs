@@ -65,6 +65,187 @@ function run(sources) {
   });
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });
   const t = (s) => vm.runInContext(s, ctx);
+  // Recovery transactions, protection and corrections run against both builds.
+  t(`const rest = (d=gameDay()) => {
+    const before=JSON.stringify(state), p=recoveryPreview(d);
+    if (!p || !commitRecovery(p.draft,before)) throw Error("Cannot protect "+d);
+  };
+  const restNext=()=>advanceDay(dayAdd(gameDay(),1));
+  const restStudy=()=>state.activities.find(a=>a.schedule==="study");
+  state=fresh("2027-01-29");state.activities.filter(a=>a.schedule!=="stretch").forEach(a=>a.rule="none");state.highest=START+15;
+  rest();restNext();rest();restNext();rest();restNext()`);
+  assert.equal(t("recoveryBalance().total"),5);
+  assert.equal(t("recoveryBalance().bank"),1);
+  t('rest();restNext();rest();restNext();rest();advanceDay("2027-03-01")');
+  assert.equal(t("recoveryBalance().bank"),2);
+  t('state.gameDay="2027-07-01"');
+  assert.equal(t("recoveryBalance().total"),9);
+  assert(t('!buyRecovery() && eggs()===15 && validate(state)'));
+  t('state=fresh("2027-01-01");state.highest=START+15');
+  assert(t('buyRecovery("one") && !buyRecovery("one") && eggs()===12'));
+  assert(t('Array.from({length:4},()=>buyRecovery()).every(Boolean) && !buyRecovery() && eggs()===0'));
+  t('state=migrate(JSON.parse(JSON.stringify(state)));for(let i=0;i<9;i++){rest();restNext()}');
+  assert(t('recoveryBalance().total===0 && !recoveryPreview(gameDay()) && validate(state)'));
+  assert(t('!state.adjustments.length && !state.attrChanges.length && !state.collapse.events.length'));
+  t(`state=fresh("2027-01-01");state.bank=110;state.collapse.peak=17;
+    logActivity(ENT,900);setCare("wear",0);setCare("mirror",0);setCare("habitSlips",1);
+    const preRest=xpTotal();recoveryDialog();$("confirmRecovery").onclick()`);
+  assert(t('recoveryDay(gameDay()) && xpTotal()===preRest && !recoveryPreview(gameDay())'));
+  assert(t('snapshotText().includes("Recovery Mode") && entSettlement().used===900 && !entSettlement().penalty'));
+  assert(t('historyRows(historyReport("today"),false).some(r=>r[2]==="Recovery")'));
+  t('restNext();addPastCare("2027-01-01","habitSlips",2);addPastSession("2027-01-01",restStudy().id,30)');
+  assert(t('state.bank===110 && !state.collapse.events.length && state.qualDays.INT===1 && state.journey.continuity.days["2027-01-01"].includes(restStudy().id)'));
+  assert(t('state.attrChanges.every(e=>e.points>=0) && state.adjustments.every(e=>e.xp>=0) && validate(state)'));
+  t(`state=fresh("2027-02-01");state.activities.filter(a=>a.schedule!=="stretch").forEach(a=>a.rule="none");
+    for(let i=0;i<9;i++){logActivity(restStudy().id,30);restNext()}
+    rest();restNext();rest();restNext()`);
+  assert(t('state.qualDays.INT===9 && !state.attrScores.WIL && adjacentDays(gameDay(),-1,restStudy().id)===9'));
+  t('rest();logActivity(restStudy().id,30);restNext()');
+  assert(t('state.qualDays.INT===10 && state.attrScores.WIL===1.5 && state.attrScores.INT===1'));
+  t('rest("2027-02-02")');
+  assert(t('state.qualDays.INT===10 && state.attrScores.WIL===1.5 && state.attrScores.INT===1 && validate(state)'));
+  t(`state=fresh("2027-03-01");state.bank=30;state.highest=START+5;
+    state.collapse.peak=14;logActivity(ENT,900);setCare("wear",0);restNext();
+    logActivity(restStudy().id,30);const reduced=restStudy().lifetimeXp`);
+  assert(t('state.collapse.events.length===1 && eggs()===0 && reduced===0.75'));
+  t('rest("2027-03-01")');
+  assert(t('!state.collapse.events.length && eggs()===5 && restStudy().lifetimeXp===1.5 && state.bank===30'));
+  assert(t('!state.adjustments.some(e=>e.xp<0) && !state.attrChanges.some(e=>e.points<0) && validate(state)'));
+  assert(t('state.logs[0].minutes===900 && !recoveryPreview("2027-03-01")'));
+  t('state=fresh("2026-12-26");advanceDay("2027-01-01");delete state.recovery;state=migrate(state)');
+  assert(t('recoveryPreview("2026-12-31").estimated && validate(state)'));
+  t('rest("2026-12-31")');
+  assert(t('validate(state) && recoveryBalance().monthly===4 && recoveryBalance().bank===0 && journeyEnd()==="2028-01-01" && !state.adjustments.some(e=>e.date==="2026-12-31" && e.xp<0)'));
+  t(`const playRecoveryHistory=(retro)=>{
+    state=fresh("2027-01-01");
+    const date="2027-01-04";
+    for(let i=0;i<17;i++){
+      const a=state.activities.find(x=>x.schedule==="walking");
+      logActivity(restStudy().id,33);
+      logActivity(state.activities.find(x=>x.schedule==="exercise").id,20);
+      logSteps(a,4000);
+      if(i===3){
+        setCare("wear",0);logActivity(ENT,900);setCare("habitSlips",1);
+        if(!retro)rest(date);
+      }
+      if(i%3===0)setCare("comfortSteps",5);
+      if(i%2===0)setCare("bath",true);
+      restNext();
+    }
+    if(retro)rest(date);
+    if(!validate(state))throw Error("Invalid recovery history");
+    return JSON.stringify({
+      xp:xpTotal(),attr:state.attrScores,qual:state.qualDays,end:state.journey.endDays,
+      collapse:state.collapse,bank:state.bank,highest:state.highest,exercise:state.exercise,
+      activities:state.activities.map(a=>[a.xp,a.carry,a.lost,a.missedDates]),
+      per:state.attrChanges.filter(e=>e.perSource).map(e=>[e.date,e.points])
+    })
+  }`);
+  assert.deepEqual(JSON.parse(t("playRecoveryHistory(true)")),JSON.parse(t("playRecoveryHistory(false)")));
+  t(`state=fresh("2027-01-01");state.collapse.peak=16;restNext();
+    logActivity(restStudy().id,30);logSteps(state.activities.find(a=>a.schedule==="walking"),4000);
+    setJournal(state.activities.find(a=>a.schedule==="journal").id,gameDay(),true);
+    setCare("bath",true);rest()`);
+  assert(t('state.collapse.until==="2027-01-05" && xpFactor()===1 && xpTotal()===2.7 && validate(state)'));
+  t('restNext()');
+  assert(t('xpFactor()===0.5 && pastFactor("2027-01-02")===1'));
+  t('state=fresh("2027-01-30");advanceDay("2027-02-01");rest("2027-01-30")');
+  assert(t('recoveryBalance().bank===3 && recoveryBalance().monthly===4'));
+  t('state=fresh("2026-12-26");advanceDay("2026-12-31");rest();restNext()');
+  assert(t('recoveryBalance().bank===0 && recoveryBalance().monthly===4 && journeyDates().label==="Day 6 of 371"'));
+  assert(t('$("planFinish").textContent==="Plan finish · 1 Jan 2028" && $("planExtension").textContent==="+1 day from recovery"'));
+  t('state.entertainmentDays=[{date:gameDay(),hours:10}];rest();restNext()');
+  assert(t('$("planFinish").textContent==="Plan finish · 2 Jan 2028" && $("planExtension").textContent==="+2 days from recovery"'));
+  assert(t('entertainmentPlan(state.entertainmentDays,gameDay()).next==="2027-01-12" && validate(state)'));
+  assert(t('!validate({...state,recovery:{...state.recovery,entries:state.recovery.entries.concat(state.recovery.entries.at(-1))}})'));
+  // Missing one day pauses the streak, even with a voluntary sub-goal step log.
+  t(`state=fresh("2027-01-01");const recoveryWalk=()=>state.activities.find(a=>a.schedule==="walking");
+    for(let i=0;i<9;i++){logSteps(recoveryWalk(),4000);restNext()}
+    rest();logSteps(recoveryWalk(),4000);restNext();
+    logSteps(recoveryWalk(),5000);restNext();
+    rest();logSteps(recoveryWalk(),4000);restNext()`);
+  assert(t('walkingProgress(recoveryWalk(),gameDay()).goal===5000 && walkingProgress(recoveryWalk(),gameDay()).consecutive===1'));
+  t('state=fresh("2027-01-01");state.highest=START+2;rest();restNext()');
+  assert(t('!buyRecovery() && eggs()===2 && state.recovery.entries.length===1'));
+  t('state=fresh("2027-01-01");advanceDay("2027-01-03");rest("2027-01-02")');
+  assert(t('recentMisses(restStudy(),gameDay()).join()==="2027-01-01" && !state.adjustments.some(e=>e.date==="2027-01-02")'));
+  t('restNext()');
+  assert(t('state.adjustments.some(e=>e.date==="2027-01-03" && e.questId===restStudy().id && e.xp===-0.5)'));
+  // Recovery edits must be atomic and keep original observations.
+  t(`const changeRest=(target,remove)=>{
+    const before=JSON.stringify(state), result=recoveryPreview(target,remove);
+    if (!result || JSON.stringify(state)!==before || !commitRecovery(result.draft,before))
+      throw Error("Failed recovery edit "+remove);
+    return result.refund;
+  };
+  state=fresh("2027-01-01");logActivity(ENT,900);setCare("wear",0);setCare("mirror",0);
+  setCare("habitSlips",2);rest();$("undoRecovery").onclick();$("cancelRecovery").onclick()`);
+  assert(t('recoveryDay(gameDay()) && recoveryBalance().monthly===3'));
+  t('$("undoRecovery").onclick();$("confirmRecovery").onclick()');
+  assert(t('!recoveryDay(gameDay()) && entSettlement().penalty===9 && recoveryBalance().monthly===4 && !recoveryPreview(null,gameDay())'));
+  t(`restNext();
+    const ordinaryScores=()=>JSON.stringify([xpTotal(),state.attrScores,state.collapse,state.bank,state.qualDays,journeyEnd()]);
+    const originalScores=ordinaryScores();
+    rest("2027-01-01");changeRest(null,"2027-01-01")`);
+  assert.deepEqual(JSON.parse(t("ordinaryScores()")), JSON.parse(t("originalScores")));
+  assert(t('state.logs[0].minutes===900 && state.care["2027-01-01"].habitSlips===2 && validate(state)'));
+  t(`rest("2027-01-01");selectDate("2027-01-01");$("editRecovery").onclick();
+    $("recoveryTarget").value=gameDay();$("reviewRecovery").onclick();$("confirmRecovery").onclick()`);
+  assert(t('recoveryDay(gameDay()) && !recoveryDay("2027-01-01") && recoveryBalance().monthly===3 && state.logs[0].date==="2027-01-01" && validate(state)'));
+  t('changeRest("2027-01-01",gameDay())');
+  assert(t('!recoveryPreview("2027-01-01","2027-01-01") && !recoveryPreview("2027-01-03","2027-01-01") && xpTotal()===0.004'));
+  t(`state=fresh("2027-01-01");state.highest=START+18;
+     for(let i=0;i<5;i++)buyRecovery("stock"+i);
+     for(let i=0;i<5;i++){rest();restNext()}
+     buyRecovery("replacement")`);
+  assert(t('eggs()===0 && recoveryBalance().bank===5'));
+  assert.equal(t('changeRest(null,"2027-01-05")'),3);
+  assert(t('eggs()===3 && recoveryBalance().bank===5 && !buyRecovery("replacement") && !recoveryPreview(null,"2027-01-05") && validate(state)'));
+  t('state=migrate(JSON.parse(localStorage.getItem(KEY)));rest()');
+  assert(t('eggs()===3 && recoveryBalance().bank===4 && validate(state)'));
+  t('state=fresh("2027-01-31");rest();restNext();changeRest(gameDay(),"2027-01-31")');
+  assert(t('recoveryBalance().monthly===3 && recoveryBalance().bank===4 && journeyEnd()==="2028-01-01"'));
+  t('state=fresh("2027-01-01");state.collapse.peak=16;restNext();logActivity(restStudy().id,30);rest();changeRest(null,gameDay())');
+  assert(t('state.collapse.until==="2027-01-04" && xpFactor()===0.5 && restStudy().lifetimeXp===0.75 && validate(state)'));
+  t(`state=fresh("2027-01-01");setTab("todos");
+    changeTodo("add",null,"Small task");const todoKey=state.todos[0].id;
+    changeTodo("edit",todoKey,"<Errand>");changeTodo("done",todoKey)`);
+  assert(t('xpTotal()===0.05 && !changeTodo("done",todoKey) && validate(state)'));
+  assert(t('!state.logs.length && !qualifying(gameDay()).length && !state.attrChanges.length && $("todoDone").innerHTML.includes("&lt;Errand&gt;")'));
+  assert(t('changeTodo("undo",todoKey) && xpTotal()===0 && !changeTodo("undo",todoKey)'));
+  t('rest();changeTodo("done",todoKey);changeTodo("add",null,"Later");restNext();state=migrate(JSON.parse(localStorage.getItem(KEY)))');
+  assert(t('xpTotal()===0.05 && !state.attrChanges.length && !changeTodo("undo",todoKey) && changeTodo("delete",state.todos[1].id) && validate(state)'));
+  t(`state=fresh("2027-01-01");changeTodo("add",null,"ekhata","Huge");
+    const projectId=state.todos[0].id;
+    changeTodo("step",projectId,"Find documents");changeTodo("step",projectId,"Submit");
+    changeTodo("toggle",projectId,"0");changeTodo("next",projectId);
+    state=migrate(JSON.parse(localStorage.getItem(KEY)));render();
+    const secondId=state.todos[1].id`);
+  assert(t('validate(state) && state.todos[1].size==="Huge" && xpTotal()===0.05'));
+  assert(t('$("todoOpen").innerHTML.includes("ekhata Part 2") && $("todoDone").innerHTML.includes("ekhata Part 1")'));
+  assert(t('state.todos[0].steps.length===1 && state.todos[1].steps[0].title==="Submit"'));
+  assert(t('changeTodo("next",secondId) && todoName(state.todos[2])==="ekhata Part 3" && validate(state)'));
+  assert(t('!changeTodo("undo",projectId) && changeTodo("undo",secondId) && changeTodo("undo",projectId)'));
+  assert(t('state.todos.length===1 && state.todos[0].steps.length===2 && xpTotal()===0 && validate(state)'));
+  t('changeTodo("effort",projectId);state=migrate(JSON.parse(localStorage.getItem(KEY)));render()');
+  assert(t('$("todoOpen").innerHTML.includes("+0.15 XP") && changeTodo("next",projectId) && validate(state)'));
+  assert(t('xpTotal()===0.15 && !state.todos[1].highEffort && !changeTodo("effort",projectId)'));
+  assert(t('changeTodo("done",state.todos[1].id) && xpTotal()===0.2 && validate(state)'));
+  assert(t('changeTodo("undo",state.todos[1].id) && changeTodo("undo",projectId) && xpTotal()===0'));
+  t(`saveMood("Going through the motions");saveMood('Mixed "<day>"');
+    state=migrate(JSON.parse(localStorage.getItem(KEY)));render()`);
+  assert(t('validate(state) && xpTotal()===0 && hasDayEntries(gameDay())'));
+  assert(t('$("myMoods").innerHTML.includes("&lt;day&gt;") && !$("calendar").innerHTML.includes("<day>")'));
+  assert(t('historyRows(historyReport("today"),true).at(-1).some(cell=>String(cell).includes("Going through the motions"))'));
+  assert(t('saveMood("Going through the motions",true) && state.moods[gameDay()].length===1'));
+  t('removeDayCare(gameDay())');
+  assert(t('!hasDayEntries(gameDay()) && validate(state)'));
+  t('state=fresh("2026-12-26");setJournal(active().find(a=>a.schedule==="journal").id,gameDay(),true);advanceDay("2026-12-31");rest();restNext();setTab("today")');
+  assert(t('$("tasks").innerHTML.includes(`4 misses in a row · <strong class="miss-warning">Miss today: −1 XP, −0.25 END`) && !$("tasks").innerHTML.includes("Last deduction") && gapDays(active().find(a=>a.schedule==="journal"),gameDay())===5'));
+  t('restNext();restNext()');
+  assert.equal(t('active().find(a=>a.schedule==="journal").lost'),3);
+  t('setJournal(active().find(a=>a.schedule==="journal").id,gameDay(),true);restNext()');
+  assert(t('gapDays(active().find(a=>a.schedule==="journal"),gameDay())===1'));
   // Brain is a read-only projection, including late logs and non-timed quests.
   t('state=fresh("2026-12-26");setTab("brain")');
   assert(t('$("brainTime").disabled && $("brainInfo").innerHTML.includes("preview")'));
@@ -107,8 +288,10 @@ function run(sources) {
   t('$("brainNow").onclick();setTab("today")');
   assert(t('JSON.stringify(state)===beforeBrain && !brainThrough'));
   t('state=fresh("2026-12-26");state.gameDay="2026-12-28";const warningJournal=active().find(a=>a.schedule==="journal")');
-  assert(!t('ruleStatus(warningJournal).includes("Miss today")'));
-  assert.equal(t("ruleStatus(warningJournal)"), "2 misses in a row · Penalty risk tomorrow");
+  assert(!t('ruleStatusHtml(warningJournal).includes("miss-warning")'));
+  assert.equal(t("ruleStatus(warningJournal)"), "2 misses in a row · Miss today: No XP or END loss · Next penalty at 4 misses");
+  t('state.gameDay="2026-12-30"');
+  assert.equal(t("ruleStatus(warningJournal)"), "4 misses in a row · Miss today: −1 XP, −0.25 END");
   t('state.gameDay="2026-12-29"');
   t("render()");
   assert.match(t('$("tasks").innerHTML'), /Journaling<\/label>\s*<div class="muted ">Not logged · 0 XP<\/div>\s*<div class="muted tiny">3 misses in a row · <strong class="miss-warning">Miss today/);
@@ -238,7 +421,7 @@ function run(sources) {
       "Read / Learn",
       [
         [14, 0],
-        [1, 0.5],
+        [1, 0.75],
         [5, 1],
       ],
     ],
@@ -492,6 +675,56 @@ function run(sources) {
   assert.equal(t("xpTotal()"), 0);
   t('playMinutes("Meditate",16)');
   assert.equal(t("xpTotal()"), 3.1);
+  t(`resetTimed();const reader=()=>skillByName("Read / Learn");
+    playMinutes("Read / Learn",14)`);
+  assert(t('reader().xp===0 && reader().carry===0'));
+  t('playMinutes("Read / Learn",1)');
+  assert(t('reader().xp===0.75 && reader().carry===0'));
+  t('playMinutes("Read / Learn",2)');
+  assert(t('reader().xp===0.85 && reader().carry===0 && validate(state)'));
+  t(`resetTimed();playMinutes("Read / Learn",17);
+    Object.assign(reader(),{xp:0.5,lifetimeXp:0.5,carry:7});
+    Object.assign(state.logs.at(-1),{xp:0.5,carryDelta:7});
+    state=migrate(migrate(state))`);
+  assert(t('reader().xp===0.85 && reader().lifetimeXp===0.85 && !reader().carry && state.logs.at(-1).xp===0.85 && validate(state)'));
+  assert(t('scoreMinutes(reader(),gameDay(),17,0.5,[],0).xp===0.425'));
+  assert(t('timedRewardHint(reader(),gameDay(),20)==="Earn 1 XP · 0.05 XP per minute · 15 min daily minimum"'));
+  assert.equal(t("ruleStatus(reader())"), "Goal met. Missed days reset to zero.");
+  t('state.gameDay="2026-12-31";render()');
+  assert(t('$("tasks").innerHTML.includes("0 of 15 min today")'));
+  assert.equal(t('ruleStatus(reader())'), "Read 15 min today to reset the count. 3 days missed so far. No penalty today. At 6 missed days, you lose 1 XP and 0.25 END.");
+  assert.equal(t('previewDayChange("2027-01-02").changes.filter(e=>e.label.includes(reader().name)).length'), 0);
+  t('state.gameDay="2027-01-02"');
+  assert(t('ruleStatusHtml(reader()).includes(\'<strong class="miss-warning">If you finish today below goal, you lose 1 XP and 0.25 END.</strong>\')'));
+  assert.equal(t('previewDayChange("2027-01-03").changes.filter(e=>e.label.includes(reader().name)).map(e=>e.amount).join()'), "-1,-0.25");
+  t('state.gameDay="2027-01-03"');
+  assert(t('ruleStatus(reader()).includes("At 12 missed days")'));
+  t('playMinutes("Read / Learn",10)');
+  assert(t('ruleStatus(reader()).includes("Read 5 more min today")'));
+  t(`resetTimed();logDialog(reader().id);$("startTimer").onclick();
+    state.timer.started-=15*60000;tick()`);
+  assert(t('state.timer && !state.logs.length && $("timerGoal").textContent.includes("Timer still running")'));
+  const oldConfirm = ctx.confirm;
+  ctx.confirm = () => false;
+  t('$("finishTimer").onclick()');
+  assert(t("state.timer && !state.logs.length"));
+  ctx.confirm = oldConfirm;
+  t('state.timer.started-=5*60000;tick();$("finishTimer").onclick()');
+  assert(t('!state.timer && state.logs.length===1 && state.logs[0].minutes===20 && reader().xp===1'));
+  t('resetTimed();logDialog(reader().id)');
+  assert.equal(t('Number($("minutes").value)'), 15);
+  t('$("minutes").value="0";$("minutes").oninput()');
+  assert(t('$("startCountdown").disabled'));
+  t(`$("minutes").value="20";$("minutes").oninput();$("startCountdown").onclick();
+    state=migrate(JSON.parse(localStorage.getItem(KEY)));render()`);
+  assert(t('validate(state) && state.timer.targetMinutes===20 && $("timerMode").textContent==="Time left"'));
+  assert(!t('validate({...state,timer:{...state.timer,targetMinutes:-1}})'));
+  t("state.timer.started-=15*60000;tick()");
+  assert(t('$("timerAlert").hidden && $("timerTime").textContent==="05:00"'));
+  t("state.timer.started-=5*60000;tick()");
+  assert(t('!$("timerAlert").hidden && $("timerGoal").hidden && $("timerTime").textContent==="20:00" && !state.logs.length'));
+  t('state.timer.started-=3*60000;tick();$("finishTimer").onclick()');
+  assert(t('!state.timer && state.logs[0].minutes===23 && reader().xp===1.15 && validate(state)'));
   t('resetTimed();playMinutes("Read / Learn",15);nextFreezeDay();playMinutes("Read / Learn",15)');
   assert.equal(t('skillByName("Read / Learn").xp'), 1.5);
   t(`resetTimed();state.collapse.events.push({date:"2026-12-26",lostEggs:0,lostBank:0,rollback:0});
@@ -622,7 +855,7 @@ function run(sources) {
   assert(!t('$("history").innerHTML.includes("Care reflection")'));
   t('$("historyFilter").value="reflections";render()');
   assert.equal(t('$("history").innerHTML.match(/Care reflection/g).length'), 2);
-  assert.equal(t('historyRows(historyReport("today"),true).at(-1).slice(-7,-5).join()'), "Yes,");
+  assert.equal(t('historyRows(historyReport("today"),true).at(-1).slice(-REFLECTIONS.length).slice(0,2).join()'), "Yes,");
   assert.equal(t('historyRows(historyReport("week"),false).filter(row=>row[2]==="Care reflection").length'), 3);
   t('$("historyFilter").value="all"');
   t("markFatigue(false);state=migrate(JSON.parse(localStorage.getItem(KEY)));render()");
@@ -638,7 +871,7 @@ function run(sources) {
     setMentalRating(0);state=migrate(JSON.parse(localStorage.getItem(KEY)));render()`);
   assert(t('validate(state) && xpTotal()===beforeFatigue && state.mentalRatings[viewDate()]===0'));
   assert(t('REFLECTIONS.slice(2).every(({id})=>$(id).checked && !$(id).disabled)'));
-  assert(t('historyRows(historyReport("week"),true).at(-2).slice(-5).every(x=>x==="Yes")'));
+  assert(t('historyRows(historyReport("week"),true).at(-2).slice(2-REFLECTIONS.length).every(x=>x==="Yes")'));
   assert(!t('validate({...state,mentalRatings:{[gameDay()]:3}})'));
   t('setMentalRating(-1);selectDate(gameDay())');
   assert(t('!$("focused").checked && !Object.keys(state.mentalRatings).length'));

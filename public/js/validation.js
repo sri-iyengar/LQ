@@ -138,6 +138,7 @@ function validateV2(s, fractionalXP = false) {
   return (
     s.timer === null ||
     (s.timer &&
+      (s.timer.targetMinutes === undefined || int(s.timer.targetMinutes, 1, 1440)) &&
       (ids.has(s.timer.activity) || (s.version === 2 && !isProductive(s.timer.activity))) &&
       Number.isFinite(s.timer.started) &&
       s.timer.started > 0)
@@ -190,6 +191,35 @@ function validCleaningBank(s) {
     }
   }
   return true;
+}
+
+const TODO_SIZES = ["Small", "Medium", "Large", "Huge"];
+function validTodos(s) {
+  const items = s.todos === undefined ? [] : s.todos;
+  if (!Array.isArray(items)) return false;
+  const ids = new Set();
+  const parents = new Set();
+  const parts = new Map();
+  for (const item of items) {
+    if (!item || typeof item.id !== "string" || !item.id || ids.has(item.id) ||
+        typeof item.title !== "string" || !item.title.trim() || item.title.length > 120) return false;
+    if (item.size !== undefined && !TODO_SIZES.includes(item.size)) return false;
+    if (item.highEffort !== undefined && typeof item.highEffort !== "boolean") return false;
+    if (item.part !== undefined && (!Number.isSafeInteger(item.part) || item.part < 1)) return false;
+    if (item.previousId !== undefined) {
+      if (!parts.has(item.previousId) || parents.has(item.previousId) ||
+          item.part !== parts.get(item.previousId) + 1) return false;
+      parents.add(item.previousId);
+    }
+    if (item.part) parts.set(item.id, item.part);
+    if (item.steps !== undefined && (!Array.isArray(item.steps) ||
+        !item.steps.every(step => step && typeof step.title === "string" &&
+          step.title.trim() && step.title.length <= 120 && typeof step.done === "boolean"))) return false;
+    ids.add(item.id);
+  }
+  return s.adjustments.every(e => e.todoId === undefined ||
+    (ids.delete(e.todoId) && e.date <= s.gameDay && e.xp > 0 && !e.careAction)) &&
+    [...parents].every(id => !ids.has(id));
 }
 
 function validate(s) {
@@ -276,6 +306,11 @@ function validate(s) {
   if (!validateV2({ ...s, version: 2, logs: s.logs.filter((l) => l.steps === undefined) }, true))
     return false;
   if (
+    (s.moods !== undefined && (!s.moods || typeof s.moods !== "object" ||
+      Array.isArray(s.moods) || !Object.entries(s.moods).every(([date, phrases]) =>
+        dt(date) && dayAdd(date, 0) === date && date <= s.gameDay &&
+        Array.isArray(phrases) && phrases.length && new Set(phrases).size === phrases.length &&
+        phrases.every(p => typeof p === "string" && p.trim() && p.length <= 160)))) ||
     (s.mentalRatings !== undefined &&
       (!s.mentalRatings ||
         typeof s.mentalRatings !== "object" ||
@@ -292,9 +327,11 @@ function validate(s) {
           new Set(dates).size === dates.length)
       );
     }) ||
+    !validTodos(s) ||
     !validFreezes(s) ||
+    !validRecovery(s) ||
     !validCleaningBank(s) ||
-    !entertainmentPlan(s.entertainmentDays, s.gameDay)
+    !entertainmentPlan(s.entertainmentDays, s.gameDay, s.recovery?.days ?? {})
   )
     return false;
   if (
