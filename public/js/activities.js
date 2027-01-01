@@ -10,6 +10,7 @@ function requirements(a, d) {
   const age = a.activation === null ? 0 : Math.max(0, diff(d, a.activation));
   let min = a.minimum,
     sessions = 1;
+  if (isOffice(a) && d < a.officeMinimumFrom) min = 60;
   if (a.schedule === "walking") {
     min = walkingProgress(a, d).goal;
   }
@@ -278,6 +279,23 @@ function entSettlement(hours = entertainmentPlan(state.entertainmentDays, gameDa
   };
 }
 
+const isWeekend = (date) => [0, 6].includes(new Date(date + "T00:00:00Z").getUTCDay());
+function officeDayOff(a, date) {
+  return isOffice(a) && (isWeekend(date) || !!state.officeHolidays?.includes(date));
+}
+function gapPenalty(idle, interval) {
+  return idle >= interval && idle % interval === 0 ? { xp: 1, end: 0.25 } : null;
+}
+
+function gapDays(a, date) {
+  const start = [a.starts, a.activation, state.journey.start].sort().at(-1);
+  return idleRun(
+    date,
+    (d) => did(a, d),
+    start,
+    (d) => questFrozen(d, a.id) || officeDayOff(a, d),
+  );
+}
 function usesRollingMisses(a) {
   return (
     (a.schedule === "stretch" && a.rule === "weekly") ||
@@ -469,7 +487,15 @@ function applyTimedAward(activity, award, previousXP = 0) {
   activity.lifetimeXp = roundXP(activity.lifetimeXp + delta);
 }
 
-function logActivity(id, minutes, note = "", started, choice = "earn") {
+function logActivity(id, minutes, note = "", started, choice = "earn", study) {
+  if (
+    study !== undefined &&
+    !validStudyTag(
+      active().find((a) => a.id === id),
+      study,
+    )
+  )
+    return false;
   const useBank = choice === "use";
   if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440 || (minutes === 0) !== useBank)
     return false;
@@ -514,6 +540,7 @@ function logActivity(id, minutes, note = "", started, choice = "earn") {
     minutes,
     ...award,
     ...(transfer ? { cleanBank: transfer } : {}),
+    ...(study ? { study } : {}),
     note: note.slice(0, 300),
     started,
   });

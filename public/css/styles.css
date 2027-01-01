@@ -1,5 +1,6 @@
-.journal-info {
-  display: block;
+.miss-warning {
+  color: #ffc16b;
+  font-weight: 700;
 }
 .time-budget > .row,
 .time-budget .life-actions {

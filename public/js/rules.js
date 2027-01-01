@@ -1,10 +1,46 @@
 "use strict";
 // Activity defaults, progression stages and care scoring.
 const JOURNEY_END = "2027-12-31";
+// Optional session labels only. Scoring always uses the parent activity ID.
+const STUDY_TRACKS = { theory: "Study Theory", career: "Study Career" };
+const STUDY_MODES = {
+  theory: {
+    peruse: "Peruse",
+    reread: "Re-read",
+    recall: "Recall",
+    associate: "Associate",
+    answer: "Apply · Exam answer",
+  },
+  career: {
+    learn: "Learn a concept",
+    review: "Review code",
+    recall: "Recall",
+    associate: "Associate",
+    code: "Apply · Solve / code",
+    debug: "Debug",
+    interview: "Mock interview",
+  },
+};
+function validStudyTag(activity, tag) {
+  if (tag === undefined) return true;
+  if (activity?.schedule !== "study" || typeof tag !== "string") return false;
+  const [track, mode, ...extra] = tag.split(".");
+  return (
+    Object.hasOwn(STUDY_TRACKS, track) &&
+    !extra.length &&
+    (mode === undefined || Object.hasOwn(STUDY_MODES[track], mode))
+  );
+}
 const ENTERTAINMENT_BLOCK = 10;
+const MENTAL_LABELS = ["Negative", "Neutral", "Great"];
 const REFLECTIONS = [
   { id: "fatigued", key: "fatiguedDates", label: "Fatigued" },
   { id: "procrastinated", key: "procrastinatedDates", label: "Procrastinated" },
+  { id: "activeDay", key: "activeDates", label: "Active" },
+  { id: "pushedThrough", key: "pushedThroughDates", label: "Pushed through" },
+  { id: "rested", key: "restedDates", label: "Rested" },
+  { id: "distracted", key: "distractedDates", label: "Distracted" },
+  { id: "focused", key: "focusedDates", label: "Focused" },
 ];
 
 // Block zero has its own expiring pool. Block one starts a new pool that
@@ -176,6 +212,8 @@ const careItemDefaults = [
   ["extra_nails", "extras", "Nail polish", 0.05],
   ["extra_jewelry", "extras", "Jewelry", 0.05],
 ];
+const OFFICE_MINIMUM = 180;
+const isOffice = (a) => a.office === true || norm(a.name) === "officework";
 const attrDefaults = {
   walking: ["STR", 4000, 8001, "walking"],
   exercise: ["STR", 10, 20, "exercise"],
@@ -185,7 +223,7 @@ const attrDefaults = {
   readlearn: ["INT", 15, 30, "fixed"],
   cleanorganize: ["CRE", 15, 30, "fixed"],
   journaling: ["WIS", 5, 0, "journal"],
-  officework: ["INT", 60, 0, "fixed"],
+  officework: ["INT", OFFICE_MINIMUM, 0, "fixed"],
 };
 const CREATE_DAILY_XP = 9;
 const CLEAN_BANK_LIMIT = 105;

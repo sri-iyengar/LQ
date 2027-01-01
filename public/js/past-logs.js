@@ -58,10 +58,10 @@ function savePastDay(date, entries) {
   let committed = false;
   try {
     state = JSON.parse(JSON.stringify(original));
-    for (const { kind, id, value, note, label } of entries) {
+    for (const { kind, id, value, note, label, study } of entries) {
       let ok = false;
       if (kind === "journal" && value === 1) ok = setJournal(id, date, true, deferSave);
-      if (kind === "time") ok = addPastSession(date, id, value, note, deferSave);
+      if (kind === "time") ok = addPastSession(date, id, value, note, deferSave, study);
       if (kind === "steps") ok = addPastSteps(date, id, value, deferSave);
       if (kind === "care") ok = addPastCare(date, id, value, deferSave);
       if (!ok) {
@@ -82,7 +82,15 @@ function savePastDay(date, entries) {
     if (!committed) state = original;
   }
 }
-function addPastSession(d, id, minutes, note = "", finish = finishLog) {
+function addPastSession(d, id, minutes, note = "", finish = finishLog, study) {
+  if (
+    study !== undefined &&
+    !validStudyTag(
+      active().find((a) => a.id === id),
+      study,
+    )
+  )
+    return false;
   if (!validPast(d) || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return false;
   if (!isProductive(id)) {
     state.logs.push({
@@ -117,6 +125,7 @@ function addPastSession(d, id, minutes, note = "", finish = finishLog) {
     date: d,
     minutes,
     ...award,
+    ...(study ? { study } : {}),
     note: note.slice(0, 300),
   });
   creditPastQualification(d, before);
@@ -235,9 +244,10 @@ function addPastCare(d, key, value, finish = finishLog) {
   };
   const item = state.careItems.find((item) => item.id === key);
   // Qualify names like Wash and Oil, which also exist in Hair.
-  const label = item && twiceCare(item.group)
-    ? careGroupNames[item.group] + " · " + item.name
-    : repeat?.name ?? names[key] ?? item?.name ?? "Care";
+  const label =
+    item && twiceCare(item.group)
+      ? careGroupNames[item.group] + " · " + item.name
+      : (repeat?.name ?? names[key] ?? item?.name ?? "Care");
   if (change > 0 || (repeat && change < 0)) {
     addAttr(d, repeat?.attr ?? "CHA", change, label + " · late entry");
   }

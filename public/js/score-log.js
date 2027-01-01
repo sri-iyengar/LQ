@@ -30,15 +30,16 @@ function scoreDays(dateFilter = "", type = "") {
           : effort + (session.cleanBank ? " · " + bankDescription(session.cleanBank) : "");
       record(session.date, "XP", session.xp, activity + " · " + description);
     }
-    for (const { date, label, xp, wearReason } of state.adjustments) {
+    for (const { date, label, xp, wearReason, reversed } of state.adjustments) {
+      if (reversed) continue;
       const wear =
         label === WEAR_XP_LABEL && (wearReason || WEAR_RULES[careRecord(date).wear]?.label);
       record(date, "XP", xp, wear ? "Invisalign · " + wear : label);
     }
   }
   if (type !== "xp") {
-    for (const { date, attr, points, label } of state.attrChanges)
-      record(date, attr, points, label);
+    for (const { date, attr, points, label, reversed } of state.attrChanges)
+      if (!reversed) record(date, attr, points, label);
     for (const award of dailyEffort(gameDay()))
       record(gameDay(), "PER", award.points, award.label + " · pending");
   }

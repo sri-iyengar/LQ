@@ -21,6 +21,7 @@ function run(sources) {
     innerHTML: "",
     style: {},
     classList: { toggle() {} },
+    setAttribute() {},
     addEventListener() {},
     showModal() {
       this.open = true;
@@ -64,6 +65,60 @@ function run(sources) {
   });
   for (const [filename, source] of sources) vm.runInContext(source, ctx, { filename });
   const t = (s) => vm.runInContext(s, ctx);
+  // Brain is a read-only projection, including late logs and non-timed quests.
+  t('state=fresh("2026-12-26");setTab("brain")');
+  assert(t('$("brainTime").disabled && $("brainInfo").innerHTML.includes("preview")'));
+  assert(t('$("brainArt").innerHTML.includes("study-preview") && $("brainInfo").innerHTML.match(/class="untried"/g).length===12'));
+  assert(t('combinedBrain(active(),gameDay()).questCount===0 && combinedBrain(active(),gameDay()).days.size===0'));
+  assert(t('$("brainDaySummary").textContent.includes("Day 1 of 371") && !$("brainArt").innerHTML.includes("practice-dot")'));
+  assert(t('[1,10,30,100].every((n,i,a)=>!i || practiceWidth(n)>practiceWidth(a[i-1]))'));
+  assert(t('brainLinks([{route:["attention","memory"],practiced:true,dates:["a","b"]},{route:["memory","attention"],practiced:true,dates:["b","c"]}])[0].dates.size===3'));
+  t(`const brainBook=state.activities.find(a=>norm(a.name)==="readlearn");
+    const brainWalk=state.activities.find(a=>a.schedule==="walking");
+    const brainJournal=state.activities.find(a=>a.schedule==="journal");
+    const brainClean=state.activities.find(isCleaning);
+    state.gameDay="2026-12-28";
+    state.logs=[
+      [brainBook,0,10],[brainBook,2,15],[brainBook,2,15],
+      [brainWalk,1,0,{steps:4200}],[brainJournal,1,0,{journal:true}],
+      [brainClean,0,45,{cleanBank:30}],[brainClean,1,0,{cleanBank:-15}]
+    ].map(([a,n,minutes,extra])=>({id:uid(),activity:a.id,date:dayAdd(state.journey.start,n),minutes,xp:0,...extra}));
+    render();const beforeBrain=JSON.stringify(state)`);
+  assert(t('$("brainQuest").value==="" && $("brainArt").innerHTML.includes("3 practice days")'));
+  assert(t('$("brainArt").innerHTML.includes("brain-link shared") && $("brainInfo").innerHTML.includes("2026-12-28 · 1 quest")'));
+  assert(t('combinedBrain(state.activities,gameDay()).days.get("2026-12-27")===2'));
+  assert(t('$("brainDaySummary").textContent.includes("Day 3 of 371") && $("brainArt").innerHTML.match(/practice-dot/g).length===3'));
+  assert(t('$("brainSessionDots").innerHTML.match(/<i title/g).length===2'));
+  t('state.logs.push({activity:brainJournal.id,date:"2026-12-27",minutes:5,journalTime:true})');
+  assert.equal(t('practiceSessions("2026-12-27",new Set([brainJournal.id])).length'),1);
+  t("state.logs.pop()");
+  assert(t('brainLinks([{route:["vision","language"],practiced:true},{route:["language","vision"],practiced:true}]).length===1'));
+  t('$("brainTime").value="0";$("brainTime").oninput()');
+  assert(t('!$("brainArt").innerHTML.includes("brain-link shared") && !$("brainInfo").innerHTML.includes("Walking")'));
+  assert(t('$("brainArt").innerHTML.match(/practice-dot/g).length===1 && $("brainSessionList").innerHTML.includes("45 min")'));
+  t('$("brainNow").onclick();$("brainQuest").value=brainBook.id;$("brainQuest").onchange()');
+  assert(t('$("brainInfo").innerHTML.includes("30 min") && $("brainArt").innerHTML.includes("2 practice days")'));
+  assert(t('brainHistory(brainWalk,gameDay()).steps===4200 && brainHistory(brainJournal,gameDay()).days.size===1'));
+  assert(t('brainHistory(brainClean,gameDay()).minutes===45 && brainHistory(brainClean,gameDay()).days.size===1'));
+  t('$("brainTime").value="1";$("brainTime").oninput()');
+  assert(t('$("brainInfo").innerHTML.includes("10 min") && !$("brainInfo").innerHTML.includes("30 min")'));
+  t('$("brainQuest").value=brainWalk.id;$("brainQuest").onchange()');
+  assert(t('$("brainInfo").innerHTML.includes("4,200 steps")'));
+  t('$("brainNow").onclick();setTab("today")');
+  assert(t('JSON.stringify(state)===beforeBrain && !brainThrough'));
+  t('state=fresh("2026-12-26");state.gameDay="2026-12-28";const warningJournal=active().find(a=>a.schedule==="journal")');
+  assert(!t('ruleStatus(warningJournal).includes("Miss today")'));
+  assert.equal(t("ruleStatus(warningJournal)"), "2 misses in a row · Penalty risk tomorrow");
+  t('state.gameDay="2026-12-29"');
+  t("render()");
+  assert.match(t('$("tasks").innerHTML'), /Journaling<\/label>\s*<div class="muted ">Not logged · 0 XP<\/div>\s*<div class="muted tiny">3 misses in a row · <strong class="miss-warning">Miss today/);
+  assert(t('ruleStatus(warningJournal).includes("Miss today: −1 XP, −0.25 END")'));
+  assert.match(t("ruleStatusHtml(warningJournal)"), /class="miss-warning">Miss today: −1 XP, −0.25 END<\/strong>/);
+  t("setJournal(warningJournal.id,gameDay(),true)");
+  assert.equal(t("ruleStatus(warningJournal)"), "Today complete");
+  assert(t('$("tasks").innerHTML.includes("Logged today · ✓ · 1 XP")'));
+  assert(!t('ruleStatus(warningJournal).includes("Miss today")'));
+
   // A live record opens one dialog. Only its 24-hour badge survives reloading.
   t("state=fresh();state.extraXP=threshold(1);syncHighest();save();render()");
   assert(t('$("celebration").open && !$("newLevel").hidden'));
@@ -243,6 +298,48 @@ function run(sources) {
   assert.equal(t("xpTotal()"), 9);
   assert(t("editTime(state.logs[0].id,0)"));
   assert.equal(t("xpTotal()"), 0);
+  // Study labels share one parent, including timers, imports and closed days.
+  t(`resetTimed();const studyParent=questId("Study");logDialog(studyParent);
+    const chooseStudy=(track,mode)=>{$("sessionTrack").value=track;$("sessionTrack").onchange();$("sessionMode").value=mode};
+    chooseStudy("theory","recall");$("minutes").value=20;$("logForm").onsubmit({preventDefault(){}})`);
+  assert(t('state.logs[0].study==="theory.recall" && xpTotal()===0'));
+  t('logDialog(studyParent);chooseStudy("career","code");$("startTimer").onclick();state.timer.started-=600001');
+  assert(t('validate(state) && state.timer.study==="career.code"'));
+  t('state=migrate(JSON.parse(JSON.stringify(state)));$("finishTimer").onclick()');
+  assert(t('state.logs[1].study==="career.code" && xpTotal()===1.5 && timeBudget(gameDay()).used===30'));
+  assert(t('did(skillByName("Study"),gameDay()) && validate(state)'));
+  assert(!t('validate({...state,logs:[{...state.logs[0],study:"theory.debug"}]})'));
+  assert(!t('validate({...state,logs:[{...state.logs[0],activity:LIFE}]})'));
+  assert(t('historyRows(historyReport("today"),false)[2].slice(-2).join()==="Study Career,Apply · Solve / code"'));
+  assert(t('historyRows(historyReport("today"),true)[1].slice(4,7).join()==="30,10,20"'));
+  t(`const studyBefore=JSON.stringify(state);$("brainQuest").value=studyParent;setTab("brain")`);
+  assert(t('$("brainInfo").innerHTML.includes("30 min") && $("brainArt").innerHTML.includes("reasoning")'));
+  assert(t('combinedBrain(active(),gameDay()).questCount===1 && combinedBrain(active(),gameDay()).days.get(gameDay())===1'));
+  assert(!t('brainLinks(combinedBrain(active(),gameDay()).paths).some(e=>e.uses>1)'));
+  assert(t('$("brainInfo").innerHTML.match(/class="untried"/g).length===10'));
+  t('$("brainQuest").value="";renderBrain()');
+  assert(t('$("brainInfo").innerHTML.match(/class="logged"/g).length===2 && $("brainArt").innerHTML.includes("study-preview")'));
+  assert(t('brainLinks(combinedBrain(active(),gameDay()).paths).some(e=>e.uses===1 && e.studyPreview)'));
+  assert(t('studyPaths(new Map([["",30]])).filter(p=>!p.practiced).length===12'));
+  assert(t('studyPaths(new Map(),"theory").length===5 && studyPaths(new Map(),"career").length===7'));
+  t('$("brainQuest").value=studyParent;renderBrain()');
+  t('$("exploreTrack").value="theory";$("exploreTrack").onchange();$("exploreMode").value="recall";$("exploreMode").onchange()');
+  assert(t('$("brainInfo").innerHTML.includes("20 min") && !$("brainInfo").innerHTML.includes("Solve / code")'));
+  assert(t('$("brainSessionDots").innerHTML.includes("1 session on") && $("brainSessionList").innerHTML.includes("Recall")'));
+  assert(t('JSON.stringify(state)===studyBefore'));
+  t('setTab("today");timeDialog(state.logs[1].id);$("editStudyMode").value="debug";$("editTimeForm").onsubmit({preventDefault(){}})');
+  assert(t('state.logs[1].study==="career.debug" && xpTotal()===1.5'));
+  t('state.gameDay="2026-12-28";studyLabelDialog(state.logs[0].id);$("labelMode").value="answer";$("saveStudyLabel").onclick()');
+  assert(t('state.logs[0].study==="theory.answer" && xpTotal()===1.5'));
+  assert.equal(t('savePastDay("2026-12-27",[{kind:"time",id:studyParent,value:10,study:"career.interview"}])'),"");
+  assert(t('state.logs.at(-1).study==="career.interview" && xpTotal()===2 && validate(state)'));
+  assert(t('studyRehearsals(skillByName("Study"),gameDay(),"career").includes("Last 2026-12-27")'));
+  assert(!t('studyRehearsals(skillByName("Study"),"2026-12-26","career").includes("Last")'));
+  assert(t('editTime(state.logs.at(-1).id,10)===false'));
+  t('selectDate("2026-12-27");logDialog(studyParent);chooseStudy("theory","reread");$("minutes").value=10;$("logForm").onsubmit({preventDefault(){}})');
+  assert(t('state.logs.at(-1).study==="theory.reread" && xpTotal()===2.5 && validate(state)'));
+  t('selectDate(gameDay())');
+  assert(t('studyPractice(skillByName("Study"),"2026-12-26").minutes===0'));
   t('resetTimed();playMinutes("Study",20);state.gameDay="2026-12-28";playMinutes("Study",30)');
   assert.equal(t("xpTotal()"), 1.5);
   t('addPastSession("2026-12-27",questId("Study"),10)');
@@ -292,7 +389,7 @@ function run(sources) {
     ["Meditate", 20, 0.05],
     ["Morning stretches", 7, 0.01],
     ["Evening stretches", 8, 0.01],
-    ["Office work", 120, 0.01],
+    ["Office work", 240, 0.01],
     ["Journaling", 90, 0],
   ]) {
     t(`resetTimed();playMinutes("${name}",${minutes})`);
@@ -406,8 +503,21 @@ function run(sources) {
   assert.equal(t('skillByName("Create").xp'), 4.5);
   assert(t('timedRewardHint(skillByName("Create"),gameDay(),10).includes("4.5 XP daily cap")'));
   assert(t("validate(state)"));
+  t(`state=fresh("2026-12-25");state.officeHolidays=["2026-12-25","2026-12-29"];
+    const officeTest=()=>skillByName("Office work");
+    advanceDay("2026-12-31")`);
+  assert(t('officeTest().lost===0 && gapDays(officeTest(),gameDay())===3 && validate(state)'));
+  t('advanceDay("2027-01-04")');
+  assert(t('officeTest().lost===1 && state.adjustments.some(e=>e.date==="2026-12-31" && e.label.startsWith("Office work"))'));
+  t('state=fresh("2026-12-26");playMinutes("Office work",60)');
+  assert(t('officeTest().xp===0.5 && officeDayOff(officeTest(),gameDay())'));
+  assert(!t('validate({...state,officeHolidays:["2026-02-31"]})'));
   t('resetTimed();playMinutes("Office work",35);nextFreezeDay();playMinutes("Office work",25)');
   assert.equal(t('skillByName("Office work").xp'), 0.5);
+  t('resetTimed();officeTest().minimum=60;state=migrate(state);playMinutes("Office work",179)');
+  assert(t('!did(officeTest(),gameDay()) && officeTest().xp===1 && requirements(officeTest(),dayAdd(gameDay(),-1)).min===60'));
+  t('playMinutes("Office work",1)');
+  assert(t('did(officeTest(),gameDay()) && officeTest().xp===1.5 && validate(state)'));
   t('resetTimed();playMinutes("Study",20);nextFreezeDay();playMinutes("Study",30)');
   assert.equal(t('skillByName("Study").xp'), 1.5);
   t('addPastSession("2026-12-27",questId("Study"),10)');
@@ -435,8 +545,8 @@ function run(sources) {
     const beforeExport=JSON.stringify(state), exportWeek=historyReport("week");
     const exportDays=historyRows(exportWeek,true), exportText=historyCSV(historyRows(exportWeek,false))`);
   assert.equal(t("exportDays.length"), 8);
-  assert.equal(t("exportDays[1].join()"), "2026-12-21,30,930,0,0,0,30,,");
-  assert.equal(t("exportDays.at(-1).join()"), "2026-12-27,90,870,0,60,60,0,,");
+  assert.equal(t("exportDays[1].slice(0,8).join()"), "2026-12-21,30,930,0,0,0,30,30");
+  assert.equal(t("exportDays.at(-1).slice(0,8).join()"), "2026-12-27,90,870,0,60,60,0,0");
   assert.equal(t("exportWeek.logs.length"), 5);
   assert(t("exportText").includes('"a,""b""\nc"'));
   assert(t("exportText").includes('"\'=2+2"'));
@@ -512,7 +622,7 @@ function run(sources) {
   assert(!t('$("history").innerHTML.includes("Care reflection")'));
   t('$("historyFilter").value="reflections";render()');
   assert.equal(t('$("history").innerHTML.match(/Care reflection/g).length'), 2);
-  assert.equal(t('historyRows(historyReport("today"),true).at(-1).slice(-2).join()'), "Yes,");
+  assert.equal(t('historyRows(historyReport("today"),true).at(-1).slice(-7,-5).join()'), "Yes,");
   assert.equal(t('historyRows(historyReport("week"),false).filter(row=>row[2]==="Care reflection").length'), 3);
   t('$("historyFilter").value="all"');
   t("markFatigue(false);state=migrate(JSON.parse(localStorage.getItem(KEY)));render()");
@@ -523,6 +633,15 @@ function run(sources) {
   assert(t('!$("procrastinated").checked && state.procrastinatedDates.length===0'));
   assert(t('$("fatigued").checked && xpTotal()===beforeFatigue && validate(state)'));
   assert(!t("validate({...state,fatiguedDates:[gameDay(),gameDay()]})"));
+  t(`selectDate("2026-12-27");
+    for (const {id} of REFLECTIONS.slice(2)) {$(id).checked=true;$(id).onchange()}
+    setMentalRating(0);state=migrate(JSON.parse(localStorage.getItem(KEY)));render()`);
+  assert(t('validate(state) && xpTotal()===beforeFatigue && state.mentalRatings[viewDate()]===0'));
+  assert(t('REFLECTIONS.slice(2).every(({id})=>$(id).checked && !$(id).disabled)'));
+  assert(t('historyRows(historyReport("week"),true).at(-2).slice(-5).every(x=>x==="Yes")'));
+  assert(!t('validate({...state,mentalRatings:{[gameDay()]:3}})'));
+  t('setMentalRating(-1);selectDate(gameDay())');
+  assert(t('!$("focused").checked && !Object.keys(state.mentalRatings).length'));
   t("state.bank=0;logActivity(ENT,360)");
   assert.equal(t("entSettlement().penalty"), 0);
   t("logActivity(ENT,1)");
@@ -903,7 +1022,9 @@ function run(sources) {
     state=migrate(JSON.parse(JSON.stringify(state)));
     logActivity(study().id,30);nextFreezeDay()`);
   assert.equal(t("recentMisses(study(),gameDay()).join()"), "2026-12-26");
-  assert(t('ruleStatus(study()).includes("2027-01-02")'));
+  assert(t('ruleStatus(study()).includes("1 miss in 7 days · Clears in 5 days")'));
+  assert.equal(t('missCountdown(["2026-12-22","2026-12-26"])'), "One clears tomorrow");
+  assert(t('ruleStatusHtml(study()).includes("miss-warning")'));
   assert.equal(t("studyCharges().length"), 0);
   assert(t("validate(state)"));
   t("nextFreezeDay()");
@@ -1031,17 +1152,18 @@ function run(sources) {
   t('state=fresh(dayAdd(day(),-3));render();$("newDay").onclick()');
   assert.equal(t("state.adjustments.length"), 0);
   assert(t('logActivity(active().find(a=>a.schedule==="study").id,30)'));
-  t(
-    'const originalConfirm=confirm;let closingPrompt="";confirm=message=>{closingPrompt=message;return false};$("advanceOne").onclick()',
-  );
-  assert(t('closingPrompt.includes("15h 30m unaccounted")'));
-  assert.equal(t("gameDay()"), t("dayAdd(day(),-3)"));
-  assert.equal(t("state.adjustments.length"), 0);
-  t('confirm=originalConfirm;$("advanceOne").onclick()');
+  t('const untouchedDay=JSON.stringify(state);$("advanceOne").onclick()');
+  assert(t('$("dialogBody").innerHTML.includes("15h 30m unaccounted")'));
+  t('$("keepDay").onclick()');
+  assert(t("JSON.stringify(state)===untouchedDay"));
+  t('$("newDay").onclick();$("advanceOne").onclick();$("closeGameDay").onclick()');
   assert.equal(t("gameDay()"), t("dayAdd(day(),-2)"));
   assert.equal(t("timeBudget(gameDay()).remaining"), 960);
   assert(!t("editTime(state.logs[0].id,0)"));
   t('$("newDay").onclick();$("advanceAll").onclick()');
+  t('const projectedClose=previewDayChange(day());$("closeGameDay").onclick()');
+  assert.equal(t("projectedClose.total"),t("xpTotal()"));
+  assert.equal(t("projectedClose.bank"),t("state.bank"));
   assert.equal(t("gameDay()"), t("day()"));
   t('state=fresh("2026-12-20");advanceDay("2026-12-29")');
   assert(t("penaltyHistory().length>10"));
@@ -1062,6 +1184,12 @@ function run(sources) {
   );
   assert.equal(t('$("careDate").textContent'), "2026-12-21");
   t('changeBrushCount(1);changeCareCount("face_wash",1);setCare("wear",0);setTab("today")');
+  t('const beforeCareHistory=JSON.stringify(state);$("historyFilter").value="care";render()');
+  assert(t('$("history").innerHTML.includes("Under 8 hours") && $("history").innerHTML.includes("Brushing")'));
+  assert(t('historyRows(historyReport("week"),false).some(r=>r[1]==="Invisalign" && r[7]==="Under 8 hours" && r[5]==="")'));
+  assert(t('JSON.stringify(state)===beforeCareHistory'));
+  t('$("historyFilter").value="all";render()');
+  assert(t('$("history").innerHTML.includes("Invisalign") && $("history").innerHTML.includes("Face care")'));
   assert.equal(t('brushCount("2026-12-21")'), 1);
   assert.equal(t("brushCount(gameDay())"), 0);
   assert.equal(t('careRecord("2026-12-21").wear'), 0);
