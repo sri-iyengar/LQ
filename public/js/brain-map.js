@@ -62,8 +62,8 @@ function brainLinks(paths) {
 // The ring follows the same inclusive calendar as the garden. Practice totals
 // remain independent of the journey boundaries and include earlier backfills.
 function practiceRing(days, date) {
-  const { start, total } = journeyDates();
-  const index = diff(date, start);
+  const { start, total, end } = journeyDates();
+  const index = activeDistance(date, start);
   const selected = index >= 0 && index < total;
   const dots = [];
   const point = (i) => {
@@ -75,9 +75,9 @@ function practiceRing(days, date) {
   for (let i = 0; i < total; i += stride)
     dots.push(`<circle ${point(i)} r="1.6" fill="#425565"/>`);
   for (const d of days.keys()) {
-    if (d < start || d > JOURNEY_END || d > date) continue;
+    if (d < start || d > end || d > date) continue;
     dots.push(
-      `<circle class="practice-dot" ${point(diff(d, start))} r="2.3" fill="#83ead1" stroke="#101b26" stroke-width=".55"><title>${d}</title></circle>`,
+      `<circle class="practice-dot" ${point(activeDistance(d, start))} r="2.3" fill="#83ead1" stroke="#101b26" stroke-width=".55"><title>${d}</title></circle>`,
     );
   }
   if (selected) {
@@ -89,7 +89,7 @@ function practiceRing(days, date) {
       `<path transform="translate(${x} ${y}) rotate(${(360 * index) / total})" d="M0 4 L6 15 H-6 Z" fill="#ffcd78"/>`,
     );
   }
-  const label = selected ? `Day ${index + 1} of ${total}` : date;
+  const label = recoveryDay(date) ? "Recovery Day" : selected ? `Day ${index + 1} of ${total}` : date;
   return { label, svg: dots.join("") };
 }
 

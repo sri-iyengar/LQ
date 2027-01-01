@@ -10,6 +10,8 @@ document.addEventListener("click", function handleButtonClick(event) {
   } else if (action.editminutes) timeDialog(action.editminutes);
   else if (action.retag) studyLabelDialog(action.retag);
   else if (action.pastdate) selectDate(action.pastdate);
+  else if (action.editrecovery) editRecoveryDialog(action.editrecovery);
+  else if (action.undorecovery) recoveryDialog(null, action.undorecovery);
   else if (action.caredate) {
     selectDate(action.caredate);
     setTab("care");
@@ -24,6 +26,7 @@ document.addEventListener("click", function handleButtonClick(event) {
   else if (action.wear !== undefined) setCare("wear", Number(action.wear));
   else if (action.mirror !== undefined) setCare("mirror", Number(action.mirror));
   else if (action.mental !== undefined) setMentalRating(Number(action.mental));
+  else if (action.mood !== undefined) saveMood(action.mood, true);
   else if (action.useclean) useCleaningDialog(action.useclean);
   else if (action.log) logDialog(action.log);
   else if (action.officeDays) officeDaysDialog();
@@ -53,10 +56,37 @@ function setMentalRating(value) {
   render();
 }
 
-$("dailyState").innerHTML = REFLECTIONS.map(
+function saveMood(value, toggle = false) {
+  const phrase = value.trim();
+  if (!phrase || phrase.length > 160) return false;
+  const date = viewDate();
+  const previous = state.moods;
+  const selected = new Set(previous?.[date]);
+  if (toggle && selected.has(phrase)) selected.delete(phrase);
+  else selected.add(phrase);
+  state.moods = { ...previous };
+  if (selected.size) state.moods[date] = [...selected];
+  else delete state.moods[date];
+  save({ requireBrowserSave: true });
+  if (!storageOK) {
+    state.moods = previous;
+    notify("Could not save your mood.");
+    return false;
+  }
+  render();
+  return true;
+}
+$("moodForm").onsubmit = event => {
+  event.preventDefault();
+  if (saveMood($("moodPhrase").value)) $("moodPhrase").value = "";
+};
+
+$("dailyState").innerHTML = [...new Set(REFLECTIONS.map(r => r.group))].map(group =>
+  `<details ${group === "Mood" ? "" : "open"}><summary>${group === "Mood" ? "Preset moods" : group}</summary>${REFLECTIONS.filter(r => r.group === group).map(
   ({ id, label }) =>
     `<label class="row between skillrow"><span><input type="checkbox" id="${id}"> ${label}</span>
   <span class="muted" id="${id}Count"></span></label>`,
+  ).join("")}</details>`,
 ).join("");
 for (const { id, key } of REFLECTIONS) {
   $(id).onchange = () => {
@@ -126,6 +156,8 @@ $("finishTimer").onclick = () => {
   if (m < 1) return notify("Log at least one full minute");
   const minutes = Math.min(m, 1440);
   const a = state.activities.find((x) => x.id === t.activity);
+  if (a && isReading(a) &&
+      !confirm(`Stop the Read / Learn timer and log ${minutes} min? Choose Cancel to keep reading.`)) return;
   const choice = isCleaning(a) && cleaningChoice(a, minutes);
   if (choice) return finishCleaningTimer(t, minutes, choice);
   state.timer = null;
@@ -239,6 +271,7 @@ function confirmDayChange(target) {
   openDialog(`<div class="eyebrow">Day in review · ${title(start)}</div>
     <h2>Ready for ${title(target)}?</h2>
     <p>${budget.remaining || budget.excess ? budgetText(budget) + ". No time penalty." : "All 16 hours accounted for."}</p>
+    ${recoveryDay(start) ? "<p class=\"done\">Recovery Day · Full protection for " + title(start) + ".</p>" : ""}
     ${frozenTasks ? `<p class="done">${frozen(start) ? "Your full day is protected." : esc(frozenTasks) + " protected by your freeze."} You can still change this before closing.</p>` : ""}
     ${dates ? '<p class="negative">This closes all dates through ' + title(dayAdd(target, -1)) + ", including skipped days.</p>" : ""}
     <div class="row between"><strong>XP after closing</strong><strong>${fmt(preview.total)} XP (${signedXP(preview.delta)})</strong></div>

@@ -3,6 +3,7 @@
 function hasDayEntries(date) {
   return (
     Object.hasOwn(state.care, date) ||
+    !!state.moods?.[date]?.length ||
     state.mentalRatings?.[date] !== undefined ||
     REFLECTIONS.some(({ key }) => state[key]?.includes(date)) ||
     state.logs.some((log) => log.date === date)
@@ -62,10 +63,11 @@ function removeDayCare(date) {
   }
   delete state.care[date];
   if (state.mentalRatings) delete state.mentalRatings[date];
+  if (state.moods) delete state.moods[date];
   for (const { key } of REFLECTIONS)
     if (state[key]) state[key] = state[key].filter((d) => d !== date);
   state.adjustments = state.adjustments.filter((entry) => {
-    if (entry.date !== date || entry.xp <= 0) return true;
+    if (entry.todoId || entry.date !== date || entry.xp <= 0) return true;
     if (entry.label !== WEAR_XP_LABEL) {
       if (!entry.careAction && !/ · (late )?care XP$/.test(entry.label)) return true;
       const account = state.careXP[recordedCareGroup(entry)];
@@ -158,6 +160,7 @@ function deleteDayDialog(date) {
       );
     });
   if (state.mentalRatings?.[date] !== undefined) rows.push("Mental self-perception");
+  if (state.moods?.[date]?.length) rows.push("Personal moods");
   for (const { key, label } of REFLECTIONS)
     if (state[key]?.includes(date)) rows.push(label);
   if (state.care[date]) {

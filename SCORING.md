@@ -12,26 +12,27 @@ Use **Today → Study → + Log** once per practice type. A timer retains its la
 
 ## Character XP
 
-| Source | Calculation |
-| --- | --- |
-| Timed quests | Meet that date’s minimum to unlock all completed blocks, including earlier sessions that day. Time below the minimum stays on that date. A late entry can unlock it. Leftover minutes from qualifying dates carry toward XP only. |
-| Meditate | 0.10 XP per minute once qualified. Later stages requiring two sessions still need both. |
-| Clean / Organize | 1 XP per 15 minutes, awarded every 5 minutes after qualifying. Round the daily total to hundredths. At 15, 20, 25 and 30 minutes the totals are 1, 1.33, 1.67 and 2 XP. |
-| Study, Read / Learn and Create | 0.5 XP per completed 10 minutes once qualified. With no prior carry, 15 minutes of reading earns 0.5 XP and banks 5 minutes. |
-| Create cap | 9 base XP across all sessions per game date (4.5 during recovery). Time beyond the cap is recorded without earning or banking XP. |
-| Exercise | 1 XP per completed 10 minutes after meeting the current stage minimum. |
-| Morning stretches and Evening stretches | Each quest earns 0.25 XP per completed 5 minutes. Each has its own 5-minute minimum and counts toward STR independently of Exercise. |
-| Office work | 180 minutes on one game date qualifies. Sessions combine. Each accumulated hour earns 0.5 XP even below the minimum. Partial hours carry toward XP only. |
-| Office inactivity | Saturdays, Sundays and dates marked in Office work → Holidays pause the three-workday interval. A qualifying session on any date resets it. Changing the calendar leaves settled scores unchanged. |
-| Journaling | One completion per game day earns 1 XP (0.5 in recovery) and qualifies for Wisdom. Optional minutes count toward time accounting only. The default inactivity interval remains four consecutive missed days. |
-| Walking | 1 XP at the current goal, then 0.5 XP per additional full 1,000 steps. Missing the daily target costs 1 XP and 0.25 STR. |
-| Two-day consistency targets | The first miss per activity in seven rolling game days is free. Later misses follow the escalating deductions below. |
-| Other inactivity intervals | Each completed interval of consecutive misses costs 1 XP and 0.25 END. |
-| Exercise | After seven days, missing the rolling stage target costs 1 XP and 0.25 END, at most once every three days. |
-| Entertainment | Overtime beyond the allowance and bank costs 1 XP per hour, or 2 XP with the four-hour allowance. Count every excess minute and round the daily deduction once to 0.01 XP. With six hours and no bank, 7h 55m costs 1.92 XP. |
-| Care actions | Ordinary Care rewards earn twice their original base value in XP, before CHA scaling. Brushing earns +0.10 base XP, face wash +0.20 and socialization +0.40. Self-perception affects CHA only. Habit slips have a separate +0.002 XP reward. |
-| Invisalign | Under 8 hours costs 0.50 XP from 27 December 2026 (0.25 XP for earlier dates). 8 to under 15 costs 0.25 XP. 15 to under 20 earns 0.25 XP. 20+ earns 0.50 XP. A cleared or absent entry scores zero. |
-| Collapse | A third or later collapse within the rolling window can remove XP above the stable checkpoint. The recorded rollback appears once. |
+| Source                                  | Calculation                                                                                                                                                                                                                                  |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Timed quests                            | Meet that date’s minimum to unlock all completed blocks, including earlier sessions that day. Time below the minimum stays on that date. A late entry can unlock it. Leftover minutes from qualifying dates carry toward XP only.            |
+| Meditate                                | 0.10 XP per minute once qualified. Later stages requiring two sessions still need both.                                                                                                                                                      |
+| Clean / Organize                        | 1 XP per 15 minutes, awarded every 5 minutes after qualifying. Round the daily total to hundredths. At 15, 20, 25 and 30 minutes the totals are 1, 1.33, 1.67 and 2 XP.                                                                      |
+| Study and Create                        | 0.5 XP per completed 10 minutes once qualified. |
+| Read / Learn                            | At 15 minutes on one game date, all minutes that day earn 0.05 XP each, including the first 15. Each extra minute earns another 0.05 XP. No carry across dates. Recovery halves the rate. |
+| Create cap                              | 9 base XP across all sessions per game date (4.5 during recovery). Time beyond the cap is recorded without earning or banking XP.                                                                                                            |
+| Exercise                                | 1 XP per completed 10 minutes after meeting the current stage minimum.                                                                                                                                                                       |
+| Morning stretches and Evening stretches | Each quest earns 0.25 XP per completed 5 minutes. Each has its own 5-minute minimum and counts toward STR independently of Exercise.                                                                                                         |
+| Office work                             | 180 minutes on one game date qualifies. Sessions combine. Each accumulated hour earns 0.5 XP even below the minimum. Partial hours carry toward XP only.                                                                                     |
+| Office inactivity                       | Saturdays, Sundays and dates marked in Office work → Holidays pause the three-workday interval. A qualifying session on any date resets it. Changing the calendar leaves settled scores unchanged.                                           |
+| Journaling                              | One completion per game day earns 1 XP (0.5 in recovery) and qualifies for Wisdom. Optional minutes count toward time accounting only. The default inactivity interval remains four consecutive missed days.                                 |
+| Walking                                 | 1 XP at the current goal, then 0.5 XP per additional full 1,000 steps. Missing the daily target costs 1 XP and 0.25 STR.                                                                                                                     |
+| Two-day consistency targets             | The first miss per activity in seven rolling game days is free. Later misses follow the escalating deductions below.                                                                                                                         |
+| Other inactivity intervals              | Each completed interval of consecutive misses costs 1 XP and 0.25 END.                                                                                                                                                                       |
+| Exercise                                | After seven days, missing the rolling stage target costs 1 XP and 0.25 END, at most once every three days.                                                                                                                                   |
+| Entertainment                           | Overtime beyond the allowance and bank costs 1 XP per hour, or 2 XP with the four-hour allowance. Count every excess minute and round the daily deduction once to 0.01 XP. With six hours and no bank, 7h 55m costs 1.92 XP.                 |
+| Care actions                            | Ordinary Care rewards earn twice their original base value in XP, before CHA scaling. Brushing earns +0.10 base XP, face wash +0.20 and socialization +0.40. Self-perception affects CHA only. Habit slips have a separate +0.002 XP reward. |
+| Invisalign                              | Under 8 hours costs 0.50 XP from 27 December 2026 (0.25 XP for earlier dates). 8 to under 15 costs 0.25 XP. 15 to under 20 earns 0.25 XP. 20+ earns 0.50 XP. A cleared or absent entry scores zero.                                          |
+| Collapse                                | A third or later collapse within the rolling window can remove XP above the stable checkpoint. The recorded rollback appears once.                                                                                                           |
 
 Recovery halves activity, walking and care action earnings. Direct wear adjustments and penalties stay fixed. Activity settings can override the defaults in [rules.js](public/js/rules.js). See [activities.js](public/js/activities.js), [day-cycle.js](public/js/day-cycle.js) and [game.js](public/js/game.js) for settlement.
 
@@ -39,11 +40,11 @@ Recovery halves activity, walking and care action earnings. Direct wear adjustme
 
 The first confirmed 8-hour or 10-hour claim sets day 1. Each block covers ten consecutive game dates. A late claim in a later block never moves the next reset. Skipping dates advances the schedule. A computer clock crossing midnight does not close the open game date.
 
-| Days from activation | 10-hour days | New 8-hour days | Unused 8-hour days |
-| --- | ---: | ---: | --- |
-| 1–10 | 1 | 3 | Expire after day 10 |
-| 11–20 | 1 | 3 | Carry forward |
-| 21–30 and each later block | 1 | 2 | Carry forward |
+| Days from activation       | 10-hour days | New 8-hour days | Unused 8-hour days  |
+| -------------------------- | -----------: | --------------: | ------------------- |
+| 1–10                       |            1 |               3 | Expire after day 10 |
+| 11–20                      |            1 |               3 | Carry forward       |
+| 21–30 and each later block |            1 |               2 | Carry forward       |
 
 Unused 10-hour days always expire. Only one allowance can apply to a date. Choose or undo a claim on the open game day, even after logging time. Undoing the first claim cancels activation. The app saves confirmed choices as dated entries in `entertainmentDays`. Older saves begin with no claims.
 
@@ -53,10 +54,10 @@ The claimed limit replaces the ordinary allowance for that date. Entertainment n
 
 Each quest activates the first time its sessions total 5 minutes on one game date. Shorter days before activation earn no XP and trigger no penalties. A first qualifying late entry starts the penalty clock on the open game day. Choose morning or evening when logging. The app does not enforce clock times.
 
-| Quest | Target per rolling 7 days | Free misses | First deduction |
-| --- | ---: | ---: | --- |
-| Morning stretches | 5 days | 2 | Third miss |
-| Evening stretches | 4 days | 3 | Fourth miss |
+| Quest             | Target per rolling 7 days | Free misses | First deduction |
+| ----------------- | ------------------------: | ----------: | --------------- |
+| Morning stretches |                    5 days |           2 | Third miss      |
+| Evening stretches |                    4 days |           3 | Fourth miss     |
 
 The first excess miss costs 0.5 XP and 0.10 END. Further excess misses follow the same escalation as the rolling rule below, starting with 1.5 XP and 0.40 END. Each quest counts its own misses. Longer sessions earn more XP but qualify only one date. Completing both counts as one qualifying STR day and advances both quest streaks. Neither starts Exercise or counts toward its workouts. Recovery pays 0.125 XP per block.
 
@@ -73,14 +74,14 @@ Partial withdrawals count toward that date only. If you cannot finish, return th
 Study, Meditate and Clean / Organize default to this rule. It also applies to custom timed activities with a two-day inactivity target. Each activity uses its own minimum and miss history. When closing a missed date, count that date and its previous six game dates. Only the new miss incurs the deduction for its position in the window.
 
 | Miss in the window | XP deducted for this miss | END deducted for this miss |
-| --- | ---: | ---: |
-| 1 | 0 | 0 |
-| 2 | 0.5 | 0.10 |
-| 3 | 1.5 | 0.40 |
-| 4 | 2 | 0.40 |
-| 5 | 4 | 0.40 |
-| 6 | 6 | 0.40 |
-| 7 | 8 | 0.40 |
+| ------------------ | ------------------------: | -------------------------: |
+| 1                  |                         0 |                          0 |
+| 2                  |                       0.5 |                       0.10 |
+| 3                  |                       1.5 |                       0.40 |
+| 4                  |                         2 |                       0.40 |
+| 5                  |                         4 |                       0.40 |
+| 6                  |                         6 |                       0.40 |
+| 7                  |                         8 |                       0.40 |
 
 Qualifying days and frozen misses cost nothing. They leave earlier misses in the window until each expires seven dates later. Missing Tuesday, Thursday, Saturday and Sunday costs 0, 0.5, 1.5 and 2 XP respectively. With seven consecutive misses the total is 22 XP and 2.10 END per activity. An eighth consecutive miss costs 8 XP because the first has expired.
 
@@ -114,13 +115,13 @@ Start at 4,000 steps. Hit that goal on 10 consecutive game days to unlock 5,000 
 
 PER starts on the open game date when the update loads. Work already logged on that date counts. Earlier dates and pre-existing attribute balances are excluded. This passive attribute leaves XP, levels, penalties and the other attributes unchanged.
 
-| Quest | Extra effort for +0.01 PER |
-| --- | --- |
-| Exercise, Meditate and each stretch quest | 2 minutes |
-| Clean / Organize | 5 minutes |
-| Study, Read / Learn, Create and other ordinary timed quests | 10 minutes |
-| Office work | 60 minutes |
-| Walking | 1,000 steps |
+| Quest                                                       | Extra effort for +0.01 PER |
+| ----------------------------------------------------------- | -------------------------- |
+| Exercise, Meditate and each stretch quest                   | 2 minutes                  |
+| Clean / Organize                                            | 5 minutes                  |
+| Study, Read / Learn, Create and other ordinary timed quests | 10 minutes                 |
+| Office work                                                 | 60 minutes                 |
+| Walking                                                     | 1,000 steps                |
 
 Combine actual sessions per quest per game date. Subtract that date’s minimum, then count only complete extra blocks. A two-session meditation target requires both qualifying sessions and deducts both minimums. Carry from other dates, recovery multipliers and the Create XP cap do not affect PER. Journaling, Life, entertainment and Care actions earn no direct PER.
 

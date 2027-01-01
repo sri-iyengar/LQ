@@ -1,10 +1,30 @@
 "use strict";
 // Settle each completed day before advancing the date.
-function closeDay(date, loggedDay) {
+function closeDay(date, loggedDay, replay = null) {
+  const used = replay?.used ?? timeFor(ENT, date);
+  rememberClose(date, loggedDay, used);
   let penalized = false;
-  settleCare(date);
+  if (!replay) settleCare(date);
+  else {
+    // Preserve direct awards. Removing protection also restores logged care costs.
+    if (state.attrChanges.some(e => e.date === date && e.attr === "WIL" && e.points > 0))
+      creditPerseverance(date, "WIL");
+    const points = carePoints(date);
+    if (replay.unprotected && wearXP(points) < 0) adjust(date, WEAR_XP_LABEL, wearXP(points));
+    for (const point of points)
+      if (point.p < 0 && (replay.unprotected || point.label.includes(" · missed ")))
+        addAttr(date, point.attr ?? "CHA", point.p, point.label);
+  }
+  if (recoveryDay(date)) {
+    for (const a of active())
+      if (a.schedule === "exercise" && did(a, date)) settleExercise(a, date);
+    settleAttributes(date, false, replay?.retained);
+    syncHighest(date);
+    return;
+  }
   if (loggedDay) {
-    const entertainment = entSettlement();
+    const hours = state.entertainmentDays?.find(c => c.date === date)?.hours || 0;
+    const entertainment = entSettlement(hours, used);
     state.bank = entertainment.bank;
     adjust(date, "Entertainment exceeded allowance", -entertainment.penalty);
     if (entertainment.penalty) penalized = true;
@@ -61,7 +81,7 @@ function closeDay(date, loggedDay) {
     if (activity.rule === "gap") {
       const interval = Math.max(1, activity.target),
         idle = gapDays(activity, date);
-      const penalty = gapPenalty(idle, interval);
+      const penalty = gapPenalty(idle, interval, activity);
       if (penalty) {
         adjust(date, activity.name + " · missed " + interval + "-day interval", -penalty.xp, activity);
         addAttr(date, "END", -penalty.end, activity.name + " · consistency missed");
@@ -69,7 +89,7 @@ function closeDay(date, loggedDay) {
       }
     }
   }
-  settleAttributes(date, penalized);
+  settleAttributes(date, penalized, replay?.retained);
   syncHighest(date);
   settleCollapse(date);
 }

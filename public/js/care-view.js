@@ -74,7 +74,7 @@ function renderCare() {
   $("careXPNote").textContent =
     "Today’s actions" +
     wearNote +
-    (factor < 1 ? " · Recovery rate" : "");
+    (factor < 1 ? " · After Collapse" : "");
   const walking = active().find((a) => a.schedule === "walking");
   if (past) {
     const changes = state.attrChanges.filter((x) => x.date === d && x.attr === "CHA");
@@ -152,7 +152,7 @@ function renderCare() {
     '<div class="caregroup"><div class="row between"><div class="grow"><div class="name">' +
     esc(name) +
     '</div><div class="muted">' +
-    (careFrozen(d, key)
+    (recoveryDay(d) ? "Optional" : careFrozen(d, key)
       ? "Frozen"
       : careGap(d, key) + " inactive days · penalty every " + (gap + 1) + " days") +
     '</div><div class="muted">' +
@@ -169,7 +169,7 @@ function renderCare() {
     check(
       "bath",
       "Bathing",
-      careFrozen(d, "bath")
+      recoveryDay(d) ? "Optional" : careFrozen(d, "bath")
         ? "Frozen"
         : careGap(d, "bath") + " inactive days · penalty every 3 days",
       0.1,
@@ -188,7 +188,7 @@ function renderCare() {
     grouped("hair", "Hair", 3, 2) +
     grouped("face", "Face care", 5, 2) +
     '<div class="caregroup"><div class="dualcare"><div><div class="name">Brush teeth</div><div class="muted">Target: ' +
-    (careFrozen(d, "brush") ? "Frozen" : brushTarget(d) + " per day") +
+    (recoveryDay(d) ? "Optional" : careFrozen(d, "brush") ? "Frozen" : brushTarget(d) + " per day") +
     '</div><span class="carepoints">' +
     reward(0.05) +
     ' per session</span></div><button class="quiet" data-brushminus="1" aria-label="Remove one brushing" ' +

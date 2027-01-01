@@ -182,6 +182,7 @@ function extendState(s, d) {
 function upgradeJourney(s, d) {
   if (s.journey) return s;
   const today = s.gameDay || d;
+  s.recovery = newRecovery(today);
   s.journey = { start: today, endDays: 0, willDays: 0, continuity: { start: today, days: {} } };
   for (const a of s.activities) {
     const v = PLAN[norm(a.name)];
@@ -243,6 +244,36 @@ function fresh(d = day()) {
   return addStretchQuests(upgradeJourney(extendState(freshV2(d), d), d));
 }
 
+// Reprice old reading blocks once, keeping each date's recorded recovery rate.
+function migrateReading(a, logs) {
+  const days = new Map();
+  for (const log of logs) {
+    if (log.activity !== a.id || log.carryDelta === undefined) continue;
+    if (!days.has(log.date)) days.set(log.date, []);
+    days.get(log.date).push(log);
+  }
+  for (const sessions of days.values()) {
+    if (!sessions.some(l => l.carryDelta)) continue;
+    const paid = sessions.reduce((sum, l) => sum + l.xp, 0);
+    const paidMinutes = sessions.reduce((sum, l) => sum + l.minutes - l.carryDelta, 0);
+    const rate = paidMinutes > 0 ? paid / paidMinutes : 0;
+    let waiting = 0, unlocked = false;
+    for (const log of sessions) {
+      waiting += log.minutes;
+      unlocked ||= log.xp > 0;
+      log.carryDelta = 0;
+      if (!unlocked) continue;
+      const xp = roundXP(waiting * rate);
+      const delta = xp - log.xp;
+      a.xp = roundXP(a.xp + delta);
+      a.lifetimeXp = roundXP(a.lifetimeXp + delta);
+      log.xp = xp;
+      waiting = 0;
+    }
+  }
+  a.carry = 0;
+}
+
 function migrate(s, d = day()) {
   const updated = upgradeJourney(
     s.version === 3 ? addCareSchema(s) : extendState(migrateV2(s, d), d),
@@ -250,10 +281,12 @@ function migrate(s, d = day()) {
   );
   // Legacy willDays stays frozen. Its unfinished block seeds the overall streak.
   updated.journey.continuity ??= { start: updated.gameDay, days: {} };
+  updated.recovery ??= newRecovery(updated.gameDay);
   updated.perStart ??= updated.gameDay;
   updated.attrScores.PER ??= 0;
   // Retain legacy timed entries, balances and custom settings.
   for (const a of updated.activities) {
+    if (isReading(a)) migrateReading(a, updated.logs);
     if (isOffice(a) && !a.officeMinimumFrom && a.minimum === 60) {
       a.officeMinimumFrom = updated.gameDay;
       a.minimum = OFFICE_MINIMUM;

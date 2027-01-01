@@ -65,7 +65,8 @@ function historyReport(range) {
     }
     days.push({ date, marks, minutes, studyMinutes, ...timeBudget(date, entries) });
   }
-  const entries = [...logs, ...reflections, ...care].sort((a, b) => a.date.localeCompare(b.date));
+  const rest = days.filter(d => recoveryDay(d.date)).map(d => ({date:d.date, recovery:true}));
+  const entries = [...logs, ...reflections, ...care, ...rest].sort((a, b) => a.date.localeCompare(b.date));
   return {
     start,
     end,
@@ -91,8 +92,10 @@ function historyRows(report, daily) {
         "Over 16h (min)",
         ...activities.map((id) => names.get(id) + " (logged min)"),
         ...studyTags.map((tag) => "Of Study (min) · " + studyLabel(tag)),
+        "Recovery Day",
         "Physical self-perception",
         "Mental self-perception",
+        "Personal moods",
         ...REFLECTIONS.map((r) => r.label),
       ],
       ...days.map((d) => [
@@ -102,8 +105,10 @@ function historyRows(report, daily) {
         d.excess,
         ...activities.map((id) => d.minutes.get(id) || 0),
         ...studyTags.map((tag) => d.studyMinutes.get(tag) || 0),
+        recoveryDay(d.date) ? "Yes" : "",
         ["Negative", "Neutral", "Great"][careRecord(d.date).mirror] || "",
         MENTAL_LABELS[state.mentalRatings?.[d.date]] || "",
+        (state.moods?.[d.date] ?? []).join("\n"),
         ...REFLECTIONS.map((r) => (d.marks.includes(r.label) ? "Yes" : "")),
       ]),
     ];
@@ -122,6 +127,7 @@ function historyRows(report, daily) {
       "Study practice",
     ],
     ...entries.map((l) => {
+      if (l.recovery) return [l.date, "Recovery Day", "Recovery", "", "", "", "", "", "", "", ""];
       if (l.activity === undefined && l.details)
         return [l.date, l.label, "Care log", "", "", "", "", l.details.join(" • "), "", "", ""];
       if (l.activity === undefined)

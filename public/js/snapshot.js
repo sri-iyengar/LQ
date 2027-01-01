@@ -7,6 +7,7 @@ function snapshotData() {
     d,
     lv,
     journey: journeyDates(),
+    recovery: { active: recoveryDay(d), ...recoveryBalance() },
     minutes: minutesFor(null, 1),
     budget: timeBudget(d),
     lifetime: minutesFor(null),
@@ -28,6 +29,11 @@ function snapshotData() {
     ),
   };
 }
+function recoverySummary(x) {
+  const r = x.recovery;
+  return (r.active ? "Recovery Mode" : "Recovery Days") + " · " + r.monthly + " monthly · " +
+    r.bank + " banked · " + r.total + " available";
+}
 function snapshotText() {
   const x = snapshotData();
   return (
@@ -37,7 +43,7 @@ function snapshotText() {
     x.journey.label +
     " · " +
     x.journey.finish +
-    "\nLevel " +
+    "\n" + recoverySummary(x) + "\nLevel " +
     lvl(x.lv.level) +
     " | " +
     fmt(x.xp) +
@@ -84,6 +90,7 @@ function renderSnapshot() {
     };
   fill("#121920", 0, 0, 800, 534);
   fill("#e4b66b", 0, 0, 800, 6);
+  txt(recoverySummary(x), 286, 47, 16, "#83d5bd");
   txt("LIFE QUEST", 28, 47, 21, "#e4b66b");
   txt(x.d + "  /  " + x.journey.label + "  /  " + x.journey.finish, 28, 75, 17, "#a3aeb6");
   txt("Level " + lvl(x.lv.level), 28, 142, 50, "#e4b66b", "Georgia");

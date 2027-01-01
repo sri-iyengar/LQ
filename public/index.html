@@ -7,6 +7,7 @@
     <title>Life Quest</title>
     <link rel="stylesheet" href="css/styles.css" />
     <link rel="stylesheet" href="css/brain.css" />
+    <link rel="stylesheet" href="css/recovery.css" />
   </head>
   <body>
     <main>
@@ -34,6 +35,24 @@
         <span id="dateMode" class="muted"></span>
       </div>
       <section class="page" id="today">
+        <section class="card recovery-panel" aria-labelledby="recoveryTitle">
+          <div class="row between">
+            <div class="grow">
+              <h2 id="recoveryTitle"></h2>
+              <div class="muted" id="recoveryNote"></div>
+              <strong id="recoveryBalance"></strong>
+            </div>
+            <button id="startRecovery"></button>
+            <div id="manageRecovery" hidden>
+              <button id="editRecovery">Edit date</button>
+              <button id="undoRecovery" class="quiet">Undo recovery</button>
+            </div>
+          </div>
+          <details><summary>Recovery Bank &amp; history</summary>
+            <button id="buyRecovery"></button>
+            <div id="recoveryHistory"></div>
+          </details>
+        </section>
         <div class="card time-budget">
           <div class="row between">
             <div class="grow">
@@ -79,7 +98,7 @@
               </div>
             </div>
             <div class="card">
-              <div class="row between">
+              <div class="row between game-day-row">
                 <div class="grow">
                   <div class="name" id="gameDay"></div>
                   <div class="muted" id="weekInfo"></div>
@@ -90,16 +109,22 @@
                   ><button id="newDay" class="primary">Start my day</button>
                 </div>
               </div>
+              <div class="journey-finish">
+                <strong id="planFinish"></strong>
+                <span id="planExtension"></span>
+              </div>
             </div>
             <div id="freezeStatus" class="muted" hidden></div>
             <div class="card" id="timerCard" hidden>
               <div class="row between">
                 <div>
-                  <div class="eyebrow">Active session</div>
+                  <div class="eyebrow" id="timerMode">Active session</div>
                   <div class="name" id="timerName"></div>
                 </div>
                 <div class="timer num" id="timerTime">00:00</div>
               </div>
+              <p id="timerAlert" class="done" role="status" hidden></p>
+              <p id="timerGoal" class="done" role="status" hidden></p>
               <div class="form-actions">
                 <button class="primary" id="finishTimer">Finish & log</button
                 ><button id="cancelTimer">Cancel</button>
@@ -109,7 +134,8 @@
               <h2 class="section-title" id="questTitle">Daily quests</h2>
               <button class="quiet subtlebutton" id="addQuick">+ Activity</button>
             </div>
-            <div class="card">
+            <details class="card" id="optionalLogs" open>
+              <summary>Log an activity or care</summary>
               <div class="task">
                 <div class="taskicon" aria-hidden="true">♡</div>
                 <div class="grow">
@@ -120,7 +146,7 @@
                 <button data-tab="care">Open care</button>
               </div>
               <div id="tasks"></div>
-            </div>
+            </details>
             <div class="row between">
               <h2 class="section-title">Activity history</h2>
               <button class="quiet" id="exportHistory" aria-label="Export activity history">
@@ -269,6 +295,31 @@
           </div>
         </div>
       </section>
+      <section class="page" id="todos" hidden>
+        <h1 class="section-title">To-do list</h1>
+        <div class="card">
+          <form class="row" id="todoForm">
+            <input class="grow" id="todoTitle" aria-label="New to-do" placeholder="Add a task or project" maxlength="120" required>
+            <select id="todoSize" aria-label="Task size"></select>
+            <label><input type="checkbox" id="todoEffort"> High effort</label>
+            <button class="primary" type="submit">Add</button>
+          </form>
+          <details class="todoHelp">
+            <summary>How parts and XP work</summary>
+            <p id="todoHint"></p>
+            <p>Finish a part to move unfinished subtasks into the next numbered part. Complete ends the task.</p>
+          </details>
+        </div>
+        <div class="row between todoHeading">
+          <h2 id="todoCount" aria-live="polite"></h2>
+          <input type="search" id="todoSearch" aria-label="Search open tasks and subtasks" placeholder="Find a task or subtask">
+        </div>
+        <div id="todoOpen"></div>
+        <details class="card" id="todoArchive">
+          <summary id="todoSummary"></summary>
+          <div id="todoDone"></div>
+        </details>
+      </section>
       <section class="page" id="skills" hidden>
         <h1 class="section-title" style="margin-top: 0">Character attributes</h1>
         <div class="page-split">
@@ -393,6 +444,13 @@
             <div class="card">
               <div class="name">Daily State</div>
               <p class="muted">Choose any that fit. No score changes.</p>
+              <label class="name" for="moodPhrase">How did the day feel?</label>
+              <form id="moodForm" class="row">
+                <input id="moodPhrase" class="grow" maxlength="160" placeholder="In your own words" required>
+                <button type="submit">Add</button>
+              </form>
+              <div id="myMoods" class="careselect"></div>
+              <small id="moodHelp" class="muted"></small>
               <div id="dailyState"></div>
             </div>
             <div class="card">
@@ -543,9 +601,17 @@
             by the minute at 1 XP per hour before Level 0 and 2 XP per hour from Level 0.
           </p>
           <p class="muted">
-            Collapse: 15/10/5 XP drawdown thresholds for repeat collapses in 30 days; loss of
-            unspent eggs and bank, half XP for next 3 days, checkpoint rollback from third collapse.
-            Stable checkpoints every five levels secured after 14 days. Mastery is preserved.
+            <strong>Recovery Days</strong> protect you from every deduction. Use Today’s date picker
+            to protect a past day. Completed quests count and skipped quests keep their streaks.
+            Each Recovery Day moves the journey finish one day later.
+          </p>
+          <p class="muted">
+            <strong>Collapse</strong> can happen when you close an ordinary day at least 15 XP
+            below your peak. One prior Collapse in the last 30 game days lowers the threshold to
+            10 XP. Two or more lower it to 5 XP and can roll XP back to your stable checkpoint.
+            Collapse clears unspent eggs and saved entertainment minutes, then halves activity XP
+            for three days. A Recovery Day pauses that countdown and earns full activity XP.
+            Checkpoints are secured every five levels after 14 qualifying days.
           </p>
         </div>
         <div class="card">
@@ -574,6 +640,7 @@
     <nav class="nav" aria-label="Main navigation">
       <div class="desktop-brand">Life Quest</div>
       <button class="active" data-tab="today"><span>⌂</span>Today</button
+      ><button data-tab="todos"><span>✓</span>To-do</button
       ><button data-tab="skills"><span>◇</span>Skills</button
       ><button data-tab="brain"><span>✧</span>Brain</button
       ><button data-tab="care"><span>♡</span>Care</button
@@ -603,6 +670,7 @@
     <div class="toast" id="toast" role="status" hidden></div>
     <script src="js/helpers.js"></script>
     <script src="js/rules.js"></script>
+    <script src="js/recovery.js"></script>
     <script src="js/state.js"></script>
     <script src="js/freezes.js"></script>
     <script src="js/validation.js"></script>
@@ -617,6 +685,7 @@
     <script src="js/perseverance.js"></script>
     <script src="js/time-budget.js"></script>
     <script src="js/care.js"></script>
+    <script src="js/recovery-replay.js"></script>
     <script src="js/day-cycle.js"></script>
     <script src="js/past-logs.js"></script>
     <script src="js/past-care-removal.js"></script>
@@ -627,6 +696,8 @@
     <script src="js/snapshot.js"></script>
     <script src="js/score-log.js"></script>
     <script src="js/penalties.js"></script>
+    <script src="js/recovery-view.js"></script>
+    <script src="js/todos.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/brain-map.js"></script>
     <script src="js/brain-study.js"></script>
